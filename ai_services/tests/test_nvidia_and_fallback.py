@@ -101,8 +101,9 @@ class NvidiaProviderTests(unittest.TestCase):
             seen.append(request.extensions["timeout"]["read"])
             return ok("fine")
 
+        # A frozen clock: the budget is computed from "time left", which a real clock shrinks by microseconds.
         p = NvidiaNimProvider("k", "primary", [], "http://nim.test/v1", default_timeout=25.0,
-                              transport=httpx.MockTransport(handler))
+                              transport=httpx.MockTransport(handler), clock=lambda: 1000.0)
         run(p.chat(MESSAGES, timeout=12.0))
         run(p.chat(MESSAGES, timeout=300.0))
         self.assertEqual(seen, [12.0, 25.0])
