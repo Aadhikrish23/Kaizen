@@ -34,7 +34,7 @@ test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
     console.log('[2/4] Navigating to Adaptive Planner...');
     await page.getByRole('button', { name: 'Workouts', exact: true }).click();
     await page.waitForTimeout(800);
-    await page.locator('button:has-text("Adaptive Planner")').first().click();
+    await page.locator('button:has-text("Weekly plan")').first().click();
 
     await expect(page.getByRole('heading', { name: 'Adaptive Workout Planner' })).toBeVisible({ timeout: 15000 });
 

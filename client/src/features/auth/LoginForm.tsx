@@ -49,7 +49,7 @@ export const LoginForm: React.FC = () => {
           <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest">Performance & Strength Operating System</span>
         </div>
 
-        <Card title="Welcome Back" subtitle="Authenticate session to access your telemetry" className="card-sheen shadow-subtle">
+        <Card title="Welcome Back" subtitle="Log in to see your progress" className="card-sheen shadow-subtle">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">

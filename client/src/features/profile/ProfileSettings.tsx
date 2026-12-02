@@ -150,8 +150,8 @@ export const ProfileSettings: React.FC = () => {
               &larr; Return to Dashboard
             </Link>
           </div>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Athlete Profile & Calibration</h1>
-          <p className="text-xs text-kaizen-muted font-mono">Biometric baselines, metabolic TDEE, and daily adherence targets</p>
+          <h1 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Your profile</h1>
+          <p className="text-xs text-kaizen-muted font-mono">Your body details and daily targets</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export const ProfileSettings: React.FC = () => {
       )}
 
       {/* Personal Details */}
-      <Card title="Personal Details" subtitle="Athlete identification and age parameters" className="card-sheen shadow-subtle">
+      <Card title="Personal Details" subtitle="Your name and date of birth" className="card-sheen shadow-subtle">
         <div className="space-y-4">
           <Input label="Full Name" type="text" value={form.name} onChange={(e) => set('name', e.target.value)} />
           <Input label="Date of Birth" type="date" value={form.dob} onChange={(e) => set('dob', e.target.value)} />
@@ -257,13 +257,13 @@ export const ProfileSettings: React.FC = () => {
       </Card>
 
       {/* Activity Level */}
-      <Card title="Weekly Activity Multiplier" subtitle="Calibrates Mifflin-St Jeor TDEE energy output" className="card-sheen shadow-subtle">
+      <Card title="How active are you?" subtitle="Used to estimate the calories you burn" className="card-sheen shadow-subtle">
         <SelectRow options={ACTIVITY_LEVELS} value={form.activityLevel} field="activityLevel" />
         {tdee !== null && (
           <div className="mt-3.5 p-3.5 rounded-control bg-kaizen-bg border border-kaizen-border flex items-center gap-3">
             {isComputingTdee
               ? <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
-              : <span className="text-xs font-mono text-kaizen-muted">Estimated Daily TDEE Expenditure: <strong className="text-emerald-400 font-bold">{tdee.toLocaleString()} kcal/day</strong></span>
+              : <span className="text-xs font-mono text-kaizen-muted">Estimated calories you burn a day: <strong className="text-emerald-400 font-bold">{tdee.toLocaleString()} kcal/day</strong></span>
             }
           </div>
         )}

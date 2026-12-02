@@ -44,7 +44,7 @@ test.describe('User switch in the same tab', () => {
 
     // B registers in the same tab; A's weigh-in must not appear anywhere on B's dashboard
     await registerFromLogin(page, 'Bob', `switch_b_${stamp}@kaizen.com`);
-    await expect(page.locator('text=Sleep & Circadian')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Hydration Level' })).toBeVisible({ timeout: 15000 });
     await expect(page.locator('text=Scale Weight').first()).toBeVisible();
     await expect(page.locator('text=71.3')).toHaveCount(0);
     await expect(page.locator('text=Alice')).toHaveCount(0);

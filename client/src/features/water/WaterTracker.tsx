@@ -7,6 +7,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { useWaterLogs, useAddWaterLog, useDeleteWaterLog } from '../../services/waterService';
 import { useAuth } from '../../contexts/AuthContext';
 import { WaterLog } from '../../types';
+import { clockTime24 } from '../../utils/clockTime';
 import { Droplets, Trash2, Plus } from 'lucide-react';
 
 interface WaterTrackerProps {
@@ -16,6 +17,7 @@ interface WaterTrackerProps {
 
 export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdate }) => {
   const [customAmount, setCustomAmount] = useState('');
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const { user } = useAuth();
 
   const goal = user?.waterDailyTargetMl ?? 2500;
@@ -29,12 +31,12 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
 
   const handleAddWater = async (amount: number) => {
     try {
-      const now = new Date();
-      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      await addWaterLog({ amount, time, date: currentDate });
+      await addWaterLog({ amount, time: clockTime24(), date: currentDate });
+      setNotice({ ok: true, text: `Added ${amount} ml` });
       if (onUpdate) onUpdate();
     } catch (err) {
       console.error(err);
+      setNotice({ ok: false, text: `Couldn't save that: ${(err as Error).message || 'please try again'}` });
     }
   };
 
@@ -53,6 +55,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
       if (onUpdate) onUpdate();
     } catch (err) {
       console.error(err);
+      setNotice({ ok: false, text: `Couldn't delete that: ${(err as Error).message || 'please try again'}` });
     }
   };
 
@@ -66,19 +69,28 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               <Droplets className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Hydration & Electrolyte Index</h2>
-              <p className="text-xs text-kaizen-muted font-mono">Daily Target: {goal} ml / day • Fluid Telemetry</p>
+              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Water today</h2>
+              <p className="text-xs text-kaizen-muted font-mono">Daily goal: {goal} ml</p>
             </div>
           </div>
         </div>
         <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-cyan-400 font-semibold shadow-subtle">
-          {totalAmount >= goal ? 'Goal Achieved • Optimal Hydration' : `${goal - totalAmount} ml deficit remaining`}
+          {totalAmount >= goal ? 'Goal reached' : `${goal - totalAmount} ml to go`}
         </div>
       </div>
 
       {error && (
         <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
           {(error as Error).message || 'Failed to load data'}
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          className={`p-3 text-xs font-mono rounded-control border ${notice.ok ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-400'}`}
+        >
+          {notice.text}
         </div>
       )}
 
@@ -100,14 +112,14 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
             </span>
             <span className="text-sm font-mono text-kaizen-muted"> / {goal.toLocaleString()} ml</span>
             <span className="block text-[11px] font-mono text-cyan-400 mt-1 uppercase tracking-wider">
-              {Math.round((totalAmount / goal) * 100)}% of daily quota
+              {Math.round((totalAmount / goal) * 100)}% of your daily goal
             </span>
           </div>
         </div>
 
         {/* Quick Log Controls & Custom Input */}
         <div className="md:col-span-7 flex flex-col gap-5">
-          <Card title="Log Hydration Intake" subtitle="Select a calibrated volume or enter custom milliliters">
+          <Card title="Log water" subtitle="Pick an amount or type your own (ml)">
             <div className="grid grid-cols-3 gap-3 mb-4">
               <Button
                 variant="secondary"

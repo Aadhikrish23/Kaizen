@@ -78,7 +78,7 @@ export const AICoach: React.FC = () => {
           </div>
           <div>
             <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-semibold block mb-0.5">
-              Daily Intelligence Directive
+              Today's tip
             </span>
             <p className="text-xs text-kaizen-text font-sans leading-relaxed">
               {insights?.insight || "Analyzing your recent training volume, hydration curve, and circadian markers..."}

@@ -292,8 +292,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
               <Dumbbell className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Strength & Workout Training</h2>
-              <p className="text-xs text-kaizen-muted font-mono">Active workout session · progressive overload & set telemetry</p>
+              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Today's workout</h2>
+              <p className="text-xs text-kaizen-muted font-mono">Your exercises and sets for today</p>
             </div>
           </div>
         </div>
@@ -524,7 +524,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                         <th className="py-1 px-2 w-12">SET</th>
                         <th className="py-1 px-2">WEIGHT (KG)</th>
                         <th className="py-1 px-2">REPS</th>
-                        <th className="py-1 px-2 w-20">RPE (1-10)</th>
+                        <th className="py-1 px-2 w-20">Effort (1-10)</th>
                         <th className="py-1 px-2 w-16 text-center">DONE</th>
                         <th className="py-1 px-2 w-8"></th>
                       </tr>

@@ -531,7 +531,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase">
-                          Target Focus
+                          Focus of the day
                         </label>
                         {currentDay.focus && (
                           <button
@@ -695,7 +695,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     title="Filter directory to movements compatible with your inventory equipment"
                   >
                     <Package className="w-3 h-3" />
-                    <span>Inventory Friendly</span>
+                    <span>Only my equipment</span>
                   </button>
                 </div>
                 <span className="text-[11px] font-mono text-kaizen-text-muted">

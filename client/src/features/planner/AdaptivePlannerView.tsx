@@ -418,7 +418,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Split Architecture</label>
+                <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Plan style</label>
                 <select
                   value={splitStyle}
                   onChange={(e) => setSplitStyle(e.target.value as any)}
@@ -432,7 +432,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Target Focus</label>
+                <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Goal</label>
                 <select
                   value={targetFocus}
                   onChange={(e) => setTargetFocus(e.target.value as any)}
@@ -596,7 +596,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                     type="text"
                     value={inlineFocus}
                     onChange={e => setInlineFocus(e.target.value)}
-                    placeholder="Target Focus (e.g. Chest, Shoulders & Triceps)"
+                    placeholder="Focus of the day (e.g. Chest, Shoulders & Triceps)"
                     className="w-full bg-kaizen-bg border border-kaizen-border rounded-lg px-3 py-1.5 text-xs text-kaizen-text placeholder-kaizen-text-muted focus:border-emerald-500 outline-none"
                   />
                   <div className="flex items-center gap-2 pt-0.5">
