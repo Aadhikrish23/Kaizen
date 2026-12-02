@@ -145,47 +145,6 @@ export const DashboardLayout = () => {
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-glow-emerald"></span>
                     )}
                   </button>
-
-                  {/* Sub-items under Workouts */}
-                  {item.id === 'workouts' && activeTab === 'workouts' && (
-                    <div className="pl-4 pr-1 py-1 space-y-1 border-l-2 border-rose-500/40 ml-4 my-1.5 animate-fadeIn">
-                      <button
-                        onClick={() => setWorkoutSubTab('tracker')}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-control text-xs font-mono transition-all ${
-                          workoutSubTab === 'tracker'
-                            ? 'bg-rose-500/15 text-rose-300 font-bold border border-rose-500/30 shadow-sm'
-                            : 'text-kaizen-muted hover:text-kaizen-text hover:bg-kaizen-surface-hover/50'
-                        }`}
-                      >
-                        <Dumbbell className="w-3 h-3 text-rose-400" />
-                        <span>Active Session</span>
-                      </button>
-                      <button
-                        onClick={() => setWorkoutSubTab('planner')}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-control text-xs font-mono transition-all ${
-                          workoutSubTab === 'planner'
-                            ? 'bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30 shadow-sm'
-                            : 'text-kaizen-muted hover:text-kaizen-text hover:bg-kaizen-surface-hover/50'
-                        }`}
-                      >
-                        <Calendar className="w-3 h-3 text-emerald-400" />
-                        <span>Workout Planner</span>
-                        <span className="sr-only">Adaptive Planner</span>
-                      </button>
-                      <button
-                        onClick={() => setWorkoutSubTab('inventory')}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-control text-xs font-mono transition-all ${
-                          workoutSubTab === 'inventory'
-                            ? 'bg-amber-400/15 text-amber-300 font-bold border border-amber-400/30 shadow-sm'
-                            : 'text-kaizen-muted hover:text-kaizen-text hover:bg-kaizen-surface-hover/50'
-                        }`}
-                      >
-                        <Package className="w-3 h-3 text-amber-400" />
-                        <span>Equipment Inventory</span>
-                        <span className="sr-only">& Equipment & Inventory</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -200,7 +159,7 @@ export const DashboardLayout = () => {
                 {userInitials}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-white truncate">{user?.name || 'Athlete'}</p>
+                <p className="text-xs font-semibold text-white truncate">{user?.name || 'You'}</p>
                 <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Synced
                 </span>
@@ -298,7 +257,7 @@ export const DashboardLayout = () => {
                 }`}
               >
                 <Dumbbell className="w-3.5 h-3.5 text-rose-400" />
-                <span>Active Session</span>
+                <span>Today's workout</span>
               </button>
               <button
                 onClick={() => setWorkoutSubTab('planner')}
@@ -309,8 +268,7 @@ export const DashboardLayout = () => {
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Workout Planner</span>
-                <span className="sr-only">Adaptive Planner</span>
+                <span>Weekly plan</span>
               </button>
               <button
                 onClick={() => setWorkoutSubTab('inventory')}
@@ -321,8 +279,7 @@ export const DashboardLayout = () => {
                 }`}
               >
                 <Package className="w-3.5 h-3.5 text-amber-400" />
-                <span>Equipment Inventory</span>
-                <span className="sr-only">& Equipment & Inventory</span>
+                <span>My equipment</span>
               </button>
             </div>
 

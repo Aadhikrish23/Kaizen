@@ -27,7 +27,7 @@ interface TdeeResult {
 
 const GOALS = [
   { id: 'lose_weight', label: 'Lose Weight', desc: 'Reduce body fat, calorie deficit' },
-  { id: 'maintain_weight', label: 'Maintain Weight', desc: 'Stay at current weight, eat at TDEE' },
+  { id: 'maintain_weight', label: 'Maintain Weight', desc: 'Stay at current weight, eat the calories you burn' },
   { id: 'gain_weight', label: 'Gain Weight', desc: 'Build muscle, calorie surplus' },
 ] as const;
 
@@ -194,8 +194,8 @@ export const Onboarding: React.FC = () => {
             </div>
             <span className="font-display font-extrabold text-white text-xl tracking-wider">KAIZEN</span>
           </div>
-          <h1 className="text-2xl font-display font-extrabold text-white tracking-tight">Athlete Profiling & Calibration</h1>
-          <p className="text-kaizen-muted text-xs font-mono mt-1">Calibration Phase {step} of 5</p>
+          <h1 className="text-2xl font-display font-extrabold text-white tracking-tight">Tell us about you</h1>
+          <p className="text-kaizen-muted text-xs font-mono mt-1">Step {step} of 5</p>
         </div>
 
         {/* Progress Bar */}
@@ -226,7 +226,7 @@ export const Onboarding: React.FC = () => {
                 onChange={(e) => set('dob', e.target.value)}
               />
               <div>
-                <label className="block text-xs font-mono text-kaizen-subtle mb-2 uppercase tracking-wider">Biological Sex</label>
+                <label className="block text-xs font-mono text-kaizen-subtle mb-2 uppercase tracking-wider">Sex</label>
                 <div className="grid grid-cols-3 gap-2.5">
                   {(['male', 'female', 'other'] as const).map((g) => (
                     <button
@@ -300,7 +300,7 @@ export const Onboarding: React.FC = () => {
               {tdee && (
                 <div className="mt-3 p-3 rounded-lg bg-kaizen-bg border border-kaizen-border">
                   <p className="text-xs text-kaizen-muted mb-1">Estimated daily energy expenditure</p>
-                  <p className="font-mono text-lg font-semibold text-emerald-400">{tdee.tdee.toLocaleString()} kcal TDEE</p>
+                  <p className="font-mono text-lg font-semibold text-emerald-400">{tdee.tdee.toLocaleString()} kcal burned per day</p>
                   <p className="font-mono text-sm text-kaizen-muted">{tdee.recommendedCalories.toLocaleString()} kcal recommended target</p>
                 </div>
               )}
@@ -313,7 +313,7 @@ export const Onboarding: React.FC = () => {
               <h2 className="text-base font-semibold text-kaizen-text">Your Daily Targets</h2>
               {tdee && (
                 <div className="p-3 rounded-lg bg-kaizen-bg border border-kaizen-border">
-                  <p className="text-xs text-kaizen-muted">Computed TDEE — <span className="font-mono text-kaizen-text">{tdee.tdee.toLocaleString()} kcal</span></p>
+                  <p className="text-xs text-kaizen-muted">Calories you burn a day — <span className="font-mono text-kaizen-text">{tdee.tdee.toLocaleString()} kcal</span></p>
                 </div>
               )}
               <Input

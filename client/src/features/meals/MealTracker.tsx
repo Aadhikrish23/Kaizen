@@ -207,7 +207,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               </span>
               <span className="text-xs font-mono text-kaizen-muted">/ {calorieGoal} kcal ({caloriePercent}%)</span>
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Caloric Adherence</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Calories</span>
           </div>
           <div className="w-full h-2.5 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div
@@ -225,7 +225,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               <span className="text-xl font-bold font-mono text-emerald-400">{data.totalProtein}g</span>
               <span className="text-xs font-mono text-kaizen-muted">/ {proteinGoal}g ({Math.min(100, Math.round((data.totalProtein / proteinGoal) * 100))}%)</span>
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Muscle Protein Synthesis</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Protein</span>
           </div>
           <div className="w-full h-2 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div

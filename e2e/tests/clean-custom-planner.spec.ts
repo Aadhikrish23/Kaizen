@@ -37,7 +37,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await page.waitForTimeout(400);
 
     // Click "Workout Planner" sub-tab
-    const plannerSubTab = page.locator('button:has-text("Workout Planner")').first();
+    const plannerSubTab = page.locator('button:has-text("Weekly plan")').first();
     await plannerSubTab.click();
     await page.waitForTimeout(600);
 
@@ -117,11 +117,11 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
 
     // 6. Test 1-Click Load into Workout Tracker
     console.log('[6/7] Testing 1-click planned workout loading into Active Session...');
-    const activeSessionSubTab = page.locator('button:has-text("Active Session")').first();
+    const activeSessionSubTab = page.locator('button:has-text("Today\'s workout")').first();
     await activeSessionSubTab.click();
     await page.waitForTimeout(800);
 
-    await expect(page.locator('h2:has-text("Strength & Workout Training")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('h2:has-text("Today\'s workout")')).toBeVisible({ timeout: 10000 });
 
     // Verify the 1-click button inside the empty state card (e.g. Load Routine: Upper Body Push)
     const loadRoutineBtn = page.locator('button:has-text("Load Routine"), button:has-text("Load Planned Routine")').first();
@@ -188,7 +188,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await sidebar.getByRole('button', { name: 'Workouts' }).click();
     await page.waitForTimeout(400);
 
-    const plannerSubTab = page.locator('button:has-text("Workout Planner")').first();
+    const plannerSubTab = page.locator('button:has-text("Weekly plan")').first();
     await plannerSubTab.click();
     await page.waitForTimeout(600);
 
@@ -329,7 +329,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await sidebar.getByRole('button', { name: 'Workouts' }).click();
     await page.waitForTimeout(400);
 
-    const plannerSubTab = page.locator('button:has-text("Workout Planner")').first();
+    const plannerSubTab = page.locator('button:has-text("Weekly plan")').first();
     await plannerSubTab.click();
     await page.waitForTimeout(600);
 
@@ -365,7 +365,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
 
     // 5. Test Inventory Friendly button next to Exercise Directory
     console.log('Testing Inventory Friendly button next to Exercise Directory...');
-    const inventoryFriendlyBtn = builderModal.locator('button:has-text("Inventory Friendly")');
+    const inventoryFriendlyBtn = builderModal.locator('button:has-text("Only my equipment")');
     await expect(inventoryFriendlyBtn).toBeVisible();
     await inventoryFriendlyBtn.click();
     await page.waitForTimeout(400);

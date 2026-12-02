@@ -48,7 +48,7 @@ export const RegisterForm: React.FC = () => {
             KZ
           </div>
           <h1 className="font-display font-extrabold text-2xl tracking-wider text-white">KAIZEN</h1>
-          <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest">Create Athlete Account</span>
+          <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest">Create your account</span>
         </div>
 
         <Card title="Start Your Journey" subtitle="Build progressive strength and precision nutrition" className="card-sheen shadow-subtle">
