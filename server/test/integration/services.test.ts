@@ -1,0 +1,193 @@
+// Service-level checks on a REAL PostgreSQL for the paths the smoke script does not reach with real data (admin success paths,
+// routines, exercises, foods, meals, sleep, measurements, workouts, summary, goals, recipes). Run with `npm run test:integration`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prisma, disconnectDb } from '../../src/config/prisma';
+import * as authService from '../../src/features/auth/auth.service';
+import * as admin from '../../src/features/admin/admin.service';
+import * as routines from '../../src/features/routines/routine.service';
+import * as exercises from '../../src/features/exercises/exercise.service';
+import * as foods from '../../src/features/foods/food.service';
+import * as meals from '../../src/features/meals/meal.service';
+import * as sleep from '../../src/features/sleep/sleep.service';
+import * as measurements from '../../src/features/measurements/measurement.service';
+import * as workouts from '../../src/features/workouts/workout.service';
+import * as summary from '../../src/features/summary/summary.service';
+import * as profile from '../../src/features/profile/profile.service';
+import * as goals from '../../src/features/goals/goals.service';
+import * as recipes from '../../src/features/recipes/recipe.service';
+import * as analytics from '../../src/features/analytics/analytics.service';
+import * as reminders from '../../src/features/reminders/reminders.service';
+import { loadAggregate } from '../../src/features/reports/aggregate.service';
+
+const skip = !process.env.DATABASE_URL && 'DATABASE_URL not set (run npm run test:integration)';
+const RUN = Date.now().toString(36);
+const created: string[] = [];
+const register = async (label: string) => {
+  const res: any = await authService.register({ name: `Svc ${label}`, email: `svc_${RUN}_${label}@example.com`, password: 'integration-pass-1' });
+  created.push(res.user.id);
+  return res.user.id as string;
+};
+const TODAY = new Date().toISOString().slice(0, 10);
+
+test.after(async () => {
+  if (skip) return;
+  await prisma.adminAuditLog.deleteMany({ where: { adminId: { in: created } } });
+  await prisma.foodItem.deleteMany({ where: { name: { startsWith: `svc_${RUN}` } } });
+  await prisma.user.deleteMany({ where: { id: { in: created } } });
+  await prisma.workspace.deleteMany({ where: { id: { in: created } } });
+  await disconnectDb();
+});
+
+test('admin: stats, user list and search, role change with audit, last-admin guard, deactivation revokes tokens', { skip }, async () => {
+  const a = await register('adminA');
+  const b = await register('adminB');
+  const c: any = await authService.register({ name: 'Svc C', email: `svc_${RUN}_c@example.com`, password: 'integration-pass-1' });
+  created.push(c.user.id);
+  await prisma.user.update({ where: { id: a }, data: { role: 'admin' } });
+
+  const stats: any = await admin.getStats();
+  assert.ok(stats.users.total >= 3);
+
+  const list: any = await admin.listUsers(1, 10, `svc_${RUN}_c@`);
+  assert.equal(list.total, 1);
+  assert.equal(list.users[0].email, `svc_${RUN}_c@example.com`);
+  assert.ok(!('passwordHash' in list.users[0]));
+  assert.equal((await admin.listUsers(1, 10, '%')).total, 0); // literal search: no user has a percent sign in the name or e-mail
+
+  // promote B (audited), A cannot demote themselves, deactivating B revokes B's sessions
+  const promoted: any = await admin.updateUser(a, b, { role: 'admin' });
+  assert.equal(promoted.role, 'admin');
+  const audit = await prisma.adminAuditLog.findFirst({ where: { adminId: a, action: 'user.update', targetId: b } });
+  assert.ok(audit);
+  assert.equal(audit!.workspaceId, a); // workspace default from admin_id
+
+  await assert.rejects(admin.updateUser(a, a, { role: 'user' }), (e: any) => e.code === 'SELF_MODIFICATION_FORBIDDEN');
+  await admin.updateUser(a, b, { isActive: false }); // deactivating B revokes B's sessions
+  assert.equal(await prisma.refreshToken.count({ where: { userId: b } }), 0);
+  assert.equal((await prisma.user.findUnique({ where: { id: b } }))!.isActive, false);
+  // A is now the only ACTIVE admin (B was deactivated): nobody can demote A
+  await assert.rejects(admin.updateUser(c.user.id, a, { role: 'user' }), (e: any) => e.code === 'LAST_ADMIN');
+  await assert.rejects(admin.updateUser(a, '000000000000000000000000', { role: 'user' }), (e: any) => e.code === 'NOT_FOUND');
+  // once another active admin exists, A may be demoted (by that admin)
+  await prisma.user.update({ where: { id: c.user.id }, data: { role: 'admin' } });
+  const demoted: any = await admin.updateUser(c.user.id, a, { role: 'user' });
+  assert.equal(demoted.role, 'user');
+});
+
+test('admin: global food CRUD with audit entries; custom foods are unreachable', { skip }, async () => {
+  const a = await register('foodadmin');
+  const owner = await register('foodowner');
+  const custom = await prisma.foodItem.create({ data: { name: `svc_${RUN} custom`, servingSize: '1', calories: 1, protein: 0, carbs: 0, fat: 0, isCustom: true, userId: owner } });
+  const created1: any = await admin.createFood(a, { name: `svc_${RUN} global`, servingSize: '100g', calories: 100, protein: 5, carbs: 10, fat: 2 });
+  assert.equal(created1.isCustom, undefined);
+  const list: any = await admin.listFoods(1, 50, `svc_${RUN}`);
+  assert.deepEqual(list.foods.map((f: any) => f.name), [`svc_${RUN} global`]); // custom one is not listed
+  const updated: any = await admin.updateFood(a, created1.id ?? created1._id, { calories: 120 });
+  assert.equal(updated.calories, 120);
+  await assert.rejects(admin.updateFood(a, custom.id, { calories: 5 }), (e: any) => e.code === 'NOT_FOUND');
+  await assert.rejects(admin.deleteFood(a, custom.id), (e: any) => e.code === 'NOT_FOUND');
+  await admin.deleteFood(a, created1.id ?? created1._id);
+  assert.equal(await prisma.foodItem.count({ where: { id: created1.id ?? created1._id } }), 0);
+  assert.equal(await prisma.adminAuditLog.count({ where: { adminId: a, action: { startsWith: 'food.' } } }), 3);
+});
+
+test('routines and custom exercises and foods: create, list, update, ownership, delete', { skip }, async () => {
+  const u = await register('crud');
+  const other = await register('crud2');
+  const r: any = await routines.createRoutine(u, '  Push  ', ' desc ', [{ exerciseName: 'Bench', targetMuscle: 'chest', sets: 3, targetReps: '8-12' }]);
+  assert.equal(r.name, 'Push');
+  assert.match(r.exercises[0]._id, /^[0-9a-f]{24}$/);
+  assert.equal((await routines.getRoutinesByUser(u)).length, 1);
+  assert.equal(await routines.getRoutineById(r._id, other), null); // not visible to others
+  const upd: any = await routines.updateRoutine(r._id, u, { name: 'Pull', userId: 'hacker' } as any);
+  assert.equal(upd.name, 'Pull');
+  assert.equal(upd.userId, u);
+  assert.equal(await routines.deleteRoutine(r._id, other), null);
+  assert.ok(await routines.deleteRoutine(r._id, u));
+
+  const ex: any = await exercises.createExercise({ name: ' My Curl ', userId: u, targetMuscle: 'biceps' });
+  assert.equal(ex.name, 'My Curl');
+  assert.ok((await exercises.getExercises(u, 'biceps')).some((e: any) => e._id === ex._id));
+  assert.ok(!(await exercises.getExercises(other, 'biceps')).some((e: any) => e._id === ex._id)); // custom exercise is private
+  assert.equal(await exercises.deleteExercise(ex._id, other), null);
+  assert.ok(await exercises.deleteExercise(ex._id, u));
+
+  const food: any = await foods.createCustomFood(u, { name: `svc_${RUN} shake`, servingSize: '1', calories: 200, protein: 30, carbs: 5, fat: 2 });
+  assert.equal(food.isCustom, true);
+  assert.equal((await foods.searchFoods(u, `svc_${RUN} shake`)).length, 1);
+  assert.equal((await foods.searchFoods(other, `svc_${RUN} shake`)).length, 0);
+  await assert.rejects(foods.deleteCustomFood(other, food._id), /not found/i);
+  await foods.deleteCustomFood(u, food._id);
+});
+
+test('meals, sleep, measurements, workouts feed the daily summary, analytics and the weekly aggregate', { skip }, async () => {
+  const u = await register('daily');
+  await meals.createLog({ name: 'Oats', calories: 300, protein: 10, mealType: 'breakfast', time: '08:00 AM', date: TODAY, userId: u });
+  await meals.createLog({ name: 'Rice', calories: 500, protein: 12.5, carbs: 80, mealType: 'lunch', time: '01:00 PM', date: TODAY, userId: u });
+  const day: any = await meals.getLogsByDate(TODAY, u);
+  assert.deepEqual([day.totalCalories, day.totalProtein, day.meals.length], [800, 22.5, 2]);
+
+  const s: any = await sleep.upsertSleepLog({ date: TODAY, bedtime: '23:00', wakeTime: '07:00', userId: u });
+  assert.equal(s.durationMinutes, 480);
+  await sleep.upsertSleepLog({ date: TODAY, bedtime: '23:30', wakeTime: '07:00', quality: 5, userId: u });
+  assert.equal(await prisma.sleepLog.count({ where: { userId: u } }), 1); // same day: updated, not duplicated
+  assert.equal((await sleep.getSleepLogs(u, TODAY, TODAY)).length, 1);
+
+  const m1: any = await measurements.upsertMeasurement(u, TODAY, { waistCm: 80, userId: 'x' } as any);
+  const m2: any = await measurements.upsertMeasurement(u, TODAY, { waistCm: 79 });
+  assert.equal(m1._id, m2._id);
+  assert.equal(m2.waistCm, 79);
+  assert.equal(m2.userId, u);
+
+  const w: any = await workouts.createOrUpdateWorkout({ userId: u, date: TODAY, splitName: 'Push', muscleGroups: ['chest'], exercises: [{ exerciseName: 'Bench', targetMuscle: 'chest', sets: [{ setNumber: 1, weightKg: 60, reps: 8, completed: true }, { setNumber: 2, weightKg: 60, reps: 8, completed: false }] }] });
+  assert.equal(w.totalVolumeKg, 480); // only the completed set counts
+  const w2: any = await workouts.createOrUpdateWorkout({ userId: u, date: TODAY, splitName: 'Push+', exercises: [{ exerciseName: 'Bench', targetMuscle: 'chest', sets: [{ setNumber: 1, weightKg: 70, reps: 5, completed: true }] }] });
+  assert.equal(w2._id, w._id);
+  assert.equal(w2.totalVolumeKg, 350);
+  assert.equal(await prisma.workoutLog.count({ where: { userId: u } }), 1);
+
+  const sum: any = await summary.getSummaryByDate(TODAY, u);
+  assert.equal(sum.nutrition.totalCalories, 800);
+  assert.equal(sum.sleep.logged, true);
+  assert.equal(sum.strength.workoutCompleted, true);
+  assert.equal(sum.strength.exercisesCount, 1);
+  assert.equal(sum.hydration.totalWater, 0);
+
+  const dash: any = await analytics.getAnalyticsDashboard(u, 7, 'UTC');
+  assert.equal(dash.totalWorkouts, 1);
+  assert.ok(dash.avgCalories >= 0);
+  const user = await prisma.user.findUnique({ where: { id: u } });
+  const agg: any = await loadAggregate({ ...user, _id: u }, TODAY, 7);
+  assert.ok(agg);
+  const due = await reminders.getDue({ ...user, _id: u, timezone: 'UTC' });
+  assert.ok(Array.isArray(due));
+});
+
+test('profile and goals: changing the goal writes history; progress and recipes round-trip', { skip }, async () => {
+  const u = await register('goals');
+  const future = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  const p: any = await profile.updateProfile(u, { goal: 'lose_weight', targetWeightKg: 70, targetDate: future, currentWeightKg: 80, heightCm: 180 });
+  assert.equal(p.goal, 'lose_weight');
+  assert.ok(!('passwordHash' in p));
+  const hist = await goals.getGoalHistory(u);
+  assert.equal(hist.length, 1);
+  assert.equal(hist[0].startWeightKg, 80);
+  const prog: any = await goals.getGoalProgress({ ...p, _id: u, id: u });
+  assert.ok(prog);
+  await assert.rejects(profile.updateProfile(u, { targetDate: '2001-01-01' }), (e: any) => e.code === 'VALIDATION_ERROR');
+  const onboarded: any = await profile.completeOnboarding(u, { gender: 'male', heightCm: 180, currentWeightKg: 80, dob: '1990-01-01', activityLevel: 'moderately_active', goal: 'maintain_weight' });
+  assert.equal(onboarded.user.onboardingComplete, true);
+  assert.ok(onboarded.tdeeData.tdee > 1500);
+
+  const rec: any = await recipes.createRecipe(u, { name: 'Bowl', ingredients: [{ name: 'Oats', servingSize: '40g', quantity: 1, calories: 150, protein: 5, carbs: 27, fat: 3 }] });
+  assert.equal(rec.totalCalories, 150);
+  const got: any = await recipes.getRecipeById(u, rec._id);
+  assert.equal(got.ingredients.length, 1);
+  const upd: any = await recipes.updateRecipe(u, rec._id, { ingredients: [{ name: 'Oats', servingSize: '40g', quantity: 1, calories: 150, protein: 5, carbs: 27, fat: 3 }, { name: 'Milk', servingSize: '1 cup', quantity: 1, calories: 100, protein: 8, carbs: 12, fat: 4 }] });
+  assert.equal(upd.totalCalories, 250); // totals are the sum of the ingredients' calories
+  assert.equal(upd.ingredients.length, 2);
+  assert.match(upd.ingredients[1]._id, /^[0-9a-f]{24}$/);
+  await recipes.deleteRecipe(u, rec._id);
+  await assert.rejects(recipes.getRecipeById(u, rec._id), /not found/i);
+});

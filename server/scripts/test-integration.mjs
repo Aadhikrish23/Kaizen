@@ -62,7 +62,7 @@ try {
   const migrate = (databaseUrl) => run([prismaCli, 'migrate', 'deploy'], { DATABASE_URL: databaseUrl });
   if (migrate(url).status !== 0) throw new Error('migrate deploy failed');
   const tsnode = ['-r', 'ts-node/register/transpile-only', '--test'];
-  let status = run([...tsnode, 'test/integration/postgres.test.ts'], { DATABASE_URL: url }).status ?? 1;
+  let status = run([...tsnode, 'test/integration/postgres.test.ts', 'test/integration/services.test.ts'], { DATABASE_URL: url }).status ?? 1;
 
   // The importer needs an EMPTY database of its own
   const importDb = `kaizen_import_${Date.now().toString(36)}`;
