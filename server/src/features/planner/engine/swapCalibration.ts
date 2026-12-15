@@ -1,4 +1,4 @@
-import type { IPlannedDay } from '../../workouts/UserWorkoutPlan';
+import type { IPlannedDay } from '../../workouts/plan.store';
 
 export interface SwapLoad {
   suggestedWeightKg?: number;

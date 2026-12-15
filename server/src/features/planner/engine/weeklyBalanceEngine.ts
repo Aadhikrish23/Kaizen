@@ -3,7 +3,7 @@ import {
   IPlannedExercise,
   IPlannerPreferences,
   IConditioningProtocolData
-} from '../../workouts/UserWorkoutPlan';
+} from '../../workouts/plan.store';
 import {
   COMPREHENSIVE_EXERCISE_CATALOG
 } from './exerciseCatalog';

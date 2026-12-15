@@ -1,17 +1,23 @@
 import { todayForUser } from '../../utils/userTimezone';
-import mongoose from 'mongoose';
+
 import { exerciseScope } from '../search/search.query';
-import UserWorkoutPlan, {
+import {
   IUserWorkoutPlan,
   IPlannerPreferences,
   IPlannedDay,
   IPlannedExercise,
   IDailyAdaptation,
-} from '../workouts/UserWorkoutPlan';
-import User from '../auth/User';
+  loadPlan,
+  newPlan,
+  savePlan,
+  deletePlanRow,
+} from '../workouts/plan.store';
+import { prisma, isUniqueViolation } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
+import { isValidId } from '../../utils/ids';
+import { computeVolumeKg } from '../workouts/workout.volume';
 import { AppError } from '../../middleware/errorHandler';
-import Exercise, { IExercise } from '../exercises/Exercise';
-import WorkoutLog from '../workouts/WorkoutLog';
+
 import { getUserInventory, recordWorkingWeight } from '../inventory/inventory.service';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from './engine/exerciseCatalog';
 import { ExerciseCatalogItem } from './engine/movementModel';
@@ -32,15 +38,12 @@ export const DEFAULT_PREFERENCES: IPlannerPreferences = {
 };
 
 /**
- * Synchronize canonical exercise catalog into MongoDB Exercise collection
+ * Synchronize canonical exercise catalog into the global rows of the exercises table
  */
 export const syncCatalogWithDb = async (): Promise<void> => {
   try {
     for (const item of COMPREHENSIVE_EXERCISE_CATALOG) {
-      await Exercise.findOneAndUpdate(
-        { name: item.name, userId: null },
-        {
-          $set: {
+            const fields: any = {
             name: item.name,
             targetMuscle: item.targetMuscle,
             secondaryMuscles: item.secondaryMuscles,
@@ -64,11 +67,11 @@ export const syncCatalogWithDb = async (): Promise<void> => {
             pushupHandlesCompatible: item.pushupHandlesCompatible,
             progressionMethod: item.progressionMethod,
             regressions: item.regressions,
-            progressions: item.progressions,
-          },
-        },
-        { upsert: true, new: true }
-      );
+                        progressions: item.progressions,
+      };
+      const existing = await prisma.exercise.findFirst({ where: { name: item.name, userId: null }, select: { id: true } });
+      if (existing) await prisma.exercise.update({ where: { id: existing.id }, data: fields });
+      else await prisma.exercise.create({ data: fields });
     }
   } catch (err) {
     console.error('[Planner Service] Error syncing catalog to DB:', err);
@@ -78,16 +81,16 @@ export const syncCatalogWithDb = async (): Promise<void> => {
 /**
  * Get or create initial workout plan for the user
  */
-export const getUserPlan = async (userId: string | mongoose.Types.ObjectId): Promise<IUserWorkoutPlan> => {
-  const existing = await UserWorkoutPlan.findOne({ userId });
+export const getUserPlan = async (userId: string): Promise<IUserWorkoutPlan> => {
+  const existing = await loadPlan(userId);
   if (existing) {
     return existing;
   }
   try {
     return await configurePlan(userId, DEFAULT_PREFERENCES);
   } catch (err: any) {
-    if (err.code === 11000) {
-      const plan = await UserWorkoutPlan.findOne({ userId });
+        if (isUniqueViolation(err)) {
+      const plan = await loadPlan(userId);
       if (plan) return plan;
     }
     throw err;
@@ -150,10 +153,10 @@ export const isExerciseCompatibleWithInventory = (
  * Configure / regenerate a personalized workout plan calibrated to user profile & inventory
  */
 export const configurePlan = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   preferences: IPlannerPreferences
 ): Promise<IUserWorkoutPlan> => {
-  const user = await User.findById(userId);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { currentWeightKg: true } });
   const inventory = await getUserInventory(userId);
 
   // Synchronize DB exercise items with rich catalog
@@ -174,22 +177,22 @@ export const configurePlan = async (
   );
 
   // Attach database exercise IDs where matches exist
-  const dbExercises = await Exercise.find({ userId: null });
+  const dbExercises = await prisma.exercise.findMany({ where: { userId: null }, select: { id: true, name: true } });
   const dbMap = new Map(dbExercises.map(e => [e.name.toLowerCase().trim(), e]));
 
   for (const day of schedule) {
     for (const planEx of day.exercises) {
       const match = dbMap.get(planEx.exerciseName.toLowerCase().trim());
       if (match) {
-        planEx.exerciseId = (match._id as mongoose.Types.ObjectId).toString();
+        planEx.exerciseId = match.id;
       }
     }
   }
 
-  let plan = await UserWorkoutPlan.findOne({ userId });
+    let plan = await loadPlan(userId);
   if (!plan) {
     try {
-      plan = new UserWorkoutPlan({
+      plan = newPlan({
         userId,
         preferences,
         schedule,
@@ -202,12 +205,12 @@ export const configurePlan = async (
           },
         ],
         adherenceRate: 100,
-        lastEvaluatedDate: await todayForUser(userId),
+                lastEvaluatedDate: await todayForUser(userId),
       });
-      return await plan.save();
+      return await savePlan(plan);
     } catch (err: any) {
-      if (err.code === 11000) {
-        plan = await UserWorkoutPlan.findOne({ userId });
+      if (isUniqueViolation(err)) {
+        plan = await loadPlan(userId);
       } else {
         throw err;
       }
@@ -222,10 +225,10 @@ export const configurePlan = async (
     plan.dailyAdaptations.unshift({
       date: await todayForUser(userId),
       reason: `Program synthesized: Quality Score ${qualityScore.overallScore}/100. Push/Pull ratio: ${balanceMetrics.pushPullRatio}, Squat/Hinge ratio: ${balanceMetrics.squatHingeRatio}. ${qualityScore.strengths.slice(0, 2).join(' ')}`,
-      type: 'volume_adjustment',
+            type: 'volume_adjustment',
       exerciseName: 'Preferences Updated',
     });
-    return await plan.save();
+    return await savePlan(plan);
   }
 
   return plan!;
@@ -235,7 +238,7 @@ export const configurePlan = async (
  * Daily adaptation engine: analyzes logged workout performance and adapts weights, volume, and rest
  */
 export const adaptPlanDaily = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   targetDate?: string,
   force?: boolean
 ): Promise<IUserWorkoutPlan> => {
@@ -251,7 +254,7 @@ export const adaptPlanDaily = async (
   const profile = buildEquipmentProfile(inventory?.equipment || []);
 
   // Use the log for the requested date only (not the newest log overall).
-  const logForDate = pickLogForDate(await WorkoutLog.find({ userId, date: evalDate }), evalDate);
+  const logForDate = pickLogForDate(toDocs(await prisma.workoutLog.findMany({ where: { userId, date: evalDate } })), evalDate);
   if (!logForDate) {
     // Nothing to evaluate yet: do not mark the date as evaluated, so a log added later is still picked up
     return plan;
@@ -310,15 +313,15 @@ export const adaptPlanDaily = async (
     plan.dailyAdaptations = plan.dailyAdaptations.slice(0, 30);
   }
 
-  plan.lastEvaluatedDate = evalDate;
-  return await plan.save();
+    plan.lastEvaluatedDate = evalDate;
+  return await savePlan(plan);
 };
 
 /**
  * Activate a planned day into the user's WorkoutLog for the specified date
  */
 export const activatePlannedDay = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   dayNumber: number,
   targetDate?: string,
   options?: { force?: boolean }
@@ -349,16 +352,17 @@ export const activatePlannedDay = async (
       });
     }
     return {
-      exerciseId: ex.exerciseId ? new mongoose.Types.ObjectId(ex.exerciseId) : undefined,
+      exerciseId: ex.exerciseId || undefined,
       exerciseName: ex.exerciseName,
       targetMuscle: ex.targetMuscle,
       sets,
     };
   });
 
-  let workout = await WorkoutLog.findOne({ userId, date: workoutDate });
-  if (workout) {
-    const hasCompletedSets = workout.exercises.some(ex => ex.sets.some(s => s.completed));
+    const existingWorkout = await prisma.workoutLog.findFirst({ where: { userId, date: workoutDate } });
+  let workout: any;
+  if (existingWorkout) {
+    const hasCompletedSets = (existingWorkout.exercises as any[]).some((ex) => (ex.sets ?? []).some((s: any) => s.completed));
     if (hasCompletedSets && !options?.force) {
       throw new AppError(
         409,
@@ -366,23 +370,34 @@ export const activatePlannedDay = async (
         `A workout for ${workoutDate} already has completed sets. Activating this day would erase them; pass force=true to replace it.`
       );
     }
-    workout.splitName = plannedDay.title;
-    workout.muscleGroups = plannedDay.targetMuscles;
-    workout.exercises = exercises as any;
-    workout.durationMinutes = plannedDay.estimatedDurationMinutes;
-    workout.notes = `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`;
-    await workout.save();
+        workout = toDoc(
+      await prisma.workoutLog.update({
+        where: { id: existingWorkout.id },
+        data: {
+          splitName: plannedDay.title,
+          muscleGroups: plannedDay.targetMuscles,
+          exercises: exercises as any,
+          totalVolumeKg: computeVolumeKg(exercises),
+          durationMinutes: plannedDay.estimatedDurationMinutes,
+          notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
+        },
+      })
+    );
   } else {
-    workout = await WorkoutLog.create({
-      userId,
-      date: workoutDate,
-      splitName: plannedDay.title,
-      muscleGroups: plannedDay.targetMuscles,
-      exercises,
-      durationMinutes: plannedDay.estimatedDurationMinutes,
-      notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
-      totalVolumeKg: 0,
-    });
+    workout = toDoc(
+      await prisma.workoutLog.create({
+        data: {
+          userId,
+          date: workoutDate,
+          splitName: plannedDay.title,
+          muscleGroups: plannedDay.targetMuscles,
+          exercises: exercises as any,
+          durationMinutes: plannedDay.estimatedDurationMinutes,
+          notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
+          totalVolumeKg: 0,
+        },
+      })
+    );
   }
 
   return workout;
@@ -392,7 +407,7 @@ export const activatePlannedDay = async (
  * Swap a single planned exercise in the user's schedule with an alternative compatible exercise
  */
 export const swapPlannedExercise = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   dayNumber: number,
   exerciseIndex: number,
   newExerciseId: string
@@ -407,8 +422,8 @@ export const swapPlannedExercise = async (
   }
 
   // Only the global catalog or the caller's own custom exercises: another user's custom exercise id must not work
-  const newEx = mongoose.isValidObjectId(newExerciseId)
-    ? await Exercise.findOne({ $and: [{ _id: newExerciseId }, exerciseScope(userId)] })
+    const newEx: any = isValidId(newExerciseId)
+    ? await prisma.exercise.findFirst({ where: { AND: [{ id: newExerciseId }, exerciseScope(userId)] } })
     : null;
   if (!newEx) {
     throw new Error('Selected exercise not found');
@@ -432,7 +447,7 @@ export const swapPlannedExercise = async (
   const load = resolveSwapLoad(newEx.equipment, loggedWw?.currentWeightKg);
 
   day.exercises[exerciseIndex] = {
-    exerciseId: (newEx._id as mongoose.Types.ObjectId).toString(),
+    exerciseId: newEx.id as string,
     exerciseName: newEx.name,
     targetMuscle: newEx.targetMuscle,
     equipment: newEx.equipment,
@@ -456,10 +471,10 @@ export const swapPlannedExercise = async (
     date: await todayForUser(userId),
     reason: `Swapped movement: replaced "${oldExName}" with "${newEx.name}" on Day ${dayNumber}.`,
     type: 'exercise_swap',
-    exerciseName: newEx.name
+        exerciseName: newEx.name
   });
 
-  return await plan.save();
+  return await savePlan(plan);
 };
 
 export const saveCustomPlan = async (
@@ -470,9 +485,9 @@ export const saveCustomPlan = async (
     schedule: IPlannedDay[];
   }
 ) => {
-  let plan = await UserWorkoutPlan.findOne({ userId });
+    let plan = await loadPlan(userId);
   if (!plan) {
-    plan = new UserWorkoutPlan({
+    plan = newPlan({
       userId,
       programName: data.programName || 'Custom Split',
       isCustomPlan: true,
@@ -504,9 +519,9 @@ export const saveCustomPlan = async (
       date: await todayForUser(userId),
       reason: `Updated routine: "${data.programName || 'Custom Program'}"`,
       type: 'volume_adjustment',
-    });
+        });
   }
-  return await plan.save();
+  return await savePlan(plan);
 };
 
 export const addExerciseToDay = async (
@@ -514,7 +529,7 @@ export const addExerciseToDay = async (
   dayNumber: number,
   exercise: IPlannedExercise
 ) => {
-  const plan = await UserWorkoutPlan.findOne({ userId });
+    const plan = await loadPlan(userId);
   if (!plan) throw new Error('No workout plan found to update');
 
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
@@ -527,10 +542,10 @@ export const addExerciseToDay = async (
     date: await todayForUser(userId),
     reason: `Added "${exercise.exerciseName}" to Day ${dayNumber}`,
     type: 'exercise_swap',
-    exerciseName: exercise.exerciseName,
+        exerciseName: exercise.exerciseName,
   });
 
-  return await plan.save();
+  return await savePlan(plan);
 };
 
 export const removeExerciseFromDay = async (
@@ -538,7 +553,7 @@ export const removeExerciseFromDay = async (
   dayNumber: number,
   exerciseIndex: number
 ) => {
-  const plan = await UserWorkoutPlan.findOne({ userId });
+    const plan = await loadPlan(userId);
   if (!plan) throw new Error('No workout plan found to update');
 
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
@@ -560,22 +575,22 @@ export const removeExerciseFromDay = async (
     date: await todayForUser(userId),
     reason: `Removed "${removedName}" from Day ${dayNumber}`,
     type: 'exercise_swap',
-    exerciseName: removedName,
+        exerciseName: removedName,
   });
 
-  return await plan.save();
+  return await savePlan(plan);
 };
 
-export const deleteUserPlan = async (userId: string | mongoose.Types.ObjectId): Promise<IUserWorkoutPlan> => {
-  await UserWorkoutPlan.findOneAndDelete({ userId });
+export const deleteUserPlan = async (userId: string): Promise<IUserWorkoutPlan> => {
+  await deletePlanRow(userId);
 
   const todayStr = await todayForUser(userId);
-  const todayLog = await WorkoutLog.findOne({ userId, date: todayStr });
-  if (todayLog && todayLog.exercises.every(e => e.sets.every(s => !s.completed))) {
-    await WorkoutLog.findByIdAndDelete(todayLog._id);
+  const todayLog = await prisma.workoutLog.findFirst({ where: { userId, date: todayStr } });
+  if (todayLog && (todayLog.exercises as any[]).every((e) => (e.sets ?? []).every((s: any) => !s.completed))) {
+    await prisma.workoutLog.deleteMany({ where: { id: todayLog.id } });
   }
 
-  const emptyPlan = new UserWorkoutPlan({
+  const emptyPlan = newPlan({
     userId,
     programName: 'No Active Routine',
     isCustomPlan: true,
@@ -594,7 +609,7 @@ export const deleteUserPlan = async (userId: string | mongoose.Types.ObjectId): 
     adherenceRate: 100,
   });
 
-  return await emptyPlan.save();
+    return await savePlan(emptyPlan);
 };
 
 /**
@@ -602,14 +617,13 @@ export const deleteUserPlan = async (userId: string | mongoose.Types.ObjectId): 
  * were waiting for calibration take that weight as their prescribed load.
  */
 export const applyWorkingWeightToPlan = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   exerciseName: string,
   weightKg: number
 ): Promise<void> => {
-  const plan = await UserWorkoutPlan.findOne({ userId });
+    const plan = await loadPlan(userId);
   if (!plan) return;
   if (applyCalibratedWeight(plan.schedule, exerciseName, weightKg)) {
-    plan.markModified('schedule');
-    await plan.save();
+    await savePlan(plan);
   }
 };

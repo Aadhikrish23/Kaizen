@@ -3,8 +3,11 @@ import { isPerformedWorkout } from '../reports/aggregate';
 import { applyWorkingWeightToPlan } from '../planner/planner.service';
 import { todayInTz, weekdayOfDate } from '../../utils/dates';
 import { getUserTimezone } from '../../utils/userTimezone';
-import WorkoutLog from './WorkoutLog';
-import UserWorkoutPlan from './UserWorkoutPlan';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
+import { deleteOwned } from '../../utils/ownedOps';
+import { loadPlan } from './plan.store';
+import { computeVolumeKg } from './workout.volume';
 import * as inventoryService from '../inventory/inventory.service';
 
 const DEFAULT_SPLITS = [
@@ -26,7 +29,7 @@ export const getSchedule = async (userId?: string) => {
   // If user has a workout plan configured, align to their plan
   if (userId) {
     try {
-      const plan = await UserWorkoutPlan.findOne({ userId });
+      const plan = await loadPlan(userId);
       if (plan && plan.schedule && plan.schedule.length > 0) {
         const currentDayNumber = jsDay === 0 ? 7 : jsDay;
         const nextDayNumber = currentDayNumber === 7 ? 1 : currentDayNumber + 1;
@@ -107,32 +110,45 @@ export const getSchedule = async (userId?: string) => {
 
 export const getWorkouts = async (userId: string, date?: string) => {
   if (!date) {
-    return await WorkoutLog.find({ userId }).sort({ date: -1 }).limit(10);
+        return toDocs(await prisma.workoutLog.findMany({ where: { userId }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 10 }));
   }
-  return await WorkoutLog.findOne({ date: String(date), userId });
+  return toDoc(await prisma.workoutLog.findFirst({ where: { date: String(date), userId } }));
 };
 
 export const createOrUpdateWorkout = async (data: any) => {
-  let savedWorkout;
-  let workout = await WorkoutLog.findOne({ date: String(data.date), userId: data.userId });
+    let savedWorkout: any;
+  const exercises = Array.isArray(data.exercises) ? data.exercises : [];
+  const totalVolumeKg = computeVolumeKg(exercises);
+  const workout = await prisma.workoutLog.findFirst({ where: { date: String(data.date), userId: data.userId } });
   if (workout) {
-    workout.splitName = data.splitName;
-    workout.muscleGroups = data.muscleGroups || workout.muscleGroups;
-    workout.exercises = data.exercises;
-    workout.durationMinutes = data.durationMinutes;
-    workout.notes = data.notes;
-    savedWorkout = await workout.save();
+    savedWorkout = toDoc(
+      await prisma.workoutLog.update({
+        where: { id: workout.id },
+        data: {
+          splitName: data.splitName ?? workout.splitName,
+          muscleGroups: data.muscleGroups || workout.muscleGroups,
+          exercises,
+          totalVolumeKg,
+          durationMinutes: data.durationMinutes ?? null,
+          notes: data.notes ?? null,
+        },
+      })
+    );
   } else {
-    workout = new WorkoutLog({
-      date: data.date,
-      userId: data.userId,
-      splitName: data.splitName,
-      muscleGroups: data.muscleGroups || [],
-      exercises: data.exercises,
-      durationMinutes: data.durationMinutes,
-      notes: data.notes
-    });
-    savedWorkout = await workout.save();
+    savedWorkout = toDoc(
+      await prisma.workoutLog.create({
+        data: {
+          date: String(data.date),
+          userId: data.userId,
+          ...(data.splitName ? { splitName: data.splitName } : {}),
+          muscleGroups: data.muscleGroups || [],
+          exercises,
+          totalVolumeKg,
+          durationMinutes: data.durationMinutes,
+          notes: data.notes,
+        },
+      })
+    );
   }
 
   // XP only for a performed workout (>= 1 completed set); a planned-but-not-performed log earns nothing
@@ -171,5 +187,5 @@ export const createOrUpdateWorkout = async (data: any) => {
 };
 
 export const deleteWorkout = async (id: string, userId: string) => {
-  return await WorkoutLog.findOneAndDelete({ _id: id, userId });
+  return deleteOwned(prisma.workoutLog, { id, userId });
 };

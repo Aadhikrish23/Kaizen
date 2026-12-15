@@ -1,6 +1,6 @@
 import assert from 'assert';
 import { generateBalancedWeeklyPlan } from '../engine/weeklyBalanceEngine';
-import { IPlannerPreferences } from '../../workouts/UserWorkoutPlan';
+import { IPlannerPreferences } from '../../workouts/plan.store';
 import { evaluateDoubleProgression } from '../engine/progressiveOverloadEngine';
 import { buildEquipmentProfile } from '../engine/inventoryEvaluator';
 import { calculateSessionDuration } from '../engine/timeBudgetEngine';
