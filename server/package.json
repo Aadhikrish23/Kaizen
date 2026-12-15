@@ -13,6 +13,7 @@
     "test": "node -r ts-node/register/transpile-only --test test/refreshToken.test.ts test/ai.schema.test.ts test/dates.test.ts test/nutrition.test.ts test/planner.test.ts test/escapeRegex.test.ts test/internalAuth.test.ts test/aiProxy.test.ts test/clientSimplify.test.ts test/search.test.ts test/aggregate.test.ts test/aiRateLimit.test.ts test/gamification.test.ts test/reports.test.ts test/goals.test.ts test/profile.test.ts test/reminders.test.ts test/ownership.test.ts test/privacy.test.ts test/admin.test.ts test/idempotency.test.ts test/offlineQueue.test.ts test/openapi.test.ts test/sessionCache.test.ts test/secrets.test.ts test/refreshPolicy.test.ts test/singleFlightRefresh.test.ts"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.1",
@@ -43,6 +44,8 @@
     "@types/node": "^20.14.2",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/yamljs": "^0.2.34",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "prisma": "^6.19.3",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.4.5"
   }
