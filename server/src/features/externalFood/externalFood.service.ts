@@ -1,7 +1,9 @@
-﻿import axios from 'axios';
-import FoodItem, { IFoodItem } from '../foods/FoodItem';
-import Recipe, { IRecipe } from '../recipes/Recipe';
-import mongoose from 'mongoose';
+import axios from 'axios';
+import { prisma } from '../../config/prisma';
+import { toDoc, withSubIds } from '../../utils/doc';
+
+/** A stored recipe as the API returns it (row plus `_id`). */
+export type IRecipe = any;
 import { localFoodFilter, normalizeInstructions, ownRecipeFallbackFilter } from './externalFood.query';
 import { parseServingSize, per100gFromOff, perServingFrom100g, Macros, NutritionBasis } from './nutrition';
 
@@ -114,21 +116,20 @@ export const searchRecipes = async (
   // Fallback: the caller's OWN saved recipes only (recipes are private; there are no public/system recipes), with the
   // query matched literally. Without a user there is nothing safe to search.
   const filter = ownRecipeFallbackFilter(userId, query);
-  const localRecipes = filter ? await Recipe.find(filter).limit(8) : [];
-
+  const localRecipes: any[] = filter ? await prisma.recipe.findMany({ where: filter, take: 8 }) : [];
   return localRecipes.map((r) => ({
-    externalId: String(r._id),
+    externalId: String(r.id),
     name: r.name,
-    description: r.description,
+        description: r.description ?? undefined,
     imageUrl: r.imageUrl || 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=500&q=80',
-    sourceUrl: r.sourceUrl,
+        sourceUrl: r.sourceUrl ?? undefined,
     servings: r.servings || 1,
     prepTimeMinutes: r.prepTimeMinutes || 25,
     calories: r.totalCalories,
     protein: r.totalProtein,
     carbs: r.totalCarbs,
     fat: r.totalFat,
-    ingredients: r.ingredients.map((ing) => ({
+    ingredients: (r.ingredients as any[]).map((ing) => ({
       name: ing.name,
       amount: ing.quantity,
       unit: ing.servingSize,
@@ -137,7 +138,7 @@ export const searchRecipes = async (
       carbs: ing.carbs,
       fat: ing.fat,
     })),
-    instructions: r.instructions && r.instructions.length > 0 ? r.instructions : ['Follow standard preparation instructions.'],
+    instructions: r.instructions && r.instructions.length > 0 ? (r.instructions as string[]) : ['Follow standard preparation instructions.'],
     source: 'local',
   }));
 };
@@ -203,21 +204,21 @@ export const searchUnifiedFoods = async (
   // 1. Local Database
   // Global foods plus the caller's own custom foods; the user is mandatory so another user's custom foods can never match
   const localQuery = localFoodFilter(userId, cleanQuery);
-  const localItems = localQuery ? await FoodItem.find(localQuery).limit(8) : [];
+  const localItems = localQuery ? await prisma.foodItem.findMany({ where: localQuery, take: 8 }) : [];
   const localResults: ExternalFoodResult[] = localItems.map((item) => ({
     name: item.name,
-    brand: item.brand,
+    brand: item.brand ?? undefined,
     servingSize: item.servingSize,
     // Legacy cached Open Food Facts rows stored per-100g values without a basis
-    basis: item.basis ?? (item.source === 'openfoodfacts' ? 'per_100g' : 'per_serving'),
-    servingQty: item.servingQty,
-    servingUnit: item.servingUnit,
+    basis: (item.basis ?? (item.source === 'openfoodfacts' ? 'per_100g' : 'per_serving')) as NutritionBasis,
+    servingQty: item.servingQty ?? undefined,
+    servingUnit: (item.servingUnit ?? undefined) as 'g' | 'ml' | undefined,
     calories: item.calories,
     protein: item.protein,
     carbs: item.carbs,
     fat: item.fat,
-    imageUrl: item.imageUrl,
-    externalId: item.externalId || String(item._id),
+    imageUrl: item.imageUrl ?? undefined,
+    externalId: item.externalId || String(item.id),
     source: (item.source as any) || 'local',
   }));
 
@@ -232,10 +233,10 @@ export const searchUnifiedFoods = async (
   // Auto-cache unique external results to MongoDB in background
   for (const item of offResults) {
     if (item.calories > 0 || item.protein > 0) {
-      FoodItem.findOne({ name: item.name, brand: item.brand, isCustom: false }) // never match a user's custom food
+            prisma.foodItem.findFirst({ where: { name: item.name, brand: item.brand ?? null, isCustom: false } }) // never match a user's custom food
         .then((existing) => {
           if (!existing) {
-            FoodItem.create({
+            prisma.foodItem.create({ data: {
               name: item.name,
               brand: item.brand,
               servingSize: item.servingSize,
@@ -249,8 +250,8 @@ export const searchUnifiedFoods = async (
               imageUrl: item.imageUrl,
               externalId: item.externalId,
               source: 'openfoodfacts',
-              isCustom: false,
-            }).catch(() => {});
+                            isCustom: false,
+            } }).catch(() => {});
           }
         })
         .catch(() => {});
@@ -279,8 +280,8 @@ export const importExternalRecipe = async (
   userId: string,
   recipe: ExternalRecipeResult
 ): Promise<IRecipe> => {
-  const imported = await Recipe.create({
-    userId: new mongoose.Types.ObjectId(userId),
+    const imported = await prisma.recipe.create({ data: {
+    userId,
     name: recipe.name,
     description: recipe.description,
     imageUrl: recipe.imageUrl,
@@ -292,7 +293,7 @@ export const importExternalRecipe = async (
     totalProtein: recipe.protein,
     totalCarbs: recipe.carbs,
     totalFat: recipe.fat,
-    ingredients: recipe.ingredients.map((ing) => ({
+        ingredients: withSubIds(recipe.ingredients.map((ing) => ({
       name: ing.name,
       servingSize: ing.unit || '1 serving',
       quantity: ing.amount || 1,
@@ -301,9 +302,8 @@ export const importExternalRecipe = async (
       calories: typeof ing.calories === 'number' ? ing.calories : undefined,
       protein: typeof ing.protein === 'number' ? ing.protein : undefined,
       carbs: typeof ing.carbs === 'number' ? ing.carbs : undefined,
-      fat: typeof ing.fat === 'number' ? ing.fat : undefined,
-    })),
-  });
-
-  return imported;
+            fat: typeof ing.fat === 'number' ? ing.fat : undefined,
+    }))) as any,
+  } });
+  return toDoc(imported);
 };

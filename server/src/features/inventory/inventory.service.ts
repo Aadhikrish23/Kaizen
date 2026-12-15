@@ -1,6 +1,37 @@
 import { todayForUser } from '../../utils/userTimezone';
-import mongoose from 'mongoose';
-import UserInventory, { IUserInventory, IEquipmentItem } from './UserInventory';
+import { prisma, isUniqueViolation } from '../../config/prisma';
+import { toDoc } from '../../utils/doc';
+
+export interface IEquipmentItem {
+  id: string;
+  type: 'dumbbell' | 'barbell' | 'plates' | 'bench' | 'pullup_bar' | 'bands' | 'cable' | 'machine' | 'kettlebell' | 'other';
+  name: string;
+  availableWeightsKg: number[];
+  platePairsKg?: number[];
+  barbellWeightKg?: number;
+  notes?: string;
+}
+export interface IWorkingWeightHistory { date: string; weightKg: number; reps: number; rpe?: number }
+export interface IExerciseWorkingWeight {
+  exerciseName: string;
+  exerciseId?: string;
+  currentWeightKg: number;
+  targetReps: number;
+  lastUsedDate: string;
+  history: IWorkingWeightHistory[];
+}
+/** The inventory as the API returns it (row plus `_id`; `confirmed` is absent on legacy rows). */
+export interface IUserInventory {
+  _id: string;
+  id: string;
+  userId: string;
+  equipment: IEquipmentItem[];
+  workingWeights: IExerciseWorkingWeight[];
+  confirmed?: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+const asInventory = (row: any): IUserInventory => toDoc(row) as IUserInventory;
 
 /**
  * A new user starts with an empty, unconfirmed inventory: we do not assume any equipment.
@@ -10,23 +41,18 @@ export const inventoryNeedsSetup = (inv: { confirmed?: boolean | null } | null |
   !!inv && inv.confirmed === false;
 
 export const toInventoryResponse = (inv: IUserInventory) => ({
-  ...inv.toObject(),
+  ...inv,
   needsSetup: inventoryNeedsSetup(inv),
 });
 
-export const getUserInventory = async (userId: string | mongoose.Types.ObjectId): Promise<IUserInventory> => {
-  let inventory = await UserInventory.findOne({ userId });
+export const getUserInventory = async (userId: string): Promise<IUserInventory> => {
+  let inventory = asInventory(await prisma.userInventory.findUnique({ where: { userId } }));
   if (!inventory) {
     try {
-      inventory = await UserInventory.create({
-        userId,
-        equipment: [],
-        confirmed: false,
-        workingWeights: []
-      });
+            inventory = asInventory(await prisma.userInventory.create({ data: { userId, equipment: [], confirmed: false, workingWeights: [] } }));
     } catch (err: any) {
-      if (err.code === 11000) {
-        inventory = await UserInventory.findOne({ userId });
+      if (isUniqueViolation(err)) {
+        inventory = asInventory(await prisma.userInventory.findUnique({ where: { userId } }));
       } else {
         throw err;
       }
@@ -36,26 +62,21 @@ export const getUserInventory = async (userId: string | mongoose.Types.ObjectId)
 };
 
 export const updateUserInventory = async (
-  userId: string | mongoose.Types.ObjectId,
+    userId: string,
   equipment: IEquipmentItem[]
 ): Promise<IUserInventory> => {
-  let inventory = await UserInventory.findOne({ userId });
-  if (!inventory) {
-    inventory = new UserInventory({
-      userId,
-      equipment,
-      confirmed: true,
-      workingWeights: []
-    });
-  } else {
-    inventory.equipment = equipment;
-    inventory.confirmed = true; // the user explicitly chose this equipment (possibly none = bodyweight only)
-  }
-  return await inventory.save();
+  // confirmed: the user explicitly chose this equipment (possibly none = bodyweight only)
+  return asInventory(
+    await prisma.userInventory.upsert({
+      where: { userId },
+      create: { userId, equipment: equipment as any, confirmed: true, workingWeights: [] },
+      update: { equipment: equipment as any, confirmed: true },
+    })
+  );
 };
 
 export const recordWorkingWeight = async (
-  userId: string | mongoose.Types.ObjectId,
+  userId: string,
   data: {
     exerciseName: string;
     exerciseId?: string;
@@ -65,10 +86,14 @@ export const recordWorkingWeight = async (
     rpe?: number;
   }
 ): Promise<IUserInventory> => {
-  const inventory = await getUserInventory(userId);
+    await getUserInventory(userId);
   const logDate = data.date || (await todayForUser(userId));
   const targetReps = data.targetReps || 10;
 
+    // Read-modify-write on the JSON column under a row lock, so two concurrent saves cannot overwrite each other
+  return prisma.$transaction(async (tx) => {
+  await tx.$queryRaw`SELECT 1 FROM kaizen.user_inventories WHERE user_id = ${userId} FOR UPDATE`;
+  const inventory = asInventory(await tx.userInventory.findUnique({ where: { userId } }));
   const existingIdx = inventory.workingWeights.findIndex(
     ww => ww.exerciseName.trim().toLowerCase() === data.exerciseName.trim().toLowerCase()
   );
@@ -102,5 +127,6 @@ export const recordWorkingWeight = async (
     });
   }
 
-  return await inventory.save();
+    return asInventory(await tx.userInventory.update({ where: { userId }, data: { workingWeights: inventory.workingWeights as any } }));
+  });
 };

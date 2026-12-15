@@ -1,7 +1,5 @@
-import FoodItem from '../foods/FoodItem';
-import Recipe from '../recipes/Recipe';
-import Exercise from '../exercises/Exercise';
-import WorkoutRoutine from '../routines/WorkoutRoutine';
+import { prisma } from '../../config/prisma';
+import { containsLiteral } from '../../utils/likeMatch';
 import {
   SEARCH_GROUP_LIMIT, buildNameMatcher, exerciseScope, foodScope,
   toExerciseResult, toFoodResult, toRecipeResult, toRoutineResult,
@@ -22,13 +20,15 @@ const EMPTY: SearchResults = { foods: [], recipes: [], exercises: [], routines: 
  */
 export const globalSearch = async (userId: string, rawQuery: unknown): Promise<SearchResults> => {
   const matcher = buildNameMatcher(rawQuery);
-  if (!matcher) return { ...EMPTY };
+  if (!matcher || !userId) return { ...EMPTY };
 
+  const name = containsLiteral(matcher);
+  const take = SEARCH_GROUP_LIMIT;
   const [foods, recipes, exercises, routines] = await Promise.all([
-    FoodItem.find({ $and: [foodScope(userId), { $or: [{ name: matcher }, { brand: matcher }] }] }).limit(SEARCH_GROUP_LIMIT).lean(),
-    Recipe.find({ userId, name: matcher }).limit(SEARCH_GROUP_LIMIT).lean(),
-    Exercise.find({ $and: [exerciseScope(userId), { name: matcher }] }).limit(SEARCH_GROUP_LIMIT).lean(),
-    WorkoutRoutine.find({ userId, name: matcher }).limit(SEARCH_GROUP_LIMIT).lean(),
+    prisma.foodItem.findMany({ where: { AND: [foodScope(userId), { OR: [{ name }, { brand: name }] }] }, take }),
+    prisma.recipe.findMany({ where: { userId, name }, take }),
+    prisma.exercise.findMany({ where: { AND: [exerciseScope(userId), { name }] }, take }),
+    prisma.workoutRoutine.findMany({ where: { userId, name }, take }),
   ]);
 
   return {

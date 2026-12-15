@@ -17,3 +17,11 @@ export const toDoc = <T extends { id: string }>(row: T | null | undefined, keepN
 };
 
 export const toDocs = <T extends { id: string }>(rows: T[], keepNull: readonly string[] = []): any[] => rows.map((r) => toDoc(r, keepNull));
+
+/**
+ * Embedded array items used to be Mongoose subdocuments with their own `_id` (recipe ingredients, routine exercises).
+ * They are JSON columns now; this keeps an `_id` on every item so API clients that key on it keep working.
+ */
+import { newId } from './ids';
+export const withSubIds = <T extends Record<string, any>>(items: T[] | undefined | null): Array<T & { _id: string }> =>
+  (items ?? []).map((it) => ({ ...it, _id: it._id ? String(it._id) : newId() }));
