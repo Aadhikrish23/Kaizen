@@ -45,6 +45,22 @@ model User {
   createdAt           DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
   refreshTokens       RefreshToken[]
+  userProgresss UserProgress[]
+  xpEvents XpEvent[]
+  goalHistorys GoalHistory[]
+  userInventorys UserInventory[]
+  mealLogs MealLog[]
+  measurementLogs MeasurementLog[]
+  recipes Recipe[]
+  reminderPrefss ReminderPrefs[]
+  workoutRoutines WorkoutRoutine[]
+  sleepLogs SleepLog[]
+  waterLogs WaterLog[]
+  weightLogs WeightLog[]
+  workoutLogs WorkoutLog[]
+  userWorkoutPlans UserWorkoutPlan[]
+  exercises Exercise[]
+  foodItems FoodItem[]
   @@map("users")
   @@schema("kaizen")
 }
@@ -114,6 +130,7 @@ model Exercise {
   progressions            String[]
   createdAt               DateTime @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @db.Timestamptz(3)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
   @@index([name])
   @@index([name, userId])
@@ -141,6 +158,7 @@ model FoodItem {
   source      String?  @default("local")
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([name])
   @@index([userId])
   @@map("food_items")
@@ -159,6 +177,7 @@ model UserProgress {
   achievements   Json     @default("[]")
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("user_progress")
   @@schema("kaizen")
 }
@@ -173,6 +192,7 @@ model XpEvent {
   xp          Float
   refId       String?
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, dedupeKey])
   @@index([userId, type])
   @@map("xp_events")
@@ -189,6 +209,7 @@ model GoalHistory {
   startWeightKg Float?
   changed       String[]
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt(sort: Desc)])
   @@map("goal_history")
   @@schema("kaizen")
@@ -203,6 +224,7 @@ model UserInventory {
   confirmed    Boolean?
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("user_inventories")
   @@schema("kaizen")
 }
@@ -222,6 +244,7 @@ model MealLog {
   clientRequestId String?
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, clientRequestId])
   @@index([date])
   @@index([userId, date])
@@ -243,6 +266,7 @@ model MeasurementLog {
   legsCm            Float?
   createdAt         DateTime @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, date])
   @@map("measurement_logs")
   @@schema("kaizen")
@@ -267,6 +291,7 @@ model Recipe {
   servings        Float?   @default(1)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
   @@map("recipes")
   @@schema("kaizen")
@@ -280,6 +305,7 @@ model ReminderPrefs {
   quietHours  Json     @default("{\"enabled\":false,\"start\":\"22:30\",\"end\":\"07:00\"}")
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("reminder_prefs")
   @@schema("kaizen")
 }
@@ -293,6 +319,7 @@ model WorkoutRoutine {
   exercises   Json     @default("[]")
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
   @@map("workout_routines")
   @@schema("kaizen")
@@ -317,6 +344,7 @@ model SleepLog {
   notes            String?
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, date])
   @@unique([userId, clientRequestId])
   @@map("sleep_logs")
@@ -333,6 +361,7 @@ model WaterLog {
   clientRequestId String?
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, clientRequestId])
   @@index([date])
   @@index([userId, date])
@@ -350,6 +379,7 @@ model WeightLog {
   notes           String?
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, date])
   @@unique([userId, clientRequestId])
   @@map("weight_logs")
@@ -369,6 +399,7 @@ model WorkoutLog {
   totalVolumeKg  Float    @default(0)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([date])
   @@index([userId, date])
   @@map("workout_logs")
@@ -388,6 +419,7 @@ model UserWorkoutPlan {
   lastEvaluatedDate String?
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("user_workout_plans")
   @@schema("kaizen")
 }
