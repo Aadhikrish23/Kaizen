@@ -10,7 +10,7 @@ export interface GoalSnapshot {
 export const GOAL_FIELDS = ['goal', 'targetWeightKg', 'targetDate'] as const;
 export type GoalField = (typeof GOAL_FIELDS)[number];
 
-/** Dates may arrive as Date (Mongoose) or string; normalise to YYYY-MM-DD (UTC calendar date) or null. */
+/** Dates may arrive as Date (from the database) or string; normalise to YYYY-MM-DD (UTC calendar date) or null. */
 export const normalizeDate = (d: Date | string | null | undefined): string | null => {
   if (!d) return null;
   const dt = d instanceof Date ? d : new Date(d);

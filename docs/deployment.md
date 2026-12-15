@@ -2,7 +2,7 @@
 
 How to run Kaizen with Docker Compose, every environment variable in one place, and what an operator still has to do.
 Status of each claim is stated plainly: nothing below was exercised on a real production host. What CI does cover: the server
-against MongoDB 7 (post-merge smoke script), the real-browser E2E suite (against `vite preview`, not nginx), and, from the docker
+against PostgreSQL 16 (post-merge smoke script), the real-browser E2E suite (against `vite preview`, not nginx), and, from the docker
 job added with this document, a build of both images plus an nginx config, SPA-fallback and security-header check of the client
 image. `docker compose up` itself is not run by CI.
 
@@ -12,12 +12,12 @@ image. `docker compose up` itself is not run by CI.
 
 | Service | Image / build | Port | Health check |
 | --- | --- | --- | --- |
-| `mongodb` | `mongo:7` | 27017 (published) | `mongosh` ping |
+| `postgres` | `postgres:16-alpine` | 5432 (internal only) | `pg_isready` |
 | `ai_services` | `./ai_services` (python:3.11-slim, uvicorn) | 8000 (internal) | `GET /api/health` (200 while the process is up, even if the LLM provider is down) |
 | `server` | `./server` (node:20-alpine, multi-stage) | 5000 | `GET /api/v1/health` must report `"db":"up"` |
 | `client` | `./client` (vite build on node:20-alpine, then `nginx:alpine` with `client/nginx.conf`) | 80 | none |
 
-`server` waits for a healthy MongoDB; `client` waits for a healthy server.
+`server` waits for a healthy PostgreSQL, applies pending migrations when it starts (`prisma migrate deploy`); `client` waits for a healthy server.
 
 ## Quick start
 
@@ -39,7 +39,7 @@ origin of the client) and `VITE_API_URL` (baked into the client bundle at build 
 | --- | --- | --- |
 | `NODE_ENV` | unset | **Always set `NODE_ENV=production` outside compose.** `production` makes the refresh cookie `Secure`, requires the JWT secrets, lowers the global rate limit to 100 and hides internal error messages. An unset value is treated as development: insecure fallback secrets (public in the source), a non-`Secure` cookie and a 5000 rate limit. Compose sets it for the server. |
 | `PORT` | `5000` | HTTP port |
-| `MONGODB_URI` (also `MONGO_URI`) | `mongodb://localhost:27017/kaizen_db` | MongoDB connection string. Compose sets `mongodb://mongodb:27017/kaizen` (no authentication). |
+| `DATABASE_URL` | local dev Postgres outside production; **required in production** | PostgreSQL connection string (`postgresql://user:pass@host:5432/db`); tables live in schema `kaizen`. Compose builds it from `POSTGRES_PASSWORD`. |
 | `JWT_SECRET` | none in production | Signs access tokens (15 min). At least 16 characters; the server exits at startup without it when `NODE_ENV` is not development/test. |
 | `JWT_REFRESH_SECRET` | none in production | Signs refresh tokens (7 days). Same rules; use a different value from `JWT_SECRET`. |
 | `CORS_ORIGIN` | `http://localhost:5173` | Single allowed browser origin (credentials are enabled). Compose default: `http://localhost`. |
@@ -106,15 +106,18 @@ everyone out. Refresh tokens are stored only as SHA-256 hashes and are single-us
   (`client/security-headers.conf`). There is deliberately **no Content-Security-Policy**: a strict one could break the app and
   has not been tested; add one at your proxy only after testing it. Add HSTS at the TLS-terminating proxy.
 
-## MongoDB
+## PostgreSQL
 
-- Compose runs MongoDB **without authentication** and publishes 27017 on the host. For anything beyond local use, remove the port
-  mapping (or bind to localhost), enable authentication and put the credentials in `MONGODB_URI`.
-- Data lives in the `mongodb_data` volume. There is **no backup automation** in this repository. Take regular dumps, e.g.
-  `docker compose exec mongodb mongodump --archive --gzip > backup.archive` (restore with `mongorestore --archive --gzip`), and test
-  a restore.
-- Indexes are created automatically by Mongoose at startup (a deploy that adds a unique index, such as the refresh-token and
-  idempotency indexes, builds it on first start).
+Design, constraints and the importer: [database.md](database.md).
+
+- Compose runs PostgreSQL with a password (`POSTGRES_PASSWORD`, required) and does **not** publish 5432; only the `server` container reaches it.
+  Add a `ports` mapping only temporarily, and bind it to localhost.
+- Data lives in the `postgres_data` volume. There is **no backup automation** in this repository. Take regular dumps, e.g.
+  `docker compose exec postgres pg_dump -U kaizen -Fc kaizen > kaizen.dump` (restore with `pg_restore -U kaizen -d kaizen --clean`), and
+  test a restore.
+- Migrations (`server/prisma/migrations`, plain SQL) are applied automatically on every server start and are idempotent. A deploy that
+  adds a unique constraint can fail if existing rows violate it: check first.
+- Moving data from an old MongoDB install: [database.md](database.md#moving-an-existing-mongodb-install) (`npm run import:mongo`).
 
 ## Health checks, logs, monitoring
 
@@ -152,14 +155,14 @@ before exposing the admin panel; the server logs a `[Kaizen SECURITY]` warning a
 ## Seed data
 
 Seeding is an operator task run from a **checkout with dev dependencies** (`cd server && npm ci`), because the server image has no
-`ts-node`. All three seed scripts read `MONGODB_URI`, falling back to `MONGO_URI`, then to a localhost default, so point one of
+`ts-node`. All three seed scripts read `DATABASE_URL` (migrations must already be applied), so point one of
 them at the target database:
 
 ```bash
 cd server
-MONGODB_URI=mongodb://<host>:27017/<db> npx ts-node --transpile-only src/scripts/seedComprehensiveExercises.ts
-MONGODB_URI=mongodb://<host>:27017/<db> npx ts-node --transpile-only src/scripts/seedFoods.ts      # DESTRUCTIVE, see below
-MONGODB_URI=mongodb://<host>:27017/<db> npx ts-node --transpile-only src/scripts/seedVideos.ts
+DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db> npx ts-node --transpile-only src/scripts/seedComprehensiveExercises.ts
+DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db> npx ts-node --transpile-only src/scripts/seedFoods.ts      # DESTRUCTIVE, see below
+DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db> npx ts-node --transpile-only src/scripts/seedVideos.ts
 ```
 
 (Inside the production image the compiled equivalents are `node dist/scripts/seedFoods.js` and so on, with the same variables.)

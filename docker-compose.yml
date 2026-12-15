@@ -1,14 +1,18 @@
 version: '3.8'
 
 services:
-  mongodb:
-    image: mongo:7
-    ports:
-      - "27017:27017"
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=kaizen
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or the shell}
+      - POSTGRES_DB=kaizen
+    # Not published to the host: only the server container talks to it. Add a "ports" mapping to reach it from a tool.
     volumes:
-      - mongodb_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD-SHELL", "pg_isready -U kaizen -d kaizen"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -55,7 +59,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
-      - MONGODB_URI=mongodb://mongodb:27017/kaizen
+      # Tables live in the "kaizen" schema; migrations are applied when the container starts
+      - DATABASE_URL=postgresql://kaizen:${POSTGRES_PASSWORD}@postgres:5432/kaizen
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env or the shell}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env or the shell}
       # Browser origin of the client (no trailing slash; port 80 is implicit).
@@ -63,7 +68,7 @@ services:
       - AI_SERVICE_URL=http://ai_services:8000
       - AI_INTERNAL_TOKEN=${AI_INTERNAL_TOKEN:-}
     depends_on:
-      mongodb:
+      postgres:
         condition: service_healthy
       ai_services:
         condition: service_started
@@ -89,4 +94,4 @@ services:
     restart: always
 
 volumes:
-  mongodb_data:
+  postgres_data:

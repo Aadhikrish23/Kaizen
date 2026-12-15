@@ -190,7 +190,7 @@ export const searchOpenFoodFacts = async (query: string): Promise<ExternalFoodRe
 
 /**
  * Unified food search:
- * 1. Checks local MongoDB
+ * 1. Checks the local database
  * 2. If < 5 results, enriches with Open Food Facts
  * 3. Auto-caches top external results into local DB for offline access
  */
@@ -230,7 +230,7 @@ export const searchUnifiedFoods = async (
   // 2. Query Open Food Facts for enrichment
   const offResults = await searchOpenFoodFacts(cleanQuery);
 
-  // Auto-cache unique external results to MongoDB in background
+  // Auto-cache unique external results in the database in the background
   for (const item of offResults) {
     if (item.calories > 0 || item.protein > 0) {
             prisma.foodItem.findFirst({ where: { name: item.name, brand: item.brand ?? null, isCustom: false } }) // never match a user's custom food

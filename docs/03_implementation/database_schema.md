@@ -1,3 +1,5 @@
+> **Superseded (database):** Kaizen now runs on PostgreSQL + Prisma, not MongoDB. See [docs/database.md](../database.md). This document is the original MongoDB design and is kept for history.
+
 # Database Schema Implementation Guide
 
 **Document ID:** database_schema.md

@@ -24,6 +24,37 @@ jobs:
       - run: npm run build
       - run: npm test
         if: matrix.package == 'server'
+  integration:
+    name: integration (real PostgreSQL + MongoDB importer rehearsal)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kaizen_ci
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      mongo:
+        image: mongo:7
+        ports: [ '27017:27017' ]
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kaizen_ci
+      MONGO_TEST_URI: mongodb://localhost:27017/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm run test:integration
+        working-directory: server
+
   docker:
     name: docker images (build + nginx check)
     runs-on: ubuntu-latest
