@@ -1,18 +1,14 @@
-import WaterLog from '../water/WaterLog';
-import MealLog from '../meals/MealLog';
-import WeightLog from '../weight/WeightLog';
-import WorkoutLog from '../workouts/WorkoutLog';
-import SleepLog from '../sleep/SleepLog';
-import User from '../auth/User';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
 
 export const getSummaryByDate = async (dateStr: string, userId: string) => {
   const [waterLogs, meals, weightLog, workoutLog, sleepLog, user] = await Promise.all([
-    WaterLog.find({ date: dateStr, userId }).sort({ createdAt: 1 }),
-    MealLog.find({ date: dateStr, userId }).sort({ createdAt: 1 }),
-    WeightLog.findOne({ date: dateStr, userId }),
-    WorkoutLog.findOne({ date: dateStr, userId }),
-    SleepLog.findOne({ date: dateStr, userId }),
-    User.findById(userId).select('calorieDailyTarget proteinDailyTargetG waterDailyTargetMl targetWeightKg currentWeightKg')
+        prisma.waterLog.findMany({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDocs(r)),
+    prisma.mealLog.findMany({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDocs(r)),
+    prisma.weightLog.findFirst({ where: { date: dateStr, userId } }),
+    prisma.workoutLog.findFirst({ where: { date: dateStr, userId } }).then((r) => toDoc(r)),
+    prisma.sleepLog.findFirst({ where: { date: dateStr, userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { calorieDailyTarget: true, proteinDailyTargetG: true, waterDailyTargetMl: true, targetWeightKg: true, currentWeightKg: true } })
   ]);
 
   const totalWater = waterLogs.reduce((sum, item) => sum + item.amount, 0);
@@ -62,7 +58,7 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
       workoutCompleted: !!workoutLog,
       splitName: workoutLog?.splitName || null,
       totalVolumeKg: workoutLog?.totalVolumeKg || 0,
-      exercisesCount: workoutLog?.exercises.length || 0,
+      exercisesCount: (workoutLog?.exercises as any[] | undefined)?.length || 0,
       workout: workoutLog || null
     }
   };

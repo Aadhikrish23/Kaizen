@@ -1,10 +1,11 @@
 // Pure admin rules. No I/O.
 import { literalMatcher } from '../externalFood/externalFood.query';
+import { containsLiteral } from '../../utils/likeMatch';
 
 /** Email/name search with the query matched literally (never as a regex). */
 export const userSearchFilter = (q?: string): Record<string, unknown> => {
   const m = q ? literalMatcher(q) : null;
-  return m ? { $or: [{ email: m }, { name: m }] } : {};
+  return m ? { OR: [{ email: containsLiteral(m) }, { name: containsLiteral(m) }] } : {};
 };
 
 /** Global foods only: custom foods (isCustom true, owned by a user) can never match. */
@@ -12,7 +13,7 @@ export const globalFoodFilter = (extra: Record<string, unknown> = {}): Record<st
 
 export const foodSearchFilter = (q?: string): Record<string, unknown> => {
   const m = q ? literalMatcher(q) : null;
-  return globalFoodFilter(m ? { $or: [{ name: m }, { brand: m }] } : {});
+  return globalFoodFilter(m ? { OR: [{ name: containsLiteral(m) }, { brand: containsLiteral(m) }] } : {});
 };
 
 export interface AdminUserPatch {

@@ -60,3 +60,4 @@ e2e/screenshots/*.pdf
 server/.pgdata/
 .pgdata/
 .superpowers/
+server/.pg.log

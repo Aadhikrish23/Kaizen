@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import mongoose from 'mongoose';
+import { isValidId } from '../../utils/ids';
 
 export const routineExerciseSchema = z.object({
-  exerciseId: z.string().refine(val => mongoose.Types.ObjectId.isValid(val), {
+  exerciseId: z.string().refine(val => isValidId(val), {
     message: 'Invalid exerciseId'
   }).optional(),
   exerciseName: z.string().min(1, 'Exercise name is required'),

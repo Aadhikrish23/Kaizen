@@ -5,6 +5,11 @@ import { newId } from '../../utils/ids';
 import { toDoc } from '../../utils/doc';
 import { hashToken, consumeRefreshToken, signRefreshToken, refreshTokenStore } from './refreshTokenUtils';
 
+/** Data access for sign-in, a seam so tests can run the flow without a database. */
+export const authDb = {
+  findUserByEmail: (email: string) => prisma.user.findUnique({ where: { email } }),
+};
+
 export const normalizeEmail = (email: unknown): string => String(email ?? '').trim().toLowerCase();
 import { isValidTimezone } from '../../utils/dates';
 import { AppError } from '../../middleware/errorHandler';
@@ -84,7 +89,7 @@ export const register = async (data: any) => {
 };
 
 export const login = async (data: any) => {
-  const user = await prisma.user.findUnique({ where: { email: normalizeEmail(data.email) } });
+  const user = await authDb.findUserByEmail(normalizeEmail(data.email));
   if (!user) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }

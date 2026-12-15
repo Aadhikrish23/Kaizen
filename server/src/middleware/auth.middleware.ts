@@ -9,6 +9,11 @@ import { getJwtSecret } from '../config/secrets';
 /** Legacy users (no isActive field) are active; only an explicit false deactivates. */
 export const isAccountActive = (user: { isActive?: boolean | null } | null | undefined): boolean => !!user && user.isActive !== false;
 
+/** Data access for `protect`, a seam so tests can run the middleware without a database. */
+export const authDeps = {
+  findUser: async (id: string) => toDoc(await prisma.user.findUnique({ where: { id }, omit: { passwordHash: true } })),
+};
+
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
   let token;
   
@@ -22,8 +27,7 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 
   try {
     const decoded = jwt.verify(token, getJwtSecret()) as { id: string };
-    const row = await prisma.user.findUnique({ where: { id: String(decoded.id) }, omit: { passwordHash: true } });
-    const user = toDoc(row);
+    const user = await authDeps.findUser(String(decoded.id));
     
     if (!user) {
       return next(new AppError(401, 'UNAUTHORIZED', 'User belonging to token no longer exists'));
