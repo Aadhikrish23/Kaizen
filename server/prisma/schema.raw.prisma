@@ -12,7 +12,7 @@ datasource db {
 // and imported rows keep their original ids. A user's personal workspace id equals the user id.
 
 model Workspace {
-  id        String   @id @db.VarChar(24)
+  id        String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   name      String
   ownerId   String   @db.VarChar(24)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -21,7 +21,7 @@ model Workspace {
 }
 
 model User {
-  id                  String    @id @db.VarChar(24)
+  id                  String    @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   email               String    @unique
   passwordHash        String
   name                String
@@ -50,10 +50,10 @@ model User {
 }
 
 model RefreshToken {
-  id              String    @id @db.VarChar(24)
+  id              String    @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   tokenHash       String
   userId          String    @db.VarChar(24)
-  workspaceId     String    @db.VarChar(24)
+  workspaceId     String    @default(dbgenerated("''")) @db.VarChar(24)
   expiresAt       DateTime  @db.Timestamptz(3)
   revokedAt       DateTime? @db.Timestamptz(3)
   replacedByToken String?
@@ -67,9 +67,9 @@ model RefreshToken {
 }
 
 model AdminAuditLog {
-  id          String   @id @db.VarChar(24)
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   adminId     String   @db.VarChar(24)
-  workspaceId String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
   action      String
   targetType  String
   targetId    String
@@ -83,7 +83,7 @@ model AdminAuditLog {
 }
 
 model Exercise {
-  id                      String   @id @db.VarChar(24)
+  id                      String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId                  String?  @db.VarChar(24)
   workspaceId             String?  @db.VarChar(24)
   name                    String
@@ -122,7 +122,7 @@ model Exercise {
 }
 
 model FoodItem {
-  id          String   @id @db.VarChar(24)
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId      String?  @db.VarChar(24)
   workspaceId String?  @db.VarChar(24)
   name        String
@@ -148,9 +148,9 @@ model FoodItem {
 }
 
 model UserProgress {
-  id             String   @id @db.VarChar(24)
+  id             String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId         String   @unique @db.VarChar(24)
-  workspaceId    String   @db.VarChar(24)
+  workspaceId    String   @default(dbgenerated("''")) @db.VarChar(24)
   xp             Float    @default(0)
   level          Float    @default(1)
   currentStreak  Float    @default(0)
@@ -164,9 +164,9 @@ model UserProgress {
 }
 
 model XpEvent {
-  id          String   @id @db.VarChar(24)
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId      String   @db.VarChar(24)
-  workspaceId String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
   type        String
   date        String
   dedupeKey   String
@@ -180,9 +180,9 @@ model XpEvent {
 }
 
 model GoalHistory {
-  id            String   @id @db.VarChar(24)
+  id            String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId        String   @db.VarChar(24)
-  workspaceId   String   @db.VarChar(24)
+  workspaceId   String   @default(dbgenerated("''")) @db.VarChar(24)
   goal          String?
   targetWeightKg Float?
   targetDate    String?
@@ -195,9 +195,9 @@ model GoalHistory {
 }
 
 model UserInventory {
-  id           String   @id @db.VarChar(24)
+  id           String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId       String   @unique @db.VarChar(24)
-  workspaceId  String   @db.VarChar(24)
+  workspaceId  String   @default(dbgenerated("''")) @db.VarChar(24)
   equipment    Json     @default("[]")
   workingWeights Json   @default("[]")
   confirmed    Boolean?
@@ -208,9 +208,9 @@ model UserInventory {
 }
 
 model MealLog {
-  id              String   @id @db.VarChar(24)
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId          String   @db.VarChar(24)
-  workspaceId     String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
   name            String
   calories        Float
   protein         Float?   @default(0)
@@ -230,9 +230,9 @@ model MealLog {
 }
 
 model MeasurementLog {
-  id                String   @id @db.VarChar(24)
+  id                String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId            String   @db.VarChar(24)
-  workspaceId       String   @db.VarChar(24)
+  workspaceId       String   @default(dbgenerated("''")) @db.VarChar(24)
   date              String
   weight            Float?
   bodyFatPercentage Float?
@@ -249,9 +249,9 @@ model MeasurementLog {
 }
 
 model Recipe {
-  id              String   @id @db.VarChar(24)
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId          String   @db.VarChar(24)
-  workspaceId     String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
   name            String
   description     String?
   ingredients     Json     @default("[]")
@@ -273,9 +273,9 @@ model Recipe {
 }
 
 model ReminderPrefs {
-  id          String   @id @db.VarChar(24)
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId      String   @unique @db.VarChar(24)
-  workspaceId String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
   reminders   Json     @default("[]")
   quietHours  Json     @default("{\"enabled\":false,\"start\":\"22:30\",\"end\":\"07:00\"}")
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -285,9 +285,9 @@ model ReminderPrefs {
 }
 
 model WorkoutRoutine {
-  id          String   @id @db.VarChar(24)
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId      String   @db.VarChar(24)
-  workspaceId String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
   name        String
   description String?
   exercises   Json     @default("[]")
@@ -299,9 +299,9 @@ model WorkoutRoutine {
 }
 
 model SleepLog {
-  id               String   @id @db.VarChar(24)
+  id               String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId           String   @db.VarChar(24)
-  workspaceId      String   @db.VarChar(24)
+  workspaceId      String   @default(dbgenerated("''")) @db.VarChar(24)
   date             String
   clientRequestId  String?
   bedtime          String
@@ -324,9 +324,9 @@ model SleepLog {
 }
 
 model WaterLog {
-  id              String   @id @db.VarChar(24)
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId          String   @db.VarChar(24)
-  workspaceId     String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
   amount          Float
   time            String
   date            String
@@ -341,9 +341,9 @@ model WaterLog {
 }
 
 model WeightLog {
-  id              String   @id @db.VarChar(24)
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId          String   @db.VarChar(24)
-  workspaceId     String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
   weight          Float
   date            String
   clientRequestId String?
@@ -357,9 +357,9 @@ model WeightLog {
 }
 
 model WorkoutLog {
-  id             String   @id @db.VarChar(24)
+  id             String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId         String   @db.VarChar(24)
-  workspaceId    String   @db.VarChar(24)
+  workspaceId    String   @default(dbgenerated("''")) @db.VarChar(24)
   date           String
   splitName      String   @default("Custom Training")
   muscleGroups   String[]
@@ -376,9 +376,9 @@ model WorkoutLog {
 }
 
 model UserWorkoutPlan {
-  id               String   @id @db.VarChar(24)
+  id               String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
   userId           String   @unique @db.VarChar(24)
-  workspaceId      String   @db.VarChar(24)
+  workspaceId      String   @default(dbgenerated("''")) @db.VarChar(24)
   programName      String?  @default("Custom Split")
   isCustomPlan     Boolean? @default(false)
   preferences      Json

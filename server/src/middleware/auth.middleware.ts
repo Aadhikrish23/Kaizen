@@ -1,6 +1,7 @@
-﻿import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import User from '../features/auth/User';
+import { prisma } from '../config/prisma';
+import { toDoc } from '../utils/doc';
 import { AppError } from './errorHandler';
 import { getJwtSecret } from '../config/secrets';
 
@@ -21,7 +22,8 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 
   try {
     const decoded = jwt.verify(token, getJwtSecret()) as { id: string };
-    const user = await User.findById(decoded.id).select('-passwordHash');
+    const row = await prisma.user.findUnique({ where: { id: String(decoded.id) }, omit: { passwordHash: true } });
+    const user = toDoc(row);
     
     if (!user) {
       return next(new AppError(401, 'UNAUTHORIZED', 'User belonging to token no longer exists'));

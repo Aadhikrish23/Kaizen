@@ -1,9 +1,27 @@
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "kaizen";
 
+
+-- Row ids: 8 hex chars of unix time + 16 random hex (same shape as the old Mongo ObjectIds). The app generates them too
+-- (src/utils/ids.ts); this default covers raw SQL and the importer.
+CREATE OR REPLACE FUNCTION kaizen.new_id() RETURNS varchar(24) LANGUAGE sql VOLATILE AS $$
+  SELECT lpad(to_hex(extract(epoch FROM clock_timestamp())::bigint), 8, '0') || substr(md5(random()::text || clock_timestamp()::text || txid_current()::text), 1, 16)
+$$;
+
+-- workspace_id is NOT NULL on user-owned tables. A user's personal workspace has the user's id, so when a row is
+-- inserted without one it is filled from its owner column (user_id, or admin_id for the audit log).
+CREATE OR REPLACE FUNCTION kaizen.fill_workspace_id() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE owner text;
+BEGIN
+  IF NEW.workspace_id IS NULL OR NEW.workspace_id = '' THEN
+    owner := to_jsonb(NEW) ->> TG_ARGV[0];
+    IF owner IS NOT NULL THEN NEW.workspace_id := owner; END IF;
+  END IF;
+  RETURN NEW;
+END $$;
 -- CreateTable
 CREATE TABLE "kaizen"."workspaces" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "name" TEXT NOT NULL,
     "owner_id" VARCHAR(24) NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -13,7 +31,7 @@ CREATE TABLE "kaizen"."workspaces" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."users" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "email" TEXT NOT NULL,
     "password_hash" TEXT NOT NULL,
     "name" TEXT NOT NULL,
@@ -42,10 +60,10 @@ CREATE TABLE "kaizen"."users" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."refresh_tokens" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "token_hash" TEXT NOT NULL,
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "expires_at" TIMESTAMPTZ(3) NOT NULL,
     "revoked_at" TIMESTAMPTZ(3),
     "replaced_by_token" TEXT,
@@ -57,9 +75,9 @@ CREATE TABLE "kaizen"."refresh_tokens" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."admin_audit_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "admin_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "action" TEXT NOT NULL,
     "target_type" TEXT NOT NULL,
     "target_id" TEXT NOT NULL,
@@ -72,7 +90,7 @@ CREATE TABLE "kaizen"."admin_audit_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."exercises" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24),
     "workspace_id" VARCHAR(24),
     "name" TEXT NOT NULL,
@@ -109,7 +127,7 @@ CREATE TABLE "kaizen"."exercises" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."food_items" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24),
     "workspace_id" VARCHAR(24),
     "name" TEXT NOT NULL,
@@ -134,9 +152,9 @@ CREATE TABLE "kaizen"."food_items" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."user_progress" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "xp" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "level" DOUBLE PRECISION NOT NULL DEFAULT 1,
     "current_streak" DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -151,9 +169,9 @@ CREATE TABLE "kaizen"."user_progress" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."xp_events" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "type" TEXT NOT NULL,
     "date" TEXT NOT NULL,
     "dedupe_key" TEXT NOT NULL,
@@ -166,9 +184,9 @@ CREATE TABLE "kaizen"."xp_events" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."goal_history" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "goal" TEXT,
     "target_weight_kg" DOUBLE PRECISION,
     "target_date" TEXT,
@@ -181,9 +199,9 @@ CREATE TABLE "kaizen"."goal_history" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."user_inventories" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "equipment" JSONB NOT NULL DEFAULT '[]',
     "working_weights" JSONB NOT NULL DEFAULT '[]',
     "confirmed" BOOLEAN,
@@ -195,9 +213,9 @@ CREATE TABLE "kaizen"."user_inventories" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."meal_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "name" TEXT NOT NULL,
     "calories" DOUBLE PRECISION NOT NULL,
     "protein" DOUBLE PRECISION DEFAULT 0,
@@ -215,9 +233,9 @@ CREATE TABLE "kaizen"."meal_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."measurement_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "weight" DOUBLE PRECISION,
     "body_fat_percentage" DOUBLE PRECISION,
@@ -234,9 +252,9 @@ CREATE TABLE "kaizen"."measurement_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."recipes" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "name" TEXT NOT NULL,
     "description" TEXT,
     "ingredients" JSONB NOT NULL DEFAULT '[]',
@@ -258,9 +276,9 @@ CREATE TABLE "kaizen"."recipes" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."reminder_prefs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "reminders" JSONB NOT NULL DEFAULT '[]',
     "quiet_hours" JSONB NOT NULL DEFAULT '{"enabled":false,"start":"22:30","end":"07:00"}',
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -271,9 +289,9 @@ CREATE TABLE "kaizen"."reminder_prefs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."workout_routines" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "name" TEXT NOT NULL,
     "description" TEXT,
     "exercises" JSONB NOT NULL DEFAULT '[]',
@@ -285,9 +303,9 @@ CREATE TABLE "kaizen"."workout_routines" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."sleep_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "client_request_id" TEXT,
     "bedtime" TEXT NOT NULL,
@@ -309,9 +327,9 @@ CREATE TABLE "kaizen"."sleep_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."water_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "amount" DOUBLE PRECISION NOT NULL,
     "time" TEXT NOT NULL,
     "date" TEXT NOT NULL,
@@ -324,9 +342,9 @@ CREATE TABLE "kaizen"."water_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."weight_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "weight" DOUBLE PRECISION NOT NULL,
     "date" TEXT NOT NULL,
     "client_request_id" TEXT,
@@ -339,9 +357,9 @@ CREATE TABLE "kaizen"."weight_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."workout_logs" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "date" TEXT NOT NULL,
     "split_name" TEXT NOT NULL DEFAULT 'Custom Training',
     "muscle_groups" TEXT[],
@@ -357,9 +375,9 @@ CREATE TABLE "kaizen"."workout_logs" (
 
 -- CreateTable
 CREATE TABLE "kaizen"."user_workout_plans" (
-    "id" VARCHAR(24) NOT NULL,
+    "id" VARCHAR(24) NOT NULL DEFAULT kaizen.new_id(),
     "user_id" VARCHAR(24) NOT NULL,
-    "workspace_id" VARCHAR(24) NOT NULL,
+    "workspace_id" VARCHAR(24) NOT NULL DEFAULT '',
     "program_name" TEXT DEFAULT 'Custom Split',
     "is_custom_plan" BOOLEAN DEFAULT false,
     "preferences" JSONB NOT NULL,
@@ -471,3 +489,24 @@ CREATE UNIQUE INDEX "user_workout_plans_user_id_key" ON "kaizen"."user_workout_p
 
 -- AddForeignKey
 ALTER TABLE "kaizen"."refresh_tokens" ADD CONSTRAINT "refresh_tokens_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "kaizen"."users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+-- Personal-workspace defaults
+CREATE TRIGGER refresh_tokens_fill_workspace BEFORE INSERT ON "kaizen"."refresh_tokens" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER admin_audit_logs_fill_workspace BEFORE INSERT ON "kaizen"."admin_audit_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('admin_id');
+CREATE TRIGGER exercises_fill_workspace BEFORE INSERT ON "kaizen"."exercises" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER food_items_fill_workspace BEFORE INSERT ON "kaizen"."food_items" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER user_progress_fill_workspace BEFORE INSERT ON "kaizen"."user_progress" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER xp_events_fill_workspace BEFORE INSERT ON "kaizen"."xp_events" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER goal_history_fill_workspace BEFORE INSERT ON "kaizen"."goal_history" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER user_inventories_fill_workspace BEFORE INSERT ON "kaizen"."user_inventories" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER meal_logs_fill_workspace BEFORE INSERT ON "kaizen"."meal_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER measurement_logs_fill_workspace BEFORE INSERT ON "kaizen"."measurement_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER recipes_fill_workspace BEFORE INSERT ON "kaizen"."recipes" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER reminder_prefs_fill_workspace BEFORE INSERT ON "kaizen"."reminder_prefs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER workout_routines_fill_workspace BEFORE INSERT ON "kaizen"."workout_routines" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER sleep_logs_fill_workspace BEFORE INSERT ON "kaizen"."sleep_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER water_logs_fill_workspace BEFORE INSERT ON "kaizen"."water_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER weight_logs_fill_workspace BEFORE INSERT ON "kaizen"."weight_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER workout_logs_fill_workspace BEFORE INSERT ON "kaizen"."workout_logs" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');
+CREATE TRIGGER user_workout_plans_fill_workspace BEFORE INSERT ON "kaizen"."user_workout_plans" FOR EACH ROW EXECUTE FUNCTION kaizen.fill_workspace_id('user_id');

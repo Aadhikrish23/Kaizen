@@ -1,8 +1,11 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import User from './User';
-import RefreshToken from './RefreshToken';
-import { hashToken, consumeRefreshToken, signRefreshToken } from './refreshTokenUtils';
+import { prisma, isUniqueViolation } from '../../config/prisma';
+import { newId } from '../../utils/ids';
+import { toDoc } from '../../utils/doc';
+import { hashToken, consumeRefreshToken, signRefreshToken, refreshTokenStore } from './refreshTokenUtils';
+
+export const normalizeEmail = (email: unknown): string => String(email ?? '').trim().toLowerCase();
 import { isValidTimezone } from '../../utils/dates';
 import { AppError } from '../../middleware/errorHandler';
 
@@ -14,12 +17,7 @@ export const generateTokens = async (userId: string) => {
   const refreshString = signRefreshToken(userId, getJwtRefreshSecret());
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-  const refreshToken = new RefreshToken({
-    tokenHash: hashToken(refreshString),
-    user: userId,
-    expiresAt
-  });
-  await refreshToken.save();
+  await prisma.refreshToken.create({ data: { tokenHash: hashToken(refreshString), userId, expiresAt } });
 
   return { accessToken, refreshToken: refreshString };
 };
@@ -45,7 +43,8 @@ export const formatUserResponse = (user: any) => ({
 });
 
 export const register = async (data: any) => {
-  const existingUser = await User.findOne({ email: data.email });
+  const email = normalizeEmail(data.email);
+  const existingUser = await prisma.user.findUnique({ where: { email } });
   if (existingUser) {
     throw new AppError(409, 'USER_EXISTS', 'User with this email already exists');
   }
@@ -53,25 +52,39 @@ export const register = async (data: any) => {
   const salt = await bcrypt.genSalt(10);
   const passwordHash = await bcrypt.hash(data.password, salt);
 
-  const user = new User({
-    name: data.name,
-    email: data.email,
-    passwordHash,
-    onboardingComplete: false,
-    ...(isValidTimezone(data.timezone) ? { timezone: data.timezone } : {}),
-  });
-  await user.save();
+    // The user and their personal workspace (same id) are created together or not at all.
+  const id = newId();
+  let user;
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      await tx.workspace.create({ data: { id, name: `${String(data.name).trim()}'s workspace`, ownerId: id } });
+      return tx.user.create({
+        data: {
+          id,
+          name: String(data.name).trim(),
+          email,
+          passwordHash,
+          onboardingComplete: false,
+          ...(isValidTimezone(data.timezone) ? { timezone: data.timezone } : {}),
+        },
+      });
+    });
+  } catch (err) {
+    // A concurrent registration with the same email won the race
+    if (isUniqueViolation(err)) throw new AppError(409, 'USER_EXISTS', 'User with this email already exists');
+    throw err;
+  }
 
   const tokens = await generateTokens(user.id);
   
   return {
-    user: formatUserResponse(user),
+    user: formatUserResponse(toDoc(user)),
     ...tokens
   };
 };
 
 export const login = async (data: any) => {
-  const user = await User.findOne({ email: data.email });
+  const user = await prisma.user.findUnique({ where: { email: normalizeEmail(data.email) } });
   if (!user) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
@@ -88,13 +101,13 @@ export const login = async (data: any) => {
   // Adopt the browser timezone only while the account is still on the default.
   if (isValidTimezone(data.timezone) && (!user.timezone || user.timezone === 'UTC') && data.timezone !== 'UTC') {
     user.timezone = data.timezone;
-    await user.save();
+    await prisma.user.update({ where: { id: user.id }, data: { timezone: data.timezone } });
   }
 
   const tokens = await generateTokens(user.id);
   
   return {
-    user: formatUserResponse(user),
+    user: formatUserResponse(toDoc(user)),
     ...tokens
   };
 };
@@ -110,8 +123,8 @@ export const refresh = async (token: string) => {
   }
 
   // Single atomic delete: a replayed or concurrent request finds nothing and gets 401.
-  const userId = await consumeRefreshToken(RefreshToken, token);
-  if (!userId || !(await User.exists({ _id: userId, isActive: { $ne: false } }))) {
+  const userId = await consumeRefreshToken(refreshTokenStore, token);
+  if (!userId || !(await prisma.user.findFirst({ where: { id: userId, isActive: { not: false } }, select: { id: true } }))) {
     throw invalid();
   }
 
@@ -119,11 +132,11 @@ export const refresh = async (token: string) => {
 };
 
 export const logout = async (token: string) => {
-  await RefreshToken.findOneAndUpdate({ tokenHash: hashToken(token) }, { revokedAt: new Date() });
+  await prisma.refreshToken.updateMany({ where: { tokenHash: hashToken(token) }, data: { revokedAt: new Date() } });
 };
 
 export const mockForgotPassword = async (email: string) => {
-  const user = await User.findOne({ email });
+  const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
   if (!user) return; // Silent return for security
 
   const resetToken = jwt.sign({ id: user.id }, getJwtSecret(), { expiresIn: '1h' });

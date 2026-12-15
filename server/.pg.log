@@ -1,1 +1,0 @@
-DATABASE_URL=postgresql://kaizen:kaizen_dev@localhost:54329/kaizen

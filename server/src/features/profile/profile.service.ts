@@ -1,8 +1,18 @@
-﻿import { AppError } from '../../middleware/errorHandler';
+import { AppError } from '../../middleware/errorHandler';
 import { todayInTz } from '../../utils/dates';
 import { detectGoalChange, isFutureDate, normalizeDate } from '../goals/goals.logic';
 import { recordGoalChange } from '../goals/goals.service';
-import User from '../auth/User';
+import { prisma } from '../../config/prisma';
+import { toDoc } from '../../utils/doc';
+
+/** Date columns arrive from validated input as ISO strings; Prisma wants Date objects (null clears the field). */
+const withDates = (data: any) => {
+  const out = { ...data };
+  for (const k of ['dob', 'targetDate']) {
+    if (out[k] !== undefined && out[k] !== null && !(out[k] instanceof Date)) out[k] = new Date(out[k]);
+  }
+  return out;
+};
 
 // Activity multipliers for Mifflin-St Jeor TDEE
 const ACTIVITY_MULTIPLIERS = {
@@ -47,7 +57,7 @@ export const computeTDEE = (user: {
 };
 
 export const getProfile = async (userId: string) => {
-  const user = await User.findById(userId).select('-passwordHash');
+  const user = toDoc(await prisma.user.findUnique({ where: { id: userId }, omit: { passwordHash: true } }));
   if (!user) throw new Error('User not found');
 
   const tdeeData = computeTDEE(user as any);
@@ -55,7 +65,7 @@ export const getProfile = async (userId: string) => {
 };
 
 export const updateProfile = async (userId: string, data: any) => {
-  const before: any = await User.findById(userId).select('goal targetWeightKg targetDate currentWeightKg timezone').lean();
+  const before: any = await prisma.user.findUnique({ where: { id: userId }, select: { goal: true, targetWeightKg: true, targetDate: true, currentWeightKg: true, timezone: true } });
   const snapshotBefore = { goal: before?.goal, targetWeightKg: before?.targetWeightKg, targetDate: normalizeDate(before?.targetDate) };
   const changed = detectGoalChange(snapshotBefore, data);
 
@@ -67,7 +77,7 @@ export const updateProfile = async (userId: string, data: any) => {
     }
   }
 
-  const user = await User.findByIdAndUpdate(userId, data, { new: true, runValidators: true }).select('-passwordHash');
+  const user = toDoc(await prisma.user.update({ where: { id: userId }, data: withDates(data), omit: { passwordHash: true } }).catch((e) => (e?.code === 'P2025' ? null : Promise.reject(e))));
   if (user && changed.length) {
     await recordGoalChange(
       userId,
@@ -90,9 +100,9 @@ export const completeOnboarding = async (userId: string, data: any) => {
     onboardingComplete: true
   };
 
-  const before: any = await User.findById(userId).select('goal targetWeightKg targetDate').lean();
+  const before: any = await prisma.user.findUnique({ where: { id: userId }, select: { goal: true, targetWeightKg: true, targetDate: true } });
   const changed = detectGoalChange({ goal: before?.goal, targetWeightKg: before?.targetWeightKg, targetDate: normalizeDate(before?.targetDate) }, updateData);
-  const user = await User.findByIdAndUpdate(userId, updateData, { new: true }).select('-passwordHash');
+  const user = toDoc(await prisma.user.update({ where: { id: userId }, data: withDates(updateData), omit: { passwordHash: true } }).catch((e) => (e?.code === 'P2025' ? null : Promise.reject(e))));
   if (user && changed.length) {
     await recordGoalChange(userId, { goal: user.goal, targetWeightKg: user.targetWeightKg, targetDate: normalizeDate(user.targetDate) }, changed, user.currentWeightKg ?? null);
   }
