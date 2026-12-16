@@ -1,10 +1,9 @@
-import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import Exercise from '../features/exercises/Exercise';
+import { prisma } from '../config/prisma';
 
 dotenv.config();
 
-const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/kaizen_db';
+
 
 export const COMPREHENSIVE_EXERCISES = [
   // --- CHEST ---
@@ -562,27 +561,24 @@ export const COMPREHENSIVE_EXERCISES = [
 
 async function seed() {
   try {
-    console.log(`[Exercise Seeder] Connecting to ${MONGO_URI}...`);
-    await mongoose.connect(MONGO_URI);
-    console.log('[Exercise Seeder] Connected to MongoDB.');
+        console.log('[Exercise Seeder] Connecting to PostgreSQL...');
+    await prisma.$connect();
+    console.log('[Exercise Seeder] Connected.');
 
     let inserted = 0;
     let skipped = 0;
 
     for (const ex of COMPREHENSIVE_EXERCISES) {
-      const existing = await Exercise.findOne({ name: ex.name, userId: null });
+      const existing = await prisma.exercise.findFirst({ where: { name: ex.name, userId: null } });
       if (!existing) {
-        await Exercise.create({
-          ...ex,
-          userId: null,
-        });
+                await prisma.exercise.create({ data: { ...(ex as any), userId: null } });
         inserted++;
       } else {
         skipped++;
       }
     }
 
-    console.log(`[Exercise Seeder] Done! Seeded ${inserted} new exercises (${skipped} already existed). Total catalog: ${await Exercise.countDocuments()}`);
+    console.log(`[Exercise Seeder] Done! Seeded ${inserted} new exercises (${skipped} already existed). Total catalog: ${await prisma.exercise.count()}`);
     process.exit(0);
   } catch (err) {
     console.error('[Exercise Seeder Error]:', err);

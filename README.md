@@ -4,7 +4,7 @@ AI-assisted health tracking platform: nutrition, hydration, weight, sleep and wo
 adaptive workout planner, an AI coach, reminders, reports and gamification. Named for the Japanese philosophy of *kaizen*
 (continuous improvement).
 
-**Status: pre-launch.** The core product works end to end and is covered by unit tests, a post-merge smoke test against MongoDB in
+**Status: pre-launch.** The core product works end to end and is covered by unit tests, a post-merge smoke test against PostgreSQL in
 CI and a real-browser E2E workflow (chromium, firefox, webkit). It has **not** been deployed to a production environment from this repository.
 Read [docs/production_checklist.md](docs/production_checklist.md) before putting it in front of users. Details:
 [docs/implementation/current_state.md](docs/implementation/current_state.md), requirement status:
@@ -29,7 +29,7 @@ Read [docs/production_checklist.md](docs/production_checklist.md) before putting
 | Part | Tech |
 |---|---|
 | `client/` | React 18, TypeScript, Vite 5, TailwindCSS, TanStack Query, React Router 7, Recharts, jsPDF, PWA manifest |
-| `server/` | Express 4, TypeScript, Mongoose 8 / MongoDB, JWT (access + hashed single-use refresh tokens), Zod validation, helmet, rate limits |
+| `server/` | Express 4, TypeScript, Prisma 6 / PostgreSQL ([docs/database.md](docs/database.md)), JWT (access + hashed single-use refresh tokens), Zod validation, helmet, rate limits |
 | `ai_services/` | FastAPI + Pydantic v2, pluggable LLM provider (`AI_PROVIDER`), default NVIDIA NIM with an Ollama fallback |
 | `e2e/` | Playwright specs (chromium, firefox, webkit) |
 | `scripts/` | `smoke.sh` + `smoke.d/*.sh` post-merge smoke checks |
@@ -52,15 +52,15 @@ unit tests. All routes are under `/api/v1`; Swagger UI at `/api-docs` (generated
 
 ## Running locally
 
-Prerequisites: Node 20 (CI and the Docker images use it), MongoDB, Python 3.10+ (AI service, optional) and, for AI answers, an [NVIDIA API key](https://build.nvidia.com) (`NVIDIA_API_KEY`) or a local [Ollama](https://ollama.com).
+Prerequisites: Node 20 (CI and the Docker images use it), PostgreSQL 16 (or use the bundled dev Postgres below), Python 3.10+ (AI service, optional) and, for AI answers, an [NVIDIA API key](https://build.nvidia.com) (`NVIDIA_API_KEY`) or a local [Ollama](https://ollama.com).
 
 ```bash
-# 1. MongoDB
-docker run -d --name kaizen-mongo -p 27017:27017 mongo:7
+# 1. PostgreSQL: either your own server, or a real local one with no install (data in server/.pgdata)
+cd server && npm install && npm run db:dev       # leave running; prints DATABASE_URL (use the "kaizen" database)
 
 # 2. API (http://localhost:5000)
-cd server && npm install
-# server/.env: PORT=5000  MONGODB_URI=mongodb://localhost:27017/kaizen_db  CORS_ORIGIN=http://localhost:5173
+cd server && npm install && npm run db:migrate
+# server/.env: PORT=5000  DATABASE_URL=postgresql://kaizen:kaizen_dev@localhost:54329/kaizen  CORS_ORIGIN=http://localhost:5173
 # (JWT secrets fall back to insecure dev values outside production; set JWT_SECRET and JWT_REFRESH_SECRET to override)
 npm run dev
 
@@ -71,23 +71,24 @@ cd client && npm install && npm run dev
 cd ai_services && pip install -r requirements.txt && uvicorn app.main:app --port 8000
 ```
 
-Or the whole stack: `cp .env.example .env`, set the two JWT secrets, `docker compose up --build` (see
+Or the whole stack: `cp .env.example .env`, set the two JWT secrets and `POSTGRES_PASSWORD`, `docker compose up --build` (see
 [docs/deployment.md](docs/deployment.md)). Seed data: scripts in `server/src/scripts/` (read the warning about `seedFoods` in the deployment doc first).
 
 ## Testing
 
 ```bash
 cd server && npx tsc --noEmit && npm test                 # unit tests (node:test, no database needed)
+cd server && npm run test:integration                      # real PostgreSQL (starts a throwaway one) + importer rehearsal
 cd server && npx ts-node --transpile-only src/features/planner/__tests__/plannerEngine.test.ts      # planner suites
 cd server && npx ts-node --transpile-only src/features/planner/__tests__/adversarialPlanner.test.ts
 cd client && npm run build
 cd ai_services && python -m unittest discover tests        # needs pip install -r requirements.txt
-scripts/smoke.sh http://localhost:5000/api/v1              # against a running server + MongoDB
+scripts/smoke.sh http://localhost:5000/api/v1              # against a running server + PostgreSQL
 cd e2e && npx playwright test --workers=1                  # needs the stack running, client on :5173
 ```
 
 CI: `ci.yml` (builds and server tests on PRs, plus a Docker image build and nginx check), `e2e.yml` (Playwright on three browsers against a real
-MongoDB), `smoke.yml` (real MongoDB smoke after merge to main). The smoke script is modular:
+PostgreSQL), `smoke.yml` (real PostgreSQL smoke after merge to main), and an `integration` job in `ci.yml` (Postgres + the MongoDB importer rehearsal). The smoke script is modular:
 add a check by creating `scripts/smoke.d/NN-name.sh` (rules in the header of `scripts/smoke.sh`).
 
 ## Known gaps

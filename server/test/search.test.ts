@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildNameMatcher, foodScope, exerciseScope, toFoodResult, toRoutineResult, SEARCH_GROUP_LIMIT } from '../src/features/search/search.query';
+import { containsLiteral } from '../src/utils/likeMatch';
 import { searchSchema } from '../src/features/search/search.schema';
 
-test('buildNameMatcher trims, collapses spaces and matches case-insensitively', () => {
+test('buildNameMatcher trims and collapses spaces; matching is case-insensitive via containsLiteral', () => {
   const m = buildNameMatcher('  Chicken   BREAST ')!;
-  assert.ok(m.test('grilled chicken breast'));
-  assert.ok(m.flags.includes('i'));
+  assert.equal(m, 'Chicken BREAST');
+  assert.deepEqual(containsLiteral(m), { contains: 'Chicken BREAST', mode: 'insensitive' });
 });
 
 test('buildNameMatcher rejects too short, too long and non-string input', () => {
@@ -19,21 +20,18 @@ test('buildNameMatcher rejects too short, too long and non-string input', () => 
   assert.equal(buildNameMatcher(['ab']), null);
 });
 
-test('regex metacharacters and operators are matched literally', () => {
-  const dot = buildNameMatcher('.*')!;
-  assert.equal(dot.test('anything'), false);
-  assert.ok(dot.test('a.*b'));
-  const group = buildNameMatcher('(a+)+$')!;
-  assert.ok(group.test('x(a+)+$y'));
-  assert.equal(group.test('aaaa'), false);
-  assert.equal(buildNameMatcher('[a-z]+')!.test('abc'), false);
-  assert.equal(buildNameMatcher('^abc')!.test('abc'), false);
+test('metacharacters and operators are searched as plain text; LIKE wildcards are escaped', () => {
+  for (const q of ['.*', '(a+)+$', '[a-z]+', '^abc']) assert.equal(containsLiteral(buildNameMatcher(q)!).contains, q);
+  assert.equal(containsLiteral(buildNameMatcher('100%')!).contains, '100\\%');
+  assert.equal(containsLiteral(buildNameMatcher('a_b')!).contains, 'a\\_b');
 });
 
 test('per-user scoping: custom rows only for the caller; recipes/routines are filtered by userId in the service', () => {
-  assert.deepEqual(foodScope('u1'), { $or: [{ isCustom: false }, { userId: 'u1', isCustom: true }] });
+    assert.deepEqual(foodScope('u1'), { OR: [{ isCustom: false }, { userId: 'u1', isCustom: true }] });
   const ex = exerciseScope('u1') as any;
-  assert.deepEqual(ex.$or[2], { userId: 'u1' });
+  assert.deepEqual(ex.OR[1], { userId: 'u1' });
+  // a missing user must narrow to the global catalog, never drop the filter
+  assert.deepEqual(foodScope(undefined), { isCustom: false });
   assert.ok(!JSON.stringify(foodScope('u1')).includes('u2'));
 });
 

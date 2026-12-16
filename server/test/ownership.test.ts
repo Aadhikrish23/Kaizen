@@ -119,6 +119,8 @@ test('external recipe import: missing ingredients and bad types are 400s, real c
 
 test('swap exercise lookup is scoped to the global catalog plus the caller\'s own custom exercises', () => {
   const scope: any = exerciseScope('me');
-  assert.deepEqual(scope.$or, [{ userId: null }, { userId: { $exists: false } }, { userId: 'me' }]);
+  assert.deepEqual(scope.OR, [{ userId: null }, { userId: 'me' }]);
+  // without a user only the global catalog is reachable (Prisma would otherwise drop an undefined filter)
+  assert.deepEqual(exerciseScope(undefined), { userId: null });
   assert.ok(!JSON.stringify(scope).includes(FOREIGN));
 });

@@ -1,32 +1,36 @@
-import GoalHistory from './GoalHistory';
-import WeightLog from '../weight/WeightLog';
-import User from '../auth/User';
+import { prisma } from '../../config/prisma';
+import { toDocs } from '../../utils/doc';
 import { computeGoalProgress, GoalSnapshot, normalizeDate } from './goals.logic';
 import { todayInTz } from '../../utils/dates';
 
 /** Append a history entry (snapshot of the new goal state) when goal fields changed. */
 export const recordGoalChange = async (userId: string, after: GoalSnapshot, changed: string[], startWeightKg?: number | null) => {
   if (changed.length === 0) return null;
-  return GoalHistory.create({
+  return prisma.goalHistory.create({
+    data: {
     userId,
     goal: after.goal ?? null,
     targetWeightKg: after.targetWeightKg ?? null,
     targetDate: normalizeDate(after.targetDate),
     startWeightKg: startWeightKg ?? null,
     changed,
+    },
   });
 };
 
+// These fields were stored as explicit nulls in the Mongo documents
+const GOAL_HISTORY_NULLS = ['goal', 'targetWeightKg', 'targetDate', 'startWeightKg'];
+
 export const getGoalHistory = async (userId: string, limit = 50) =>
-  GoalHistory.find({ userId }).sort({ createdAt: -1, _id: -1 }).limit(limit).lean();
+  toDocs(await prisma.goalHistory.findMany({ where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }), GOAL_HISTORY_NULLS);
 
 export const getGoalProgress = async (user: any) => {
   const userId = String(user._id || user.id);
   const [weighIns, latest] = await Promise.all([
-    WeightLog.find({ userId }).sort({ date: 1 }).lean(),
-    GoalHistory.findOne({ userId }).sort({ createdAt: -1, _id: -1 }).lean(),
+    prisma.weightLog.findMany({ where: { userId }, orderBy: { date: 'asc' } }),
+    prisma.goalHistory.findFirst({ where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
   ]);
-  const fresh: any = await User.findById(userId).select('targetWeightKg targetDate').lean();
+  const fresh = await prisma.user.findUnique({ where: { id: userId }, select: { targetWeightKg: true, targetDate: true } });
   return computeGoalProgress({
     startWeightKg: latest?.startWeightKg ?? null,
     goalSetDate: latest ? todayInTz(user.timezone, new Date((latest as any).createdAt)) : null,

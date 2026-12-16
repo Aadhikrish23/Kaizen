@@ -1,12 +1,18 @@
-﻿import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import User from '../features/auth/User';
+import { prisma } from '../config/prisma';
+import { toDoc } from '../utils/doc';
 import { AppError } from './errorHandler';
 import { getJwtSecret } from '../config/secrets';
 
 
 /** Legacy users (no isActive field) are active; only an explicit false deactivates. */
 export const isAccountActive = (user: { isActive?: boolean | null } | null | undefined): boolean => !!user && user.isActive !== false;
+
+/** Data access for `protect`, a seam so tests can run the middleware without a database. */
+export const authDeps = {
+  findUser: async (id: string) => toDoc(await prisma.user.findUnique({ where: { id }, omit: { passwordHash: true } })),
+};
 
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
   let token;
@@ -21,7 +27,7 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 
   try {
     const decoded = jwt.verify(token, getJwtSecret()) as { id: string };
-    const user = await User.findById(decoded.id).select('-passwordHash');
+    const user = await authDeps.findUser(String(decoded.id));
     
     if (!user) {
       return next(new AppError(401, 'UNAUTHORIZED', 'User belonging to token no longer exists'));

@@ -10,7 +10,7 @@ named here; nothing below has been verified on a real production environment.
 | --- | --- | --- |
 | Server refuses to start without JWT secrets in production | Done in code | `config/secrets.ts` (min 16 chars); covered by `server/test/secrets.test.ts` (fail-fast, length, unset/dev fallbacks) |
 | Generate strong, distinct `JWT_SECRET` / `JWT_REFRESH_SECRET` | Operator | `openssl rand -hex 32`; compose also refuses to start without them |
-| Refresh tokens hashed at rest, single use, rotation atomic | Done in code | SHA-256 hash, `findOneAndDelete`; replay check in the smoke script (runs in CI against MongoDB) |
+| Refresh tokens hashed at rest, single use, rotation atomic | Done in code | SHA-256 hash, a single `DELETE ... RETURNING`; concurrency covered by the integration tests, replay check in the smoke script (both run in CI against PostgreSQL) |
 | Cookies: `httpOnly`, `SameSite=Strict`, `Secure` in production | Done in code | requires HTTPS to work in production |
 | Always set `NODE_ENV=production` outside compose | Operator | an unset `NODE_ENV` is treated as development: insecure fallback JWT secrets (public in the source), non-`Secure` cookie, 5000 rate limit. Compose sets it for the server |
 | Serve everything over HTTPS (TLS termination) | Operator | no TLS proxy in compose; add HSTS at the proxy |
@@ -31,10 +31,10 @@ named here; nothing below has been verified on a real production environment.
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| MongoDB authentication enabled | Operator | compose runs Mongo without auth and publishes 27017 |
-| Do not expose MongoDB publicly | Operator | remove the port mapping |
+| PostgreSQL password set | Done in compose | `POSTGRES_PASSWORD` is required; compose does not publish 5432. Use a managed Postgres or keep it private |
+| Do not expose PostgreSQL publicly | Operator | do not add a public port mapping |
 | Backups and a tested restore | Operator | none in the repo; see `docs/deployment.md` |
-| Indexes | Done in code | created by Mongoose on start. Unique: per-day logs, the XP ledger and the partial `(userId, clientRequestId)` idempotency indexes. `RefreshToken.tokenHash` has a normal (NON-unique) index for lookups; tokens are random and looked up by hash, uniqueness is not enforced by the database |
+| Indexes and constraints | Done in code | SQL migrations in `server/prisma/migrations`, applied on server start. Unique: email, per-day logs, the XP ledger and `(user_id, client_request_id)` idempotency keys; foreign keys cascade from `users`. `refresh_tokens.token_hash` has a normal (NON-unique) index for lookups; tokens are random and looked up by hash. See `docs/database.md` |
 | Retention / user data export / account deletion | **Open** | no endpoints |
 
 ## Reliability and monitoring
@@ -53,7 +53,8 @@ named here; nothing below has been verified on a real production environment.
 | --- | --- | --- |
 | Server and client build (`tsc`, vite) | `ci.yml` on PRs and main | Done |
 | Server unit tests (`npm test`) | `ci.yml` (server job) | Done |
-| Smoke test against real MongoDB 7 (`scripts/smoke.sh` + `scripts/smoke.d/*.sh`) | `smoke.yml` after merge to main | Done (post-merge, not a PR gate) |
+| Smoke test against real PostgreSQL 16 (`scripts/smoke.sh` + `scripts/smoke.d/*.sh`) | `smoke.yml` after merge to main | Done (post-merge, not a PR gate) |
+| Integration tests on real PostgreSQL (concurrency, constraints, cascades, search) and the MongoDB importer rehearsal | `ci.yml` (integration job) | Done |
 | Real browser E2E (Playwright: chromium, firefox, webkit) | `e2e.yml` on PRs and main | Done (runs against `vite preview`, not the nginx image) |
 | Docker image builds, nginx config, SPA fallback and security headers of the client image | `ci.yml` docker job | Done |
 | `docker compose up` of the whole stack | none | **Not covered by CI** |
@@ -64,11 +65,13 @@ named here; nothing below has been verified on a real production environment.
 - Real LLM providers, Spoonacular and Open Food Facts calls were never exercised end to end.
 - The offline queue and cache behaviour is covered by unit tests of the pure logic and (for the user-switch flow) one E2E spec; the service worker and IndexedDB were not tested in a real offline browser.
 - **Admin:** smoke test `82-admin.sh` only checks that a normal user gets 403 on the admin routes and 401 without a token (and cannot make themselves admin). The admin success paths (stats, role change, deactivation, last-admin 409, global foods CRUD, audit writes) are covered by unit tests of the pure logic only and are **NOT verified against a real database**, nor are `makeAdmin` and `checkDefaultAdmin`.
-- The seed scripts were not run against a real MongoDB by these docs' authors.
+- The seed scripts were not run against a real PostgreSQL database by these docs' authors.
+- **The MongoDB to PostgreSQL importer has been rehearsed on synthetic Mongo-shaped data only, not on real user data.** Run `npm run import:mongo -- --dry-run` against a copy first (see `docs/database.md`).
+- The Docker images and compose file for PostgreSQL were written but **not built or started** in the environment that made the change; CI's `docker` job builds the server image, but run `docker compose up --build` once before relying on it.
 
 ## Before the first real deployment
 1. Provision HTTPS, set the env vars, generate the secrets, and decide the AI provider (or run with heuristic fallbacks only).
-2. Lock down MongoDB and schedule backups; do a restore drill.
+2. Keep PostgreSQL private and schedule backups (`pg_dump`); do a restore drill.
 3. Decide how the API sits behind your proxy (the `trust proxy` gap above).
 4. Seed the exercise catalog and foods (`seedFoods` deletes all global foods: only on an empty database, see `docs/deployment.md`). Create the first admin with `makeAdmin` and run `checkDefaultAdmin`.
 5. Run `scripts/smoke.sh <your API URL>` against the deployed stack (it registers a throwaway user; use a non-production database

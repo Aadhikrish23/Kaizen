@@ -1,9 +1,4 @@
-import ReminderPrefs from './ReminderPrefs';
-import WaterLog from '../water/WaterLog';
-import MealLog from '../meals/MealLog';
-import WeightLog from '../weight/WeightLog';
-import SleepLog from '../sleep/SleepLog';
-import WorkoutLog from '../workouts/WorkoutLog';
+import { prisma } from '../../config/prisma';
 import { isPerformedWorkout } from '../reports/aggregate';
 import { isValidTimezone } from '../../utils/dates';
 import {
@@ -13,7 +8,7 @@ import {
 const clone = (p: Prefs): Prefs => JSON.parse(JSON.stringify(p));
 
 export const getPrefs = async (userId: string): Promise<Prefs> => {
-  const doc = await ReminderPrefs.findOne({ userId }).lean();
+  const doc = await prisma.reminderPrefs.findUnique({ where: { userId } });
   if (!doc) return clone(DEFAULT_PREFS);
   // Fill in any type the user has not configured, so the client always sees all five
   const saved = doc.reminders as any[];
@@ -33,7 +28,7 @@ export const savePrefs = async (userId: string, input: { reminders: any[]; quiet
       : current.reminders.find((r) => r.type === type)!;
   });
   const quietHours = input.quietHours ?? current.quietHours;
-  await ReminderPrefs.findOneAndUpdate({ userId }, { $set: { reminders, quietHours } }, { upsert: true, new: true, runValidators: true });
+  await prisma.reminderPrefs.upsert({ where: { userId }, create: { userId, reminders: reminders as any, quietHours: quietHours as any }, update: { reminders: reminders as any, quietHours: quietHours as any } });
   return { reminders, quietHours };
 };
 
@@ -47,11 +42,11 @@ export const getDue = async (user: any, instant: Date = new Date()) => {
 
   const date = now.date;
   const [water, meals, weight, sleep, workouts] = await Promise.all([
-    WaterLog.find({ userId, date }).lean(),
-    MealLog.find({ userId, date }).lean(),
-    WeightLog.findOne({ userId, date }).lean(),
-    SleepLog.findOne({ userId, date }).lean(),
-    WorkoutLog.find({ userId, date }).lean(),
+    prisma.waterLog.findMany({ where: { userId, date } }),
+    prisma.mealLog.findMany({ where: { userId, date } }),
+    prisma.weightLog.findFirst({ where: { userId, date } }),
+    prisma.sleepLog.findFirst({ where: { userId, date } }),
+    prisma.workoutLog.findMany({ where: { userId, date } }),
   ]);
   const status: TodayStatus = {
     waterTotalMl: water.reduce((s: number, l: any) => s + (l.amount || 0), 0),

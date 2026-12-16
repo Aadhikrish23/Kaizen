@@ -10,7 +10,7 @@ import {
   DurationPolicy,
   TargetFocus,
 } from './movementModel';
-import { IPlannedDay } from '../../workouts/UserWorkoutPlan';
+import { IPlannedDay } from '../../workouts/plan.store';
 import { UserEquipmentProfile } from './inventoryEvaluator';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from './exerciseCatalog';
 import { evaluateTimeCompliance } from './timeBudgetEngine';

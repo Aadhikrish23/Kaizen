@@ -1,5 +1,5 @@
 import { ExerciseCatalogItem, IConditioningProtocol } from './movementModel';
-import { IPlannedExercise } from '../../workouts/UserWorkoutPlan';
+import { IPlannedExercise } from '../../workouts/plan.store';
 
 export interface ConditioningSessionPlan {
   structureType: 'circuit' | 'interval' | 'density';

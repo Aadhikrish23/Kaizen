@@ -1,3 +1,4 @@
+import { idParam } from '../../middleware/idParam';
 import { Router } from 'express';
 import { protect } from '../../middleware/auth.middleware';
 import { adminOnly } from '../../middleware/admin.middleware';
@@ -7,6 +8,7 @@ import * as c from './admin.controller';
 import { createFoodSchema, foodIdSchema, listFoodsSchema, listUsersSchema, updateFoodSchema, updateUserSchema } from './admin.schema';
 
 const router = Router();
+router.param('id', idParam);
 
 // Order matters: authenticate (401), then require the admin role (403), then rate limit per admin
 router.use(protect);

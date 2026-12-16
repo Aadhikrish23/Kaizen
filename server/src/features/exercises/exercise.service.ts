@@ -1,32 +1,30 @@
-import Exercise from './Exercise';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
+import { deleteOwned } from '../../utils/ownedOps';
+import { exerciseScope } from '../search/search.query';
 
 export const getExercises = async (userId?: string, muscle?: string) => {
-  const userQuery = userId 
-    ? { $or: [{ userId: null }, { userId: { $exists: false } }, { userId }] }
-    : { $or: [{ userId: null }, { userId: { $exists: false } }] };
-
-  const filter: any = muscle 
-    ? { $and: [{ targetMuscle: String(muscle) }, userQuery] } 
-    : userQuery;
-
-  return await Exercise.find(filter).sort({ name: 1 });
+    const where: any = muscle ? { AND: [{ targetMuscle: String(muscle) }, exerciseScope(userId)] } : exerciseScope(userId);
+  return toDocs(await prisma.exercise.findMany({ where, orderBy: { name: 'asc' } }));
 };
 
 export const createExercise = async (data: any) => {
-  const exercise = new Exercise({
-    name: data.name,
-    userId: data.userId,
-    targetMuscle: data.targetMuscle,
-    equipment: data.equipment || 'dumbbell',
-    secondaryMuscles: data.secondaryMuscles || [],
-    instructions: data.instructions,
-    gifUrl: data.gifUrl,
-    imageUrl: data.imageUrl,
-    difficulty: data.difficulty || 'intermediate'
+    const exercise = await prisma.exercise.create({
+    data: {
+      name: String(data.name).trim(),
+      userId: data.userId,
+      targetMuscle: data.targetMuscle,
+      equipment: data.equipment || 'dumbbell',
+      secondaryMuscles: data.secondaryMuscles || [],
+      instructions: data.instructions,
+      gifUrl: data.gifUrl,
+      imageUrl: data.imageUrl,
+      difficulty: data.difficulty || 'intermediate'
+    }
   });
-  return await exercise.save();
+  return toDoc(exercise);
 };
 
 export const deleteExercise = async (id: string, userId: string) => {
-  return await Exercise.findOneAndDelete({ _id: id, userId });
+  return deleteOwned(prisma.exercise, { id, userId });
 };

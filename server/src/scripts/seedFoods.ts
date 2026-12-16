@@ -1,6 +1,5 @@
-﻿import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import FoodItem from '../features/foods/FoodItem';
+import { prisma } from '../config/prisma';
 
 dotenv.config();
 
@@ -29,15 +28,15 @@ const globalFoods = [
 
 const seedFoods = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/kaizen_db');
-    console.log('Connected to MongoDB');
+        await prisma.$connect();
+    console.log('Connected to PostgreSQL');
 
     // Remove existing global foods
-    await FoodItem.deleteMany({ isCustom: false });
+    await prisma.foodItem.deleteMany({ where: { isCustom: false } });
     console.log('Cleared existing global foods');
 
     // Insert new global foods
-    await FoodItem.insertMany(globalFoods);
+    await prisma.foodItem.createMany({ data: globalFoods });
     console.log(`Successfully seeded ${globalFoods.length} global foods.`);
 
     process.exit(0);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import mongoose from 'mongoose';
+import { isValidId } from '../../utils/ids';
 
-const objectId = z.string().refine((v) => mongoose.Types.ObjectId.isValid(v) && /^[a-f0-9]{24}$/i.test(v), 'Invalid id');
+const objectId = z.string().refine((v) => isValidId(v), 'Invalid id');
 
 const paging = {
   page: z.coerce.number().int().min(1).max(100000).default(1),

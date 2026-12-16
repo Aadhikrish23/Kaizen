@@ -1,9 +1,11 @@
-import MealLog from './MealLog';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
+import { deleteOwned } from '../../utils/ownedOps';
 import { createIdempotent } from '../../utils/idempotency';
 import { recordActivity } from '../gamification/gamification.service';
 
 export const getLogsByDate = async (date: string, userId: string) => {
-  const meals = await MealLog.find({ date, userId }).sort({ createdAt: 1 });
+  const meals = toDocs(await prisma.mealLog.findMany({ where: { date, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }));
   const totalCalories = meals.reduce((sum, item) => sum + item.calories, 0);
   const totalProtein = meals.reduce((sum, item) => sum + (item.protein || 0), 0);
   const totalCarbs = meals.reduce((sum, item) => sum + (item.carbs || 0), 0);
@@ -27,13 +29,13 @@ export const createLog = async (data: {
   // A replayed request (same clientRequestId) returns the original document: no duplicate meal, no second XP award
   const { doc, replayed } = await createIdempotent(
     data.clientRequestId,
-    () => MealLog.findOne({ userId: data.userId, clientRequestId: data.clientRequestId }),
-    () => new MealLog(data).save()
+    async () => toDoc(await prisma.mealLog.findFirst({ where: { userId: data.userId, clientRequestId: data.clientRequestId } })),
+    async () => toDoc(await prisma.mealLog.create({ data }))
   );
   if (!replayed) recordActivity(data.userId, 'meal', data.date, doc._id);
   return doc;
 };
 
 export const deleteLog = async (id: string, userId: string) => {
-  return await MealLog.findOneAndDelete({ _id: id, userId });
+  return deleteOwned(prisma.mealLog, { id, userId });
 };

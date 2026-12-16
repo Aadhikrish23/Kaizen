@@ -1,23 +1,20 @@
-import MealLog from '../meals/MealLog';
-import WaterLog from '../water/WaterLog';
-import WorkoutLog from '../workouts/WorkoutLog';
-import WeightLog from '../weight/WeightLog';
-import SleepLog from '../sleep/SleepLog';
+import { prisma } from '../../config/prisma';
+import { toDocs } from '../../utils/doc';
 import { addDaysTz } from '../../utils/dates';
 import { aggregateWeek, WeeklyAggregate } from './aggregate';
 
 /** Load the user's logs for the `days` ending on `endDate` and aggregate them (the basis of every report). */
 export const loadAggregate = async (user: any, endDate: string, days = 7): Promise<WeeklyAggregate> => {
-  const userId = user._id || user.id;
+  const userId = String(user._id || user.id);
   const startDate = addDaysTz(endDate, -(days - 1));
-  const range = { $gte: startDate, $lte: endDate };
+  const range = { gte: startDate, lte: endDate };
 
   const [meals, water, workouts, weights, sleep] = await Promise.all([
-    MealLog.find({ userId, date: range }).lean(),
-    WaterLog.find({ userId, date: range }).lean(),
-    WorkoutLog.find({ userId, date: range }).lean(),
-    WeightLog.find({ userId, date: range }).sort({ date: 1 }).lean(),
-    SleepLog.find({ userId, date: range }).lean(),
+        prisma.mealLog.findMany({ where: { userId, date: range } }).then((r) => toDocs(r)),
+    prisma.waterLog.findMany({ where: { userId, date: range } }).then((r) => toDocs(r)),
+    prisma.workoutLog.findMany({ where: { userId, date: range } }).then((r) => toDocs(r)),
+    prisma.weightLog.findMany({ where: { userId, date: range }, orderBy: { date: 'asc' } }).then((r) => toDocs(r)),
+    prisma.sleepLog.findMany({ where: { userId, date: range } }).then((r) => toDocs(r)),
   ]);
 
   return aggregateWeek({

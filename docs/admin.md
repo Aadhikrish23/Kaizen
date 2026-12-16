@@ -8,7 +8,7 @@ There is **no API** that grants the admin role: `role` is not writable through r
     npm run make-admin -- someone@example.com          # development (ts-node)
     node dist/scripts/makeAdmin.js someone@example.com # production / Docker image
 
-(the account must already be registered; the script reads `MONGODB_URI` like the server). The server image contains the
+(the account must already be registered; the script reads `DATABASE_URL` like the server). The server image contains the
 compiled scripts (`tsconfig` includes `src/**/*`, so `npm run build` emits `dist/scripts/*.js`), so in Docker run e.g.
 `docker compose exec server node dist/scripts/makeAdmin.js someone@example.com`. An admin can later promote or
 demote *other* users in the Admin tab, but never themselves, and the **last remaining active admin can never be demoted
@@ -43,7 +43,7 @@ An Admin tab (stats, users, global foods tables) appears in the dashboard naviga
 This is cosmetic: the server enforces the role on every request.
 
 ## Production scripts
-All scripts live in `server/src/scripts` and compile into `dist/scripts`. They read `MONGODB_URI` (or `MONGO_URI`).
+All scripts live in `server/src/scripts` and compile into `dist/scripts`. They read `DATABASE_URL`.
 
 | Purpose | Development | Production image |
 | --- | --- | --- |
@@ -65,4 +65,4 @@ The script no longer creates any user (it now needs the e-mail of an existing ac
 2. Promote your real admin first (`makeAdmin`), then delete the legacy account or demote and deactivate it
    (Admin tab, or directly in the database).
 3. Rotate its sessions: deactivating through the Admin tab deletes its refresh tokens; if you delete or demote it directly in
-   MongoDB, also delete its documents from the `refreshtokens` collection (and change its password if you keep it).
+   the database, also delete its rows from the `kaizen.refresh_tokens` table (and change its password if you keep it).

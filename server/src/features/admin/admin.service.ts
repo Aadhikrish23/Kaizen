@@ -1,12 +1,6 @@
-import User from '../auth/User';
-import FoodItem from '../foods/FoodItem';
-import RefreshToken from '../auth/RefreshToken';
-import MealLog from '../meals/MealLog';
-import WaterLog from '../water/WaterLog';
-import WeightLog from '../weight/WeightLog';
-import SleepLog from '../sleep/SleepLog';
-import WorkoutLog from '../workouts/WorkoutLog';
-import AdminAuditLog from './AdminAuditLog';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
 import { AppError } from '../../middleware/errorHandler';
 import { pickAllowed } from '../../utils/pickAllowed';
 import {
@@ -14,18 +8,25 @@ import {
 } from './admin.logic';
 import { FOOD_WRITE_KEYS, USER_PATCH_KEYS } from './admin.schema';
 
-const audit = (input: Parameters<typeof buildAuditEntry>[0]) => AdminAuditLog.create(buildAuditEntry(input));
+const audit = (input: Parameters<typeof buildAuditEntry>[0]) => {
+  const e: any = buildAuditEntry(input);
+  return prisma.adminAuditLog.create({
+    data: {
+      adminId: String(e.adminId), action: e.action, targetType: e.targetType, targetId: String(e.targetId),
+      before: e.before ?? Prisma.DbNull, after: e.after ?? Prisma.DbNull,
+    },
+  });
+};
 
 export const getStats = async () => {
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const models: Record<string, any> = { meals: MealLog, water: WaterLog, weight: WeightLog, sleep: SleepLog, workouts: WorkoutLog };
+    const models: Record<string, any> = { meals: prisma.mealLog, water: prisma.waterLog, weight: prisma.weightLog, sleep: prisma.sleepLog, workouts: prisma.workoutLog };
   const names = Object.keys(models);
-
   const [totalUsers, ...rest] = await Promise.all([
-    User.countDocuments({}),
-    ...names.map((n) => models[n].countDocuments({})),
-    ...names.map((n) => models[n].countDocuments({ createdAt: { $gte: since } })),
-    ...names.map((n) => models[n].distinct('userId', { createdAt: { $gte: since } })),
+    prisma.user.count(),
+    ...names.map((n) => models[n].count()),
+    ...names.map((n) => models[n].count({ where: { createdAt: { gte: since } } })),
+    ...names.map((n) => models[n].findMany({ where: { createdAt: { gte: since } }, distinct: ['userId'], select: { userId: true } }).then((r: any[]) => r.map((x) => x.userId))),
   ]);
   const totals: Record<string, number> = {};
   const last7: Record<string, number> = {};
@@ -41,11 +42,16 @@ export const getStats = async () => {
 export const listUsers = async (page: number, limit: number, q?: string) => {
   const filter = userSearchFilter(q);
   const [rows, total] = await Promise.all([
-    User.find(filter).select('email name role isActive onboardingComplete timezone createdAt updatedAt').sort({ createdAt: -1, _id: 1 })
-      .skip((page - 1) * limit).limit(limit).lean(),
-    User.countDocuments(filter),
+        prisma.user.findMany({
+      where: filter as any,
+      select: { id: true, email: true, name: true, role: true, isActive: true, onboardingComplete: true, timezone: true, createdAt: true, updatedAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.user.count({ where: filter as any }),
   ]);
-  return { users: rows.map(toPublicUser), page, limit, total };
+  return { users: toDocs(rows).map(toPublicUser), page, limit, total };
 };
 
 export const updateUser = async (actorId: string, targetId: string, patchInput: unknown) => {
@@ -53,21 +59,28 @@ export const updateUser = async (actorId: string, targetId: string, patchInput: 
   const blocked = selfModificationError(actorId, targetId, patch);
   if (blocked) throw new AppError(400, 'SELF_MODIFICATION_FORBIDDEN', blocked);
 
-  const before: any = await User.findById(targetId).select('email name role isActive').lean();
+  const before: any = await prisma.user.findUnique({ where: { id: targetId }, select: { email: true, name: true, role: true, isActive: true } });
   if (!before) throw new AppError(404, 'NOT_FOUND', 'User not found');
 
   const targetIsActiveAdmin = before.role === 'admin' && before.isActive !== false;
   const otherActiveAdmins = targetIsActiveAdmin
-    ? await User.countDocuments({ _id: { $ne: targetId }, role: 'admin', isActive: { $ne: false } })
+    ? await prisma.user.count({ where: { id: { not: targetId }, role: 'admin', isActive: { not: false } } })
     : 0;
   const lastAdmin = lastAdminError(patch, { otherActiveAdmins, targetIsActiveAdmin });
   if (lastAdmin) throw new AppError(409, 'LAST_ADMIN', lastAdmin);
 
-  const updated: any = await User.findByIdAndUpdate(targetId, { $set: patch }, { new: true, runValidators: true })
-    .select('email name role isActive onboardingComplete timezone createdAt updatedAt').lean();
-
-  // Deactivation also revokes every refresh token so no session can be renewed
-  if (patch.isActive === false) await RefreshToken.deleteMany({ user: targetId });
+    // Deactivation also revokes every refresh token so no session can be renewed (one transaction: both or neither)
+  const updated: any = toDoc(
+    await prisma.$transaction(async (tx) => {
+      const u = await tx.user.update({
+        where: { id: targetId },
+        data: patch as any,
+        select: { id: true, email: true, name: true, role: true, isActive: true, onboardingComplete: true, timezone: true, createdAt: true, updatedAt: true },
+      });
+      if (patch.isActive === false) await tx.refreshToken.deleteMany({ where: { userId: targetId } });
+      return u;
+    })
+  );
 
   const diff = changedFields({ role: before.role, isActive: before.isActive !== false }, patch as Record<string, unknown>);
   await audit({ adminId: actorId, action: 'user.update', targetType: 'user', targetId, ...diff });
@@ -77,32 +90,34 @@ export const updateUser = async (actorId: string, targetId: string, patchInput: 
 export const listFoods = async (page: number, limit: number, q?: string) => {
   const filter = foodSearchFilter(q);
   const [rows, total] = await Promise.all([
-    FoodItem.find(filter).sort({ name: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
-    FoodItem.countDocuments(filter),
+        prisma.foodItem.findMany({ where: filter as any, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit }),
+    prisma.foodItem.count({ where: filter as any }),
   ]);
-  return { foods: rows.map(toPublicFood), page, limit, total };
+  return { foods: toDocs(rows).map(toPublicFood), page, limit, total };
 };
 
 export const createFood = async (actorId: string, input: unknown) => {
   const data = pickAllowed(input, FOOD_WRITE_KEYS);
   // isCustom/userId/source are server-owned: admin foods are always global
-  const food: any = await FoodItem.create({ ...data, isCustom: false, source: 'local' });
+  const food: any = toDoc(await prisma.foodItem.create({ data: { ...(data as any), isCustom: false, source: 'local' } }));
   await audit({ adminId: actorId, action: 'food.create', targetType: 'food', targetId: String(food._id), after: data });
   return toPublicFood(food);
 };
 
 export const updateFood = async (actorId: string, id: string, input: unknown) => {
   const data = pickAllowed(input, FOOD_WRITE_KEYS);
-  const before: any = await FoodItem.findOne(globalFoodFilter({ _id: id })).lean();
+    const before: any = toDoc(await prisma.foodItem.findFirst({ where: globalFoodFilter({ id }) as any }));
   if (!before) throw new AppError(404, 'NOT_FOUND', 'Global food not found'); // custom foods are never reachable here
-  const updated: any = await FoodItem.findOneAndUpdate(globalFoodFilter({ _id: id }), { $set: data }, { new: true, runValidators: true }).lean();
+  await prisma.foodItem.updateMany({ where: globalFoodFilter({ id }) as any, data: data as any });
+  const updated: any = toDoc(await prisma.foodItem.findFirst({ where: globalFoodFilter({ id }) as any }));
   const diff = changedFields(before, data);
   await audit({ adminId: actorId, action: 'food.update', targetType: 'food', targetId: id, ...diff });
   return toPublicFood(updated);
 };
 
 export const deleteFood = async (actorId: string, id: string) => {
-  const before: any = await FoodItem.findOneAndDelete(globalFoodFilter({ _id: id })).lean();
+  const before: any = toDoc(await prisma.foodItem.findFirst({ where: globalFoodFilter({ id }) as any }));
+  if (before) await prisma.foodItem.deleteMany({ where: globalFoodFilter({ id }) as any });
   if (!before) throw new AppError(404, 'NOT_FOUND', 'Global food not found');
   await audit({ adminId: actorId, action: 'food.delete', targetType: 'food', targetId: id, before: toPublicFood(before) as any });
 };

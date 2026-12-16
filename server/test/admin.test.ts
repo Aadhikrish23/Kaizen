@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import User from '../src/features/auth/User';
-import { protect, isAccountActive } from '../src/middleware/auth.middleware';
+import { protect, isAccountActive, authDeps } from '../src/middleware/auth.middleware';
 import { adminOnly } from '../src/middleware/admin.middleware';
 import { rateLimitedResponse } from '../src/middleware/aiRateLimit';
 import { adminRateLimitMax } from '../src/middleware/adminRateLimit';
@@ -33,9 +32,9 @@ test('adminOnly: non-admin and missing users get 403, admins pass', async () => 
 });
 
 const withUser = async (user: any, fn: () => Promise<void>) => {
-  const original = (User as any).findById;
-  (User as any).findById = () => ({ select: async () => user });
-  try { await fn(); } finally { (User as any).findById = original; }
+    const original = authDeps.findUser;
+  authDeps.findUser = async () => user;
+  try { await fn(); } finally { authDeps.findUser = original; }
 };
 const bearer = (id = ID) => ({ headers: { authorization: `Bearer ${jwt.sign({ id }, getJwtSecret())}` } });
 
@@ -68,14 +67,14 @@ test('protect: unauthenticated is 401; a deactivated user cannot authenticate ev
 
 test('login is refused for a deactivated account (after the password check) and still works for active ones', async () => {
   const hash = await bcrypt.hash('secret-pass-1', 4);
-  const original = (User as any).findOne;
+  const original = authService.authDb.findUserByEmail;
   try {
-    (User as any).findOne = async () => ({ passwordHash: hash, isActive: false, id: ID, email: 'a@b.c' });
+    (authService.authDb as any).findUserByEmail = async () => ({ passwordHash: hash, isActive: false, id: ID, email: 'a@b.c' });
     await assert.rejects(authService.login({ email: 'a@b.c', password: 'secret-pass-1' }), (e: any) => e.statusCode === 403 && e.code === 'ACCOUNT_DISABLED');
     // wrong password on a deactivated account still looks like a normal credential failure
     await assert.rejects(authService.login({ email: 'a@b.c', password: 'wrong' }), (e: any) => e.statusCode === 401 && e.code === 'INVALID_CREDENTIALS');
   } finally {
-    (User as any).findOne = original;
+    authService.authDb.findUserByEmail = original;
   }
 });
 
@@ -151,15 +150,15 @@ test('responses never contain passwordHash, tokens or other internals', () => {
 });
 
 test('search filters are literal, and food filters can never include custom foods', () => {
-  const uf: any = userSearchFilter('.*');
-  assert.equal(uf.$or[0].email.test('someone@example.com'), false);
-  assert.ok(uf.$or[0].email.test('a.*b@x.y'));
+    const uf: any = userSearchFilter('.*');
+  assert.deepEqual(uf.OR[0].email, { contains: '.*', mode: 'insensitive' }); // plain substring, no pattern syntax
+  assert.deepEqual((userSearchFilter('50%_') as any).OR[0].email.contains, '50\\%\\_'); // LIKE wildcards are escaped
   assert.deepEqual(userSearchFilter(undefined), {});
   assert.deepEqual(userSearchFilter(''), {});
   for (const q of [undefined, 'oats', '.*', '(a+)+$']) {
     assert.equal((foodSearchFilter(q) as any).isCustom, false, String(q));
   }
-  assert.equal((foodSearchFilter('.*') as any).$or[0].name.test('Oats'), false);
+    assert.deepEqual((foodSearchFilter('.*') as any).OR[0].name, { contains: '.*', mode: 'insensitive' });
 });
 
 test('audit entries record who, what and the target, with only changed fields', () => {
@@ -203,8 +202,13 @@ test('default admin warning only for an active admin with the legacy e-mail and 
   assert.ok(!new RegExp('admin' + '123').test(w));
 });
 
-test('the old migration script no longer creates any user or default credentials', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/scripts/migrateData.ts'), 'utf8');
-  assert.ok(!new RegExp('admin' + '123').test(src));
-  assert.ok(!/User\.create/.test(src));
+test('no maintenance script creates a user or default credentials; the old migration script is gone', () => {
+  const fs = require('fs');
+  const dir = require('path').join(__dirname, '../src/scripts');
+  assert.ok(!fs.existsSync(require('path').join(dir, 'migrateData.ts')));
+  for (const f of fs.readdirSync(dir).filter((n: string) => n.endsWith('.ts'))) {
+    const src = fs.readFileSync(require('path').join(dir, f), 'utf8');
+    assert.ok(!new RegExp('admin' + '123').test(src), f);
+    assert.ok(!/user\.create\(/i.test(src) || f === 'importMongo.ts', `${f} must not create users`); // the importer copies existing users
+  }
 });

@@ -12,7 +12,9 @@ const yamlPath = path.resolve(__dirname, '../src/docs/swagger.yml');
 const doc: any = YAML.load(yamlPath);
 
 test('the committed swagger.yml is up to date (run `npm run docs:generate` after changing routes or zod schemas)', () => {
-  assert.equal(fs.readFileSync(yamlPath, 'utf8'), renderSwaggerYaml());
+  // line endings differ in Windows checkouts (autocrlf); the content is what matters
+  const eol = (t: string) => t.replace(/\r\n/g, '\n');
+  assert.equal(eol(fs.readFileSync(yamlPath, 'utf8')), eol(renderSwaggerYaml()));
 });
 
 test('swagger.yml is a valid OpenAPI 3 document (all $refs resolve)', async () => {
