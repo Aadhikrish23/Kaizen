@@ -85,6 +85,9 @@ export const createTokenRefresher = (deps: RefreshDeps) => {
       },
       (error) => {
         inFlight = null;
+        // A token that appeared while this refresh was failing belongs to a newer session (e.g. logout, then login): leave it alone
+        const now = deps.getToken();
+        if (now && now !== stored) throw error;
         try { deps.onFail(error); } catch { /* never let the logout hook mask the refresh error */ }
         throw error;
       }

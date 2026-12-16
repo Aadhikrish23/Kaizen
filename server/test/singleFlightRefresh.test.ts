@@ -162,6 +162,24 @@ test('a throwing token setter is a refresh failure: onFail runs once and every w
   assert.equal(fails, 1);
 });
 
+for (const before of ['old', null]) {
+  test(`a stale refresh that fails after someone signed in again does not log the new session out (stored before: ${before})`, async () => {
+    const store = makeStore(before);
+    let fail!: (e: Error) => void;
+    const refresh = m.createTokenRefresher({
+      ...store,
+      doRefresh: () => new Promise<string>((_, reject) => { fail = reject; }),
+      onFail: () => { store.clear(); },
+    });
+    const pending = refresh('old');
+    await tick();
+    store.setToken('new-session'); // logout + new login happened while the refresh was in flight
+    fail(new Error('401 refresh'));
+    await assert.rejects(() => pending, /401 refresh/);
+    assert.equal(store.peek(), 'new-session');
+  });
+}
+
 test('runAllSteps runs every cleanup step even when one throws and reports the errors', () => {
   const ran: string[] = [];
   const errors = m.runAllSteps([
