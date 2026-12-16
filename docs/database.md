@@ -23,7 +23,7 @@ install, one schema per module, no module reading another's tables.
   owner row, never queried across users. Items that had a Mongoose `_id` (recipe ingredients, routine exercises) keep an `_id`.
 - Enum-like columns (role, mealType, ...) are plain text validated by the Zod schemas at the API edge.
 - Timestamps are `timestamptz`; the server's calendar days stay strings (`YYYY-MM-DD` in the user's time zone, see
-  [timezone.md](timezone.md)). Run Postgres with `timezone=UTC` (compose does).
+  [timezone.md](timezone.md)). The Prisma client pins the session time zone to UTC (`server/src/config/prisma.ts`).
 - **Constraints replace app-level checks:** unique `(user_id, date)` for weight, sleep and measurements; unique
   `(user_id, dedupe_key)` for the XP ledger; unique `(user_id, client_request_id)` for the offline-replay idempotency keys (NULLs
   never collide); unique email.
@@ -42,7 +42,7 @@ install, one schema per module, no module reading another's tables.
 | Query-string operators | `queryGuard` rejects `?a[gt]=1` / repeated params (Prisma would read an object as a filter) |
 
 Known differences from the Mongo era: a whole planner plan is saved as one JSON value (last write wins; Mongoose versioning is
-gone); malformed ids return "not found" instead of a cast error; sort order of text follows the database collation.
+gone); sort order of text follows the database collation.
 
 ## Running it
 
