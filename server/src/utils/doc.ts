@@ -9,6 +9,7 @@ export const toDoc = <T extends { id: string }>(row: T | null | undefined, keepN
   if (!row) return row as any;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
+    if (k === 'workspaceId') continue; // internal column, never part of the API
     if (v === null && !keepNull.includes(k)) continue;
     out[k] = v;
   }

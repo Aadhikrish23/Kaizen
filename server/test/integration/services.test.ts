@@ -18,6 +18,8 @@ import * as goals from '../../src/features/goals/goals.service';
 import * as recipes from '../../src/features/recipes/recipe.service';
 import * as analytics from '../../src/features/analytics/analytics.service';
 import * as reminders from '../../src/features/reminders/reminders.service';
+import { loadPlan, newPlan, savePlan } from '../../src/features/workouts/plan.store';
+import { globalSearch } from '../../src/features/search/search.service';
 import { loadAggregate } from '../../src/features/reports/aggregate.service';
 
 const skip = !process.env.DATABASE_URL && 'DATABASE_URL not set (run npm run test:integration)';
@@ -190,4 +192,55 @@ test('profile and goals: changing the goal writes history; progress and recipes 
   assert.match(upd.ingredients[1]._id, /^[0-9a-f]{24}$/);
   await recipes.deleteRecipe(u, rec._id);
   await assert.rejects(recipes.getRecipeById(u, rec._id), /not found/i);
+});
+
+// Regressions found by the review of the PostgreSQL port
+test('a plan save based on a stale read is refused instead of overwriting the newer plan', { skip }, async () => {
+  const u = await register('planrace');
+  await savePlan(newPlan({ userId: u, programName: 'first' }));
+  const a = (await loadPlan(u))!;
+  const b = (await loadPlan(u))!;
+  await new Promise((r) => setTimeout(r, 10));
+  b.programName = 'from B';
+  await savePlan(b);
+  a.programName = 'from A';
+  await assert.rejects(savePlan(a), (e: any) => e.statusCode === 409);
+  assert.equal((await loadPlan(u))!.programName, 'from B');
+  await new Promise((r) => setTimeout(r, 10));
+  b.programName = 'B again'; // the same object can be saved again after its own save
+  await savePlan(b);
+  assert.equal((await loadPlan(u))!.programName, 'B again');
+});
+
+test('a set without `completed` counts as completed, as it did with the Mongoose default', { skip }, async () => {
+  const u = await register('setdefault');
+  const saved: any = await workouts.createOrUpdateWorkout({ userId: u, date: '2026-03-02', exercises: [{ exerciseName: 'Row', sets: [{ setNumber: 1, weightKg: 60, reps: 10 }] }] });
+  assert.equal(saved.totalVolumeKg, 600);
+  assert.equal(saved.exercises[0].sets[0].completed, true);
+});
+
+test('with two workout rows on one day, reads keep returning the older row after it is updated', { skip }, async () => {
+  const u = await register('sameday');
+  const a = await prisma.workoutLog.create({ data: { userId: u, date: '2026-03-03', splitName: 'A', createdAt: new Date('2026-03-03T08:00:00Z') } });
+  await prisma.workoutLog.create({ data: { userId: u, date: '2026-03-03', splitName: 'B', createdAt: new Date('2026-03-03T09:00:00Z') } });
+  await prisma.workoutLog.update({ where: { id: a.id }, data: { notes: 'moves the tuple' } });
+  assert.equal(((await workouts.getWorkouts(u, '2026-03-03')) as any).id, a.id);
+});
+
+test('API documents do not expose workspaceId, and search omits a missing brand instead of sending null', { skip }, async () => {
+  const u = await register('shape');
+  const recipe: any = await recipes.createRecipe(u, { name: 'Shape', ingredients: [{ name: 'x', calories: 1, protein: 1, carbs: 1, fat: 1, quantity: 1, servingSize: '1' }] });
+  assert.ok(!('workspaceId' in recipe));
+  await prisma.foodItem.create({ data: { userId: u, name: 'zzqshapefood', servingSize: '1', calories: 1, protein: 1, carbs: 1, fat: 1, isCustom: true } });
+  const found: any = JSON.parse(JSON.stringify(await globalSearch(u, 'zzqshapefood')));
+  assert.equal(found.foods.length, 1);
+  assert.ok(!('brand' in found.foods[0]));
+});
+
+test('names are trimmed on write and a blank name is rejected', { skip }, async () => {
+  const u = await register('trim');
+  const recipe: any = await recipes.createRecipe(u, { name: '  Oat bowl  ', ingredients: [{ name: 'x', calories: 1, protein: 1, carbs: 1, fat: 1, quantity: 1, servingSize: '1' }] });
+  assert.equal(recipe.name, 'Oat bowl');
+  await assert.rejects(profile.updateProfile(u, { name: '    ' }), (e: any) => e.statusCode === 400);
+  assert.equal((await prisma.user.findUnique({ where: { id: u } }))!.name, 'Svc trim');
 });

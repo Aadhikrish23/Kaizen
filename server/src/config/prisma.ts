@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
+import { trimWriteArgs } from '../utils/trimWrites';
 
 /**
  * The one Prisma client. Row ids default to kaizen.new_id() and workspace_id defaults to the owner's personal workspace
@@ -23,9 +24,14 @@ export const withUtcSession = (url: string | undefined): string | undefined => {
   }
 };
 
-export const prisma = new PrismaClient({
+const client = new PrismaClient({
   datasourceUrl: withUtcSession(process.env.DATABASE_URL || (process.env.NODE_ENV === 'production' ? undefined : LOCAL_DEV_URL)),
   log: process.env.PRISMA_LOG ? ['query', 'warn', 'error'] : ['warn', 'error'] });
+
+// The extension only rewrites write arguments, so the client keeps its plain type
+export const prisma = client.$extends({
+  query: { $allModels: { $allOperations: ({ model, args, query }) => query(trimWriteArgs(model, args)) } },
+}) as unknown as PrismaClient;
 
 export type Db = typeof prisma;
 export type Tx = Parameters<Parameters<Db['$transaction']>[0]>[0];

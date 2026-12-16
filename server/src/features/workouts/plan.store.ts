@@ -1,5 +1,6 @@
 import { prisma, isUniqueViolation } from '../../config/prisma';
 import { toDoc } from '../../utils/doc';
+import { AppError } from '../../middleware/errorHandler';
 
 
 export interface IPlannedExercise {
@@ -137,12 +138,17 @@ export const savePlan = async (plan: IUserWorkoutPlan): Promise<IUserWorkoutPlan
     adherenceRate: plan.adherenceRate ?? 100,
     lastEvaluatedDate: plan.lastEvaluatedDate ?? null,
   };
-  const row = await prisma.userWorkoutPlan.upsert({
-    where: { userId: plan.userId },
-    create: { userId: plan.userId, ...data },
-    update: data,
-  });
-  return toDoc(row, PLAN_NULLS) as IUserWorkoutPlan;
+  let row;
+  if (plan.id) {
+    // A loaded plan is only written if nobody else saved it since it was read (the old Mongoose version check)
+    [row] = await prisma.userWorkoutPlan.updateManyAndReturn({ where: { id: plan.id, userId: plan.userId, updatedAt: plan.updatedAt }, data });
+    if (!row) throw new AppError(409, 'CONFLICT', 'Your plan was changed by another request. Reload and try again.');
+  } else {
+    row = await prisma.userWorkoutPlan.upsert({ where: { userId: plan.userId }, create: { userId: plan.userId, ...data }, update: data });
+  }
+  const saved = toDoc(row, PLAN_NULLS) as IUserWorkoutPlan;
+  Object.assign(plan, { id: saved.id, _id: saved._id, updatedAt: saved.updatedAt }); // the same object can be saved again
+  return saved;
 };
 
 export const deletePlanRow = async (userId: string): Promise<void> => {

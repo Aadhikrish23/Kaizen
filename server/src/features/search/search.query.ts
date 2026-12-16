@@ -21,7 +21,7 @@ export const foodScope = (userId: unknown) =>
 export const exerciseScope = (userId: unknown) =>
   typeof userId === 'string' && userId ? { OR: [{ userId: null }, { userId }] } : { userId: null };
 
-export const toFoodResult = (f: any) => ({ id: String(f.id ?? f._id), name: f.name, brand: f.brand, servingSize: f.servingSize, calories: f.calories, basis: f.basis });
+export const toFoodResult = (f: any) => ({ id: String(f.id ?? f._id), name: f.name, brand: f.brand ?? undefined, servingSize: f.servingSize, calories: f.calories, basis: f.basis ?? undefined });
 export const toRecipeResult = (r: any) => ({ id: String(r.id ?? r._id), name: r.name, totalCalories: r.totalCalories, servings: r.servings });
 export const toExerciseResult = (e: any) => ({ id: String(e.id ?? e._id), name: e.name, targetMuscle: e.targetMuscle, equipment: e.equipment });
 export const toRoutineResult = (r: any) => ({ id: String(r.id ?? r._id), name: r.name, exercisesCount: Array.isArray(r.exercises) ? r.exercises.length : 0 });

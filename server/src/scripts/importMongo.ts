@@ -17,7 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
-import { COLLECTION_NAMES, IMPORT_ORDER, ImportModel, convertDocument, dedupe, lowerFirst } from './importMongo.logic';
+import { COLLECTION_NAMES, IMPORT_ORDER, ImportModel, convertDocument, dedupe, lowerFirst, unmappedFields } from './importMongo.logic';
 
 dotenv.config();
 
@@ -26,6 +26,8 @@ interface CollectionReport {
   inserted: number;
   skipped: { orphan: number; duplicate: number; expired_or_revoked: number; invalid: number };
   examples: string[];
+  /** Fields present in the documents that have no column in PostgreSQL, with the number of documents carrying each. */
+  unmappedFields: Record<string, number>;
 }
 export interface ImportReport {
   dryRun: boolean;
@@ -49,13 +51,17 @@ const CHUNK = 500;
 const sum = (rows: Array<Record<string, unknown>>, col: string) => rows.reduce((s, r) => s + (Number(r[col]) || 0), 0);
 const close = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 
-export const runImport = async (uri: string, opts: { dryRun: boolean }): Promise<ImportReport> => {
+export const runImport = async (uri: string, opts: { dryRun: boolean; allowSkips?: boolean }): Promise<ImportReport> => {
+  if (!/^mongodb(\+srv)?:\/\/[^/]+\/[^/?]+/.test(uri)) throw new Error('The --from URI has no database name. Add it explicitly, e.g. mongodb://localhost:27017/kaizen_db');
   const report: ImportReport = { dryRun: opts.dryRun, startedAt: new Date().toISOString(), collections: {}, workspaces: 0, ignoredCollections: [], checksums: {}, ok: false };
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
   await client.connect();
   try {
     const db = client.db(); // database name comes from the URI
     const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
+    if (!existing.has('users') || (await db.collection('users').countDocuments()) === 0) {
+      throw new Error(`MongoDB database "${db.databaseName}" has no users. Check the database name in --from; nothing was imported.`);
+    }
     const known = new Set(Object.values(COLLECTION_NAMES));
     report.ignoredCollections = [...existing].filter((n) => !known.has(n) && !n.startsWith('system.'));
 
@@ -69,9 +75,10 @@ export const runImport = async (uri: string, opts: { dryRun: boolean }): Promise
     for (const model of IMPORT_ORDER) {
       const name = COLLECTION_NAMES[model];
       const docs = existing.has(name) ? await db.collection(name).find({}).toArray() : [];
-      const rep: CollectionReport = { source: docs.length, inserted: 0, skipped: { orphan: 0, duplicate: 0, expired_or_revoked: 0, invalid: 0 }, examples: [] };
+      const rep: CollectionReport = { source: docs.length, inserted: 0, skipped: { orphan: 0, duplicate: 0, expired_or_revoked: 0, invalid: 0 }, examples: [], unmappedFields: {} };
       const rows: Array<Record<string, unknown>> = [];
       for (const doc of docs) {
+        for (const k of unmappedFields(model, doc)) rep.unmappedFields[k] = (rep.unmappedFields[k] ?? 0) + 1;
         const c = convertDocument(model, doc, userIds);
         if ('skip' in c) {
           rep.skipped[c.skip]++;
@@ -86,6 +93,14 @@ export const runImport = async (uri: string, opts: { dryRun: boolean }): Promise
       rep.inserted = kept.length;
       if (rep.inserted + Object.values(rep.skipped).reduce((a, b) => a + b, 0) !== rep.source) throw new Error(`${model}: converted + skipped does not add up to the source count`);
       report.collections[model] = rep;
+    }
+
+    const leftBehind = Object.entries(report.collections)
+      .map(([m, r]) => ({ m, n: r.skipped.orphan + r.skipped.duplicate + r.skipped.invalid, examples: r.examples }))
+      .filter((x) => x.n > 0);
+    if (!opts.dryRun && !opts.allowSkips && leftBehind.length) {
+      const lines = leftBehind.map((x) => `  ${x.m}: ${x.n} rows\n${x.examples.map((e) => `    ${e}`).join('\n')}`);
+      throw new Error(`These rows would NOT be imported (orphans, duplicates or invalid documents; a skipped user also skips all of their data):\n${lines.join('\n')}\nRun with --dry-run to inspect them. If leaving them behind is fine, run again with --allow-skips.`);
     }
 
     try {
@@ -137,17 +152,21 @@ export const runImport = async (uri: string, opts: { dryRun: boolean }): Promise
 const main = async () => {
   const uri = arg('from') || process.env.MONGODB_URI || process.env.MONGO_URI;
   if (!uri) {
-    console.error('Usage: npm run import:mongo -- --from <mongodb-uri> [--dry-run] [--report report.json]');
+    console.error('Usage: npm run import:mongo -- --from <mongodb-uri> [--dry-run] [--allow-skips] [--report report.json]');
     process.exit(1);
   }
   const dryRun = flag('dry-run');
   console.log(`[import] ${dryRun ? 'DRY RUN (rolled back at the end)' : 'REAL RUN'}: reading MongoDB read-only, writing PostgreSQL schema "kaizen"`);
-  const report = await runImport(uri, { dryRun });
+  const report = await runImport(uri, { dryRun, allowSkips: flag('allow-skips') });
   console.log('\nCollection            source  inserted  orphan  duplicate  expired  invalid');
   for (const [m, r] of Object.entries(report.collections)) {
     console.log(`${m.padEnd(20)} ${String(r.source).padStart(7)} ${String(r.inserted).padStart(9)} ${String(r.skipped.orphan).padStart(7)} ${String(r.skipped.duplicate).padStart(10)} ${String(r.skipped.expired_or_revoked).padStart(8)} ${String(r.skipped.invalid).padStart(8)}`);
   }
   for (const [m, r] of Object.entries(report.collections)) for (const e of r.examples) console.log(`  ${m}: ${e}`);
+  for (const [m, r] of Object.entries(report.collections)) {
+    const fields = Object.entries(r.unmappedFields);
+    if (fields.length) console.log(`  ${m}: fields with no column (not imported): ${fields.map(([k, n]) => `${k} (${n})`).join(', ')}`);
+  }
   if (report.ignoredCollections.length) console.log(`\nIgnored (not Kaizen collections): ${report.ignoredCollections.join(', ')}`);
   console.log('\nChecksums (converted vs database):');
   for (const [k, v] of Object.entries(report.checksums)) console.log(`  ${k}: ${v.converted} / ${v.database}`);

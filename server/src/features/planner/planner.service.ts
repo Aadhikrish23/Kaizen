@@ -313,8 +313,13 @@ export const adaptPlanDaily = async (
     plan.dailyAdaptations = plan.dailyAdaptations.slice(0, 30);
   }
 
-    plan.lastEvaluatedDate = evalDate;
-  return await savePlan(plan);
+  plan.lastEvaluatedDate = evalDate;
+  try {
+    return await savePlan(plan);
+  } catch (err: any) {
+    if (err?.statusCode !== 409) throw err;
+    return (await loadPlan(userId)) ?? plan; // a parallel request already saved a newer plan: that one wins
+  }
 };
 
 /**
@@ -359,7 +364,7 @@ export const activatePlannedDay = async (
     };
   });
 
-    const existingWorkout = await prisma.workoutLog.findFirst({ where: { userId, date: workoutDate } });
+    const existingWorkout = await prisma.workoutLog.findFirst({ where: { userId, date: workoutDate }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   let workout: any;
   if (existingWorkout) {
     const hasCompletedSets = (existingWorkout.exercises as any[]).some((ex) => (ex.sets ?? []).some((s: any) => s.completed));
@@ -585,7 +590,7 @@ export const deleteUserPlan = async (userId: string): Promise<IUserWorkoutPlan> 
   await deletePlanRow(userId);
 
   const todayStr = await todayForUser(userId);
-  const todayLog = await prisma.workoutLog.findFirst({ where: { userId, date: todayStr } });
+  const todayLog = await prisma.workoutLog.findFirst({ where: { userId, date: todayStr }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   if (todayLog && (todayLog.exercises as any[]).every((e) => (e.sets ?? []).every((s: any) => !s.completed))) {
     await prisma.workoutLog.deleteMany({ where: { id: todayLog.id } });
   }
@@ -623,7 +628,12 @@ export const applyWorkingWeightToPlan = async (
 ): Promise<void> => {
     const plan = await loadPlan(userId);
   if (!plan) return;
-  if (applyCalibratedWeight(plan.schedule, exerciseName, weightKg)) {
+  if (!applyCalibratedWeight(plan.schedule, exerciseName, weightKg)) return;
+  try {
     await savePlan(plan);
+  } catch (err: any) {
+    if (err?.statusCode !== 409) throw err;
+    const fresh = await loadPlan(userId); // someone else saved in between: reapply once on their version
+    if (fresh && applyCalibratedWeight(fresh.schedule, exerciseName, weightKg)) await savePlan(fresh);
   }
 };

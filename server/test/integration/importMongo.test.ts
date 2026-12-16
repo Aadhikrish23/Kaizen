@@ -19,10 +19,11 @@ const T = at('2026-03-01T10:00:00Z');
 
 test.after(async () => { await disconnectDb(); });
 
-test('rehearsal: dry run rolls back, the real run imports, verifies and keeps ids; Mongo is untouched', { skip }, async () => {
+test('rehearsal: dry run rolls back, the real run imports, verifies and keeps ids; Mongo is untouched', { skip }, async (t) => {
   const hash = await bcrypt.hash('legacy-password-1', 4);
   const client = new MongoClient(mongoUri!);
   await client.connect();
+  t.after(() => client.close());
   const db = client.db(`kaizen_import_${Date.now().toString(36)}`);
   const uri = `${mongoUri!.replace(/\/[^/]*$/, '')}/${db.databaseName}`;
   const ins = (name: string, docs: any[]) => db.collection(name).insertMany(docs);
@@ -86,8 +87,16 @@ test('rehearsal: dry run rolls back, the real run imports, verifies and keeps id
   assert.equal(dry.ok, true);
   assert.equal(await prisma.user.count(), 0, 'dry run must leave PostgreSQL empty');
 
-  // 2. Real run
-  const rep = await runImport(uri, { dryRun: false });
+  // 2. A wrong or empty source must not look like a successful import
+  const base = mongoUri!.replace(/\/[^/]*$/, '');
+  await assert.rejects(runImport(base, { dryRun: true }), /database name/);
+  await assert.rejects(runImport(`${base}/kaizen_no_such_database`, { dryRun: true }), /no users/);
+  // ...and rows that would be left behind stop a real run until the operator has seen them
+  await assert.rejects(runImport(uri, { dryRun: false }), /--allow-skips/);
+  assert.equal(await prisma.user.count(), 0);
+
+  // 3. Real run
+  const rep = await runImport(uri, { dryRun: false, allowSkips: true });
   assert.equal(rep.ok, true);
   const c = rep.collections;
   assert.deepEqual([c.User.source, c.User.inserted], [3, 3]);

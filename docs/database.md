@@ -75,6 +75,9 @@ npm run import:mongo -- --from mongodb://localhost:27017/kaizen_db              
   mismatch (meal calories, water ml, weights, workout volume, XP) rolls everything back.
 - It refuses to run into a database that already has users (it never merges).
 - Ids, hashed passwords and refresh-token hashes are preserved, so users stay signed in with a valid session.
+- The URI must name the database, and that database must contain users.
+- If any row would be left behind (orphan, duplicate, invalid), a real run stops and lists them. Check them with `--dry-run`,
+  then pass `--allow-skips` if that is fine. Expired or revoked refresh tokens never block.
 - Skipped and reported (never silent): rows without an existing owner (e.g. orphans from the old `migrateData` script), duplicates
   of a unique key (the newest row wins), expired or revoked refresh tokens, collections that are not Kaizen's.
 - Legacy documents get the defaults the Mongoose models used to apply (`isActive` true, plan preference defaults, ...).

@@ -6,7 +6,7 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
         prisma.waterLog.findMany({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDocs(r)),
     prisma.mealLog.findMany({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDocs(r)),
     prisma.weightLog.findFirst({ where: { date: dateStr, userId } }),
-    prisma.workoutLog.findFirst({ where: { date: dateStr, userId } }).then((r) => toDoc(r)),
+    prisma.workoutLog.findFirst({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDoc(r)),
     prisma.sleepLog.findFirst({ where: { date: dateStr, userId } }),
     prisma.user.findUnique({ where: { id: userId }, select: { calorieDailyTarget: true, proteinDailyTargetG: true, waterDailyTargetMl: true, targetWeightKg: true, currentWeightKg: true } })
   ]);

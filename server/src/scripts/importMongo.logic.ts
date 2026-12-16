@@ -53,6 +53,12 @@ const scalarFields = (model: string) => models.get(model)!.fields.filter((f) => 
 /** The Mongo field a column is read from (a few legacy names differ). */
 const SOURCE_FIELD: Record<string, Record<string, string>> = { RefreshToken: { userId: 'user' } };
 
+/** Keys of a document that the importer has no column for (they would otherwise disappear without a word). */
+export const unmappedFields = (model: ImportModel, doc: Record<string, unknown>): string[] => {
+  const known = new Set(['_id', '__v', ...scalarFields(model).map((f) => SOURCE_FIELD[model]?.[f.name] ?? f.name)]);
+  return Object.keys(doc).filter((k) => !known.has(k));
+};
+
 export const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 
 /** Convert one document to a row of `model`; `userIds` is the set of imported user ids (for orphan detection). */
