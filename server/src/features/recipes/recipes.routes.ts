@@ -1,10 +1,12 @@
-﻿import { Router } from 'express';
+﻿import { idParam } from '../../middleware/idParam';
+import { Router } from 'express';
 import { protect } from '../../middleware/auth.middleware';
 import { validateRequest } from '../../middleware/validate';
 import { createRecipeSchema, updateRecipeSchema } from './recipe.schema';
 import * as recipeController from './recipe.controller';
 
 const router = Router();
+router.param('id', idParam);
 
 router.use(protect); // All recipe routes protected
 
