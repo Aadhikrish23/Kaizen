@@ -8,8 +8,23 @@ import { PrismaClient } from '@prisma/client';
 // Production must set DATABASE_URL; in dev a missing value falls back to the local dev Postgres (scripts/dev-postgres.mjs).
 const LOCAL_DEV_URL = 'postgresql://kaizen:kaizen_dev@localhost:54329/kaizen';
 
+/** Pins the session time zone to UTC, whatever the server or database default is. A time zone already in the URL wins. */
+export const withUtcSession = (url: string | undefined): string | undefined => {
+  if (!url) return url;
+  try {
+    const u = new URL(url);
+    const options = u.searchParams.get('options');
+    if (options && /timezone/i.test(options)) return url;
+    u.searchParams.set('options', [options, '-c TimeZone=UTC'].filter(Boolean).join(' '));
+    u.search = u.search.replace(/\+/g, '%20'); // URLSearchParams writes spaces as +, libpq-style parsing wants %20
+    return u.toString();
+  } catch {
+    return url; // not parseable here: let Prisma report it
+  }
+};
+
 export const prisma = new PrismaClient({
-  datasourceUrl: process.env.DATABASE_URL || (process.env.NODE_ENV === 'production' ? undefined : LOCAL_DEV_URL),
+  datasourceUrl: withUtcSession(process.env.DATABASE_URL || (process.env.NODE_ENV === 'production' ? undefined : LOCAL_DEV_URL)),
   log: process.env.PRISMA_LOG ? ['query', 'warn', 'error'] : ['warn', 'error'] });
 
 export type Db = typeof prisma;
