@@ -172,6 +172,7 @@ export interface WorkoutExercise {
   exerciseName: string;
   targetMuscle: string;
   repUnit?: 'reps' | 'seconds'; // timed exercises keep their seconds in `reps`
+  eased?: { from: string; sets: number; reps: number; note: string }; // loaded easier after a note about pain or illness
   sets: WorkoutSet[];
 }
 

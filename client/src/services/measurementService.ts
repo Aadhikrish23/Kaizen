@@ -14,6 +14,14 @@ export const useMeasurements = () => {
   });
 };
 
+export const useDeleteMeasurement = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/measurements/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['measurements'] }),
+  });
+};
+
 export const useUpsertMeasurement = () => {
   const queryClient = useQueryClient();
   

@@ -1,4 +1,4 @@
-import { parseLocalDate } from '../../utils/date';
+import { parseLocalDate, showDate } from '../../utils/date';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -23,14 +23,18 @@ import {
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   ReferenceLine,
   CartesianGrid
 } from 'recharts';
+import { useAuth } from '../../contexts/AuthContext';
+import { useQueueItems } from '../../offline/online';
+import { waitingFor } from '../../offline/pending';
+import { daysBefore, lastSevenDays, minutesAsleep } from './week';
 
 interface SleepTrackerProps {
   currentDate: string;
@@ -38,7 +42,12 @@ interface SleepTrackerProps {
 
 export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
   const { data: sleepLog, isLoading: isLogLoading, isFetching, error, refetch } = useSleepLog(currentDate);
-  const { data: sleepHistory = [], isLoading: isHistoryLoading } = useSleepHistory();
+  const { data: sleepHistory, isLoading: isHistoryLoading, isFetching: isHistoryFetching, error: historyError, refetch: refetchHistory } = useSleepHistory(daysBefore(currentDate, 6), currentDate);
+  const { user } = useAuth();
+  const queue = useQueueItems();
+  // A night saved offline counts at once; it is marked until it has been sent
+  const waitingNight = waitingFor(queue, user?.id, 'sleep', currentDate).pop();
+  const waiting = waitingNight ? (waitingNight.body as { bedtime: string; wakeTime: string; quality?: number; notes?: string }) : null;
   const { mutateAsync: saveSleep, isPending: isSaving } = useSaveSleepLog();
   const { mutateAsync: deleteSleep, isPending: isDeleting } = useDeleteSleepLog();
 
@@ -56,29 +65,23 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
 
   // Sync form when sleepLog loads
   useEffect(() => {
-    if (sleepLog) {
-      setBedtime(sleepLog.bedtime || '23:00');
-      setWakeTime(sleepLog.wakeTime || '07:00');
-      setQuality(sleepLog.quality || null);
-      setNotes(sleepLog.notes || '');
+    const night = waiting ?? sleepLog;
+    if (night) {
+      setBedtime(night.bedtime || '23:00');
+      setWakeTime(night.wakeTime || '07:00');
+      setQuality(night.quality || null);
+      setNotes(night.notes || '');
     } else {
       setBedtime('23:00');
       setWakeTime('07:00');
       setQuality(null);
       setNotes('');
     }
-  }, [sleepLog, currentDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleepLog, currentDate, waitingNight?.clientRequestId]);
 
   // Compute live duration & cycles from current inputs
-  const liveDurationMinutes = useMemo(() => {
-    const parse = (t: string) => {
-      const [h, m] = t.split(':').map(Number);
-      return (h || 0) * 60 + (m || 0);
-    };
-    const b = parse(bedtime);
-    const w = parse(wakeTime);
-    return w >= b ? w - b : (24 * 60 - b) + w;
-  }, [bedtime, wakeTime]);
+  const liveDurationMinutes = minutesAsleep(bedtime, wakeTime);
 
   const liveHours = Math.floor(liveDurationMinutes / 60);
   const liveMinutes = liveDurationMinutes % 60;
@@ -113,22 +116,16 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
 
   // Chart data preparation
   const chartData = useMemo(() => {
-    const list = [...sleepHistory].sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
-    return list.map(item => {
-      const d = parseLocalDate(item.date);
-      const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const hours = Number((item.durationMinutes / 60).toFixed(1));
-      return {
-        date: item.date,
-        day: dayLabel,
-        hours,
-        cycles: item.cyclesCount,
-        score: item.recoveryScore
-      };
-    });
-  }, [sleepHistory]);
+    if (!sleepHistory) return null;
+    // Nights saved offline replace the ones the server knows
+    const unsent = queue.filter((i) => i.kind === 'sleep' && i.status === 'pending' && i.userId === user?.id).map((i) => i.body as { date: string; bedtime: string; wakeTime: string })
+      .map((b) => ({ date: b.date, durationMinutes: minutesAsleep(b.bedtime, b.wakeTime) })).reverse();
+    return lastSevenDays(currentDate, [...unsent, ...sleepHistory])
+      .map((d) => ({ ...d, day: parseLocalDate(d.date).toLocaleDateString('en-US', { weekday: 'short' }) }));
+  }, [sleepHistory, queue, user?.id, currentDate]);
+  const nights = chartData?.filter((d) => d.hours !== null).length ?? 0;
 
-  if (isLogLoading || isHistoryLoading) {
+  if (isLogLoading) {
     return <LoadingState message="Loading your sleep..." />;
   }
 
@@ -139,7 +136,14 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
     <div className="space-y-6 animate-fadeIn">
       {error && sleepLog !== undefined && <MayBeOutdated onRetry={() => void refetch()} />}
       {/* Summary: only for a night that was actually logged */}
-      {sleepLog === undefined ? (
+      {waiting ? (
+        <Card className="card-sheen shadow-subtle">
+          <p role="status" className="text-sm text-kaizen-text">
+            {Math.floor(minutesAsleep(waiting.bedtime, waiting.wakeTime) / 60)}h {minutesAsleep(waiting.bedtime, waiting.wakeTime) % 60}m of sleep saved on this device for {showDate(currentDate)}.
+          </p>
+          <p className="text-xs text-amber-200 mt-1">Waiting to be sent. It is sent when you are online again, then you also see your sleep score.</p>
+        </Card>
+      ) : sleepLog === undefined ? (
         <LoadFailed what="Your sleep of this day" error={error} onRetry={() => void refetch()} retrying={isFetching} />
       ) : sleepLog ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -183,7 +187,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
         </div>
       ) : (
         <Card className="card-sheen shadow-subtle">
-          <p className="text-sm text-kaizen-text">No sleep logged for {currentDate} yet.</p>
+          <p className="text-sm text-kaizen-text">No sleep logged for {showDate(currentDate)} yet.</p>
           <p className="text-xs text-kaizen-muted mt-1">Add when you went to bed and when you woke up below.</p>
         </Card>
       )}
@@ -194,7 +198,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {/* Daily Sleep Log Card */}
           <Card
             title="Log sleep"
-            subtitle={`Last night's sleep: when you went to bed and when you woke up on ${currentDate}`}
+            subtitle={`Last night's sleep: when you went to bed and when you woke up on ${showDate(currentDate)}`}
             action={
               sleepLog && (
                 <button
@@ -454,7 +458,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                     className="bg-kaizen-bg border-kaizen-border text-white text-base font-mono"
                   />
                   <div className="text-xs text-kaizen-text-muted px-2 py-1 bg-white/5 rounded border border-white/5">
-                    +15m latency
+                    + 15 min to fall asleep
                   </div>
                 </div>
               </div>
@@ -500,21 +504,19 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {/* 7-Day Sleep Duration Trend */}
           <Card
             title="Last 7 days"
-            subtitle="Hours slept each night, against an 8 hour goal"
+            subtitle={`Hours slept each night, against an 8 hour goal${chartData ? `. ${nights} of 7 nights logged` : ''}`}
           >
-            {chartData.length > 0 ? (
+            {!chartData ? (
+              isHistoryLoading
+                ? <LoadingState message="Loading your nights..." />
+                : <LoadFailed what="Your last 7 days" error={historyError} onRetry={() => void refetchHistory()} retrying={isHistoryFetching} />
+            ) : nights > 0 ? (
               <div className="h-48 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="sleepGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6366F1" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#6366F1" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
+                  <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#262A36" vertical={false} />
                     <XAxis dataKey="day" stroke="#6B7280" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
-                    <YAxis stroke="#6B7280" tick={{ fill: '#9CA3AF', fontSize: 11 }} domain={[4, 10]} />
+                    <YAxis stroke="#6B7280" tick={{ fill: '#9CA3AF', fontSize: 11 }} domain={[0, (max: number) => Math.max(10, Math.ceil(max))]} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: '#141721',
@@ -522,23 +524,17 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                         borderRadius: '0.5rem',
                         fontSize: '12px'
                       }}
+                      labelFormatter={(_, points) => (points?.[0]?.payload?.date ? showDate(points[0].payload.date) : '')}
                       formatter={(val: any) => [`${val} hrs`, 'Sleep Duration']}
                     />
                     <ReferenceLine y={8} stroke="#10B981" strokeDasharray="3 3" label={{ value: '8h Target', fill: '#10B981', fontSize: 10, position: 'right' }} />
-                    <Area
-                      type="monotone"
-                      dataKey="hours"
-                      stroke="#6366F1"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#sleepGradient)"
-                    />
-                  </AreaChart>
+                    <Bar dataKey="hours" fill="#6366F1" radius={[4, 4, 0, 0]} />
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : (
               <div className="py-8 text-center text-xs text-kaizen-text-muted">
-                No sleep history logged in past 7 days.
+                No sleep logged in these 7 days.
               </div>
             )}
           </Card>

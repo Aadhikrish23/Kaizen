@@ -4,8 +4,10 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { useMeasurements, useUpsertMeasurement } from '../../services/measurementService';
-import { Save } from 'lucide-react';
+import { useDeleteMeasurement, useMeasurements, useUpsertMeasurement } from '../../services/measurementService';
+import { MeasurementLog } from '../../types';
+import { showDate } from '../../utils/date';
+import { Save, Trash2 } from 'lucide-react';
 
 const FIELDS = [['bodyFatPercentage', 'Body fat', '%'], ['chestCm', 'Chest', 'cm'], ['waistCm', 'Waist', 'cm'], ['hipsCm', 'Hips', 'cm'], ['armsCm', 'Arms', 'cm'], ['legsCm', 'Legs', 'cm']] as const;
 
@@ -15,7 +17,10 @@ interface MeasurementTrackerProps {
 
 export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentDate }) => {
   const { data, isLoading, isFetching, error, refetch } = useMeasurements();
-  const { mutateAsync: upsert } = useUpsertMeasurement();
+  const { mutateAsync: upsert, isPending: isSaving } = useUpsertMeasurement();
+  const { mutateAsync: remove, isPending: isDeleting } = useDeleteMeasurement();
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     bodyFatPercentage: '',
@@ -50,6 +55,7 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
   }, [data, currentDate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNotice(null);
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
@@ -59,14 +65,31 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
       const val = (formData as any)[key];
       if (val !== '') payload[key] = Number(val);
     });
+    if (Object.keys(payload).length === 1) {
+      setNotice({ ok: false, text: 'Please fill in at least one measurement.' });
+      return;
+    }
 
     try {
       await upsert(payload);
-      alert('Measurements saved successfully');
+      setNotice({ ok: true, text: `Measurements of ${showDate(currentDate)} saved.` });
     } catch (err) {
-      alert(`Measurements were not saved: ${(err as Error).message || 'please try again'}`);
+      setNotice({ ok: false, text: `Not saved: ${(err as Error).message || 'please try again'}` });
     }
   };
+
+  const handleDelete = async (m: MeasurementLog) => {
+    try {
+      await remove(m._id);
+      setDeletingId(null);
+      setNotice({ ok: true, text: `Measurements of ${showDate(m.date)} deleted.` });
+    } catch (err) {
+      setNotice({ ok: false, text: `Not deleted: ${(err as Error).message || 'please try again'}` });
+    }
+  };
+
+  // What was said about one day does not belong to another
+  useEffect(() => setNotice(null), [currentDate]);
 
   if (isLoading) return <LoadingState message="Loading measurements..." />;
 
@@ -82,7 +105,8 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
         <Input label="Arms" name="armsCm" type="number" suffix="cm" value={formData.armsCm} onChange={handleChange} />
         <Input label="Legs" name="legsCm" type="number" suffix="cm" value={formData.legsCm} onChange={handleChange} />
       </div>
-      <Button variant="primary" onClick={handleSave} className="w-full">
+      {notice && <p role={notice.ok ? 'status' : 'alert'} className={`mb-3 text-sm ${notice.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{notice.text}</p>}
+      <Button variant="primary" onClick={handleSave} disabled={isSaving} className="w-full">
         <Save className="w-4 h-4 mr-2" /> Save Measurements
       </Button>
       {data.length > 0 && (
@@ -90,9 +114,21 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
           <h4 className="text-sm font-semibold text-white mb-2">Earlier measurements</h4>
           <ul className="divide-y divide-kaizen-border max-h-72 overflow-y-auto text-xs">
             {data.map((m) => (
-              <li key={m._id} className="py-2 flex flex-wrap gap-x-4 gap-y-1">
-                <span className="font-mono text-white">{m.date}</span>
+              <li key={m._id} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-mono text-white">{showDate(m.date)}</span>
                 {FIELDS.map(([key, label, unit]) => (m[key] == null ? null : <span key={key} className="text-kaizen-text-secondary">{label}: {m[key]} {unit}</span>))}
+                <span className="ml-auto flex items-center gap-1">
+                  {deletingId === m._id ? (
+                    <>
+                      <Button type="button" variant="danger" size="sm" disabled={isDeleting} onClick={() => void handleDelete(m)}>Delete</Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setDeletingId(null)}>Keep</Button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => setDeletingId(m._id)} aria-label={`Delete measurements of ${showDate(m.date)}`} className="w-10 h-10 inline-flex items-center justify-center text-kaizen-subtle hover:text-rose-400 transition-colors">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

@@ -103,6 +103,9 @@ export const ProfileSettings: React.FC = () => {
   const [weight, height, target] = [Number(form.currentWeightKg), Number(form.heightCm), Number(form.targetWeightKg)];
   const bmi = bmiOf(weight, height);
   const missing = missingForTargets({ dob: form.dob, gender: form.gender, heightCm: height, currentWeightKg: weight });
+  // Eating less is only planned when it is known to be safe; the server asks for the same details on saving
+  const detailsFirst = (what: string) => `Please add your ${listInWords(missing)} above first, so that Kaizen can work out ${what}.`;
+  const lowCalories = !!form.calorieDailyTarget && !rangeProblem('calorieDailyTarget', form.calorieDailyTarget) && Number(form.calorieDailyTarget) < 1500 && Number(form.calorieDailyTarget) !== user?.calorieDailyTarget;
   const targetHint = target
     ? goalWarning(weight, target, form.targetDate, localDateString(), height)
     : bmi !== null && bmi < UNDERWEIGHT_BMI && !weightLossProblem(0, 0, form.dob) && !rangeProblem('heightCm', form.heightCm)
@@ -267,9 +270,9 @@ export const ProfileSettings: React.FC = () => {
         </div>
       </Card>
 
-      {/* Body Composition & Scale Weight */}
+      {/* Body and weight */}
       <Card 
-        title="Body Composition & Scale Weight"
+        title="Body and weight"
         subtitle="Your height, your weight now and the weight you want to reach"
         className="card-sheen shadow-subtle"
         action={
@@ -318,6 +321,7 @@ export const ProfileSettings: React.FC = () => {
       {/* Primary Goal */}
       <Card title="Your main goal" subtitle="Decides whether you eat a little more or a little less than you burn" className="card-sheen shadow-subtle">
         <SelectRow options={GOALS} value={form.goal} field="goal" />
+        {form.goal === 'lose_weight' && user?.goal !== 'lose_weight' && missing.length > 0 && <p role="alert" className="mt-3 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sm text-sky-100">{detailsFirst('a weight-loss plan that is safe for you')}</p>}
         {form.goal === 'lose_weight' && weightLossProblem(Number(form.currentWeightKg), Number(form.heightCm), form.dob) && (
           <p role="alert" className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">
             {weightLossProblem(Number(form.currentWeightKg), Number(form.heightCm), form.dob)}
@@ -340,6 +344,7 @@ export const ProfileSettings: React.FC = () => {
 
       {/* Daily Targets */}
       <Card title="Daily food and water targets" subtitle="Worked out for you when your details are complete. You can change them." className="card-sheen shadow-subtle">
+        {lowCalories && missing.length > 0 && <p role="alert" className="mb-4 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sm text-sky-100">{detailsFirst('whether less than 1500 kcal a day is enough for you')}</p>}
         {notice && <p className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{notice}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Input label="Calorie Target (kcal)" type="number" value={form.calorieDailyTarget} error={rangeProblem('calorieDailyTarget', form.calorieDailyTarget)} onChange={(e) => set('calorieDailyTarget', e.target.value)} />

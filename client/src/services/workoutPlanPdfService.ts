@@ -18,7 +18,7 @@ const formatSplitName = (split: string): string => {
     case 'upper_lower':
       return 'Upper / Lower Split';
     case 'ppl':
-      return 'Push / Pull / Legs (PPL)';
+      return 'Push / Pull / Legs';
     case 'home_dumbbell':
       return 'Home Dumbbell & Bodyweight';
     default:
@@ -29,9 +29,9 @@ const formatSplitName = (split: string): string => {
 const formatTargetFocus = (focus: string): string => {
   switch (focus) {
     case 'hypertrophy':
-      return 'Hypertrophy (Muscle Growth)';
+      return 'Build muscle';
     case 'strength':
-      return 'Maximum Strength & Power';
+      return 'Get stronger';
     case 'fat_loss':
       return 'Fat Loss & Conditioning';
     case 'general_fitness':

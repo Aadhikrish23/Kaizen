@@ -1,4 +1,4 @@
-import { localDateString, parseLocalDate } from '../../utils/date';
+import { localDateString, showDate, showDay } from '../../utils/date';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -83,7 +83,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
       const answer = await deleteWeightLog(log._id);
       setDeletingId(null);
       if (answer?.deleted) updateUser({ currentWeightKg: answer.deleted.currentWeightKg ?? undefined });
-      setNotice({ ok: true, text: `Weigh-in of ${log.date} deleted.` });
+      setNotice({ ok: true, text: `Weigh-in of ${showDate(log.date)} deleted.` });
     } catch (err) {
       setNotice({ ok: false, text: `Not deleted: ${(err as Error).message || 'please try again'}` });
     }
@@ -97,11 +97,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
   const chartData = useMemo(() => {
     return sortedHistory.map(log => {
-      const d = parseLocalDate(log.date);
-      return {
-        ...log,
-        displayDate: `${d.getMonth()+1}/${d.getDate()}`
-      };
+      return { ...log, displayDate: showDay(log.date) };
     });
   }, [sortedHistory]);
 
@@ -257,7 +253,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                   {listed.slice(0, showAll ? undefined : 7).map((log) => (
                     <li key={log._id} className="py-1.5 flex items-center justify-between gap-3 text-sm">
                       <span className="min-w-0">
-                        <span className="font-mono text-kaizen-text">{log.date}</span>
+                        <span className="font-mono text-kaizen-text">{showDate(log.date)}</span>
                         {log.date > today && <span className="ml-2 text-xs text-amber-300">in the future, not counted</span>}
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
@@ -271,7 +267,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                           <button
                             type="button"
                             onClick={() => setDeletingId(log._id)}
-                            aria-label={`Delete weigh-in of ${log.date}`}
+                            aria-label={`Delete weigh-in of ${showDate(log.date)}`}
                             className="w-10 h-10 inline-flex items-center justify-center text-kaizen-subtle hover:text-rose-400 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />

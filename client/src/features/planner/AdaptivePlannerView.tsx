@@ -451,9 +451,9 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                   onChange={(e) => setSplitStyle(e.target.value as any)}
                   className="w-full bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-1.5 text-xs text-kaizen-text focus:border-emerald-500 outline-none"
                 >
-                  <option value="full_body">Full Body (Compound Focus)</option>
+                  <option value="full_body">Full body in every session</option>
                   <option value="upper_lower">Upper / Lower Split</option>
-                  <option value="ppl">Push / Pull / Legs (PPL)</option>
+                  <option value="ppl">Push / Pull / Legs</option>
                   <option value="home_dumbbell">Home Dumbbells Minimalist</option>
                 </select>
               </div>
@@ -466,8 +466,8 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                   className="w-full bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-1.5 text-xs text-kaizen-text focus:border-emerald-500 outline-none"
                 >
                   <option value="general_fitness">General Health & Conditioning</option>
-                  <option value="hypertrophy">Muscle Hypertrophy</option>
-                  <option value="strength">Maximal Strength</option>
+                  <option value="hypertrophy">Build muscle</option>
+                  <option value="strength">Get stronger</option>
                 </select>
               </div>
 

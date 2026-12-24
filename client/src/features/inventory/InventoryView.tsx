@@ -1,4 +1,4 @@
-import { localDateString } from '../../utils/date';
+import { localDateString, showDate } from '../../utils/date';
 import React, { useState } from 'react';
 import {
   Dumbbell,
@@ -760,7 +760,7 @@ export const InventoryView: React.FC = () => {
                       <div className="flex items-center gap-3 mt-1 text-xs font-mono text-kaizen-muted">
                         <span>Target: <strong className="text-kaizen-text">{ww.targetReps} reps</strong></span>
                         <span>•</span>
-                        <span>Last Session: <strong className="text-kaizen-text">{ww.lastUsedDate}</strong></span>
+                        <span>Last Session: <strong className="text-kaizen-text">{ww.lastUsedDate && showDate(ww.lastUsedDate)}</strong></span>
                       </div>
                     </div>
 
@@ -850,7 +850,7 @@ export const InventoryView: React.FC = () => {
                             key={i}
                             className="px-2 py-1 bg-kaizen-bg border border-kaizen-border rounded text-xs font-mono flex items-center gap-1.5"
                           >
-                            <span className="text-kaizen-muted text-xs">{h.date}</span>
+                            <span className="text-kaizen-muted text-xs">{showDate(h.date)}</span>
                             <span className="text-emerald-400 font-bold">{h.weightKg}kg</span>
                             <span className="text-kaizen-subtle text-xs">× {h.reps} reps</span>
                             {h.rpe && <span className="text-amber-400 text-xs">@{h.rpe}</span>}

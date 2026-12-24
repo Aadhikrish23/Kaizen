@@ -31,7 +31,7 @@ test.describe('Kaizen Full Feature Verification', () => {
     // --- 2. ONBOARDING WIZARD ---
     console.log('[2/9] Navigating through 5-Step Onboarding...');
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
-    await expect(page.locator('text=Personal Baselines')).toBeVisible();
+    await expect(page.locator('text=About you')).toBeVisible();
 
     // Step 1: Personal
     await page.fill('input[placeholder="Your name"]', 'Kaizen Tester');
@@ -252,9 +252,9 @@ test.describe('Kaizen Full Feature Verification', () => {
 
     // Verify all 4 Recharts cards
     await expect(page.getByRole('heading', { name: 'Caloric Intake' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Body Composition Trend' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Training Volume Load' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Macronutrient Balance Ratio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your weight' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weight lifted per day' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Protein, carbs and fat per day' })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, '13_analytics_dashboard.png') });
 
     // Test filter dropdown

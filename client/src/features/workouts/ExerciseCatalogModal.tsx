@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { X, Search, Dumbbell, Plus, Check, Sparkles, Play } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { LoadFailed } from '../../components/ui/LoadFailed';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useExercises, useAddExercise } from '../../services/exerciseService';
 import { Exercise } from '../../types';
@@ -54,7 +55,7 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
   const [customInstructions, setCustomInstructions] = useState('');
   const [customError, setCustomError] = useState('');
 
-  const { data: exercises, isLoading } = useExercises(selectedMuscle || undefined);
+  const { data: exercises, isLoading, isFetching, error, refetch } = useExercises(selectedMuscle || undefined);
   const { mutateAsync: addExercise, isPending: isAddingCustom } = useAddExercise();
 
   if (!isOpen) return null;
@@ -188,7 +189,9 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
         <div className="p-5 overflow-y-auto flex-1 space-y-3">
           {isLoading && <LoadingState message="Loading exercises..." />}
 
-          {!isLoading && (!filteredExercises || filteredExercises.length === 0) && (
+          {!isLoading && !exercises && <LoadFailed what="The exercise list" error={error} onRetry={() => void refetch()} retrying={isFetching} />}
+
+          {exercises && (!filteredExercises || filteredExercises.length === 0) && (
             <div className="text-center py-12 text-kaizen-muted">
               <Dumbbell className="w-10 h-10 mx-auto mb-2 opacity-40" />
               <p className="text-sm">No exercises found.</p>

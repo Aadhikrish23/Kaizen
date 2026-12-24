@@ -3,6 +3,7 @@ import { mealTypeAt } from '../../utils/clockTime';
 import React from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { LoadFailed } from '../../components/ui/LoadFailed';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useRecipes, useDeleteRecipe } from '../../services/recipeService';
 import { useAddMealLog } from '../../services/mealService';
@@ -13,7 +14,7 @@ interface RecipeListProps {
 }
 
 export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
-  const { data: recipes, isLoading } = useRecipes();
+  const { data: recipes, isLoading, isFetching, error, refetch } = useRecipes();
   const { mutateAsync: addMealLog } = useAddMealLog();
   const { mutateAsync: deleteRecipe } = useDeleteRecipe();
 
@@ -39,10 +40,11 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
   };
 
   if (isLoading) return <LoadingState message="Loading recipes..." />;
+  if (!recipes) return <LoadFailed what="Your saved recipes" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
-    <Card title="Saved Recipes" subtitle={`${recipes?.length || 0} recipes available`} className="mt-6">
-      {(!recipes || recipes.length === 0) ? (
+    <Card title="Saved Recipes" subtitle={`${recipes.length} recipes available`} className="mt-6">
+      {recipes.length === 0 ? (
         <div className="py-6 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
           <BookOpen className="w-5 h-5 text-kaizen-subtle mx-auto mb-2 opacity-50" />
           No saved recipes yet. Save a meal to create one!

@@ -1,4 +1,4 @@
-import { localDateString } from '../utils/date';
+import { localDateString, showDate } from '../utils/date';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Dumbbell, Utensils, Droplets, Moon, Calendar, LogOut, Settings, BarChart3, Package, ChevronLeft, ChevronRight, Scale, FileText, ShieldCheck, MoreHorizontal, X } from 'lucide-react';
@@ -270,18 +270,18 @@ export const DashboardLayout = () => {
         {newDayFrom && (
           <div role="status" className="p-3 mb-4 rounded-control bg-sky-500/10 border border-sky-500/30 text-sm text-sky-100 flex flex-wrap items-center justify-between gap-2">
             <span>
-              It is a new day. New entries now go to {currentDate}.
-              {unsavedYesterday && ` Your workout of ${newDayFrom} is not saved yet: go back to save it.`}
+              It is a new day. New entries now go to {showDate(currentDate)}.
+              {unsavedYesterday && ` Your workout of ${showDate(newDayFrom)} is not saved yet: go back to save it.`}
             </span>
             <span className="flex gap-3">
-              <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(newDayFrom)}>Go back to {newDayFrom}</button>
+              <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(newDayFrom)}>Go back to {showDate(newDayFrom)}</button>
               <button type="button" className="underline py-1" onClick={() => setNewDayFrom(null)}>OK</button>
             </span>
           </div>
         )}
         {currentDate > today && (
           <p role="note" className="p-3 mb-4 rounded-control bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">
-            {currentDate} is in the future. What you add here does not count for today.{' '}
+            {showDate(currentDate)} is in the future. What you add here does not count for today.{' '}
             <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(today)}>Go to today</button>
           </p>
         )}
