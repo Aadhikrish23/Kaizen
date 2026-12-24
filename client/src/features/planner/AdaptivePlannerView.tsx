@@ -18,6 +18,7 @@ import {
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
+import { LoadFailed } from '../../components/ui/LoadFailed';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { ConfirmReplace, isCompletedSetsConflict } from '../../components/ui/ConfirmReplace';
 import {
@@ -49,7 +50,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
   onNavigateToWorkouts,
 }) => {
   const { user } = useAuth();
-  const { data: plan, isLoading: loadingPlan } = useUserPlan();
+  const { data: plan, isLoading: loadingPlan, isFetching: fetchingPlan, error: planError, refetch: refetchPlan } = useUserPlan();
   const { data: inventory } = useInventory();
 
   const { mutateAsync: configurePlan, isPending: isConfiguring } = useConfigurePlan();
@@ -299,6 +300,9 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
 
   if (loadingPlan && !plan) {
     return <LoadingState message="Loading your workout routine..." />;
+  }
+  if (!plan) {
+    return <LoadFailed what="Your workout plan" error={planError} onRetry={() => void refetchPlan()} retrying={fetchingPlan} />;
   }
 
   return (
@@ -571,7 +575,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
             <Calendar className="w-3.5 h-3.5 text-emerald-400" />
             Weekly Cycle Structure
           </span>
-          <span className="text-[11px] text-kaizen-subtle">Select day to inspect</span>
+          <span className="text-xs text-kaizen-subtle">Select day to inspect</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {schedule.map((day) => {
@@ -588,13 +592,13 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white font-mono">
-                    {day.dayName.slice(0, 3).toUpperCase()} <span className="text-[11px] text-kaizen-subtle font-normal">D{day.dayNumber}</span>
+                    {day.dayName.slice(0, 3).toUpperCase()} <span className="text-xs text-kaizen-subtle font-normal">D{day.dayNumber}</span>
                     <span className="sr-only">Day {day.dayNumber}</span>
                   </span>
                   {day.isRestDay ? (
-                    <span className="text-[11px] font-mono text-kaizen-subtle">Rest</span>
+                    <span className="text-xs font-mono text-kaizen-subtle">Rest</span>
                   ) : (
-                    <span className="text-[11px] font-mono text-emerald-400 font-semibold">
+                    <span className="text-xs font-mono text-emerald-400 font-semibold">
                       {day.exercises.length} moves
                     </span>
                   )}
@@ -619,7 +623,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                   {selectedDay.dayName} • Day {selectedDay.dayNumber}
                 </span>
                 {!selectedDay.isRestDay && (
-                  <span className="text-[11px] font-mono text-kaizen-text-muted">
+                  <span className="text-xs font-mono text-kaizen-text-muted">
                     • ~{selectedDay.estimatedDurationMinutes || 45} mins
                   </span>
                 )}
@@ -631,7 +635,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                       setInlineFocus(selectedDay.focus);
                       setIsEditingDayInline(true);
                     }}
-                    className="text-kaizen-text-muted hover:text-emerald-400 p-0.5 rounded transition-colors inline-flex items-center gap-1 text-[11px] font-mono ml-1"
+                    className="text-kaizen-text-muted hover:text-emerald-400 p-0.5 rounded transition-colors inline-flex items-center gap-1 text-xs font-mono ml-1"
                     title="Edit session title and focus inline"
                   >
                     <Pencil className="w-3 h-3" />
@@ -835,7 +839,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                       <strong>High-Density Circuit:</strong> {selectedDay.conditioningProtocol?.rounds || selectedDay.exercises[0]?.targetSets || 4} Rounds • {selectedDay.conditioningProtocol?.workSeconds || selectedDay.exercises[0]?.targetReps || 40}s Work / {selectedDay.conditioningProtocol?.restSeconds || selectedDay.exercises[0]?.restSeconds || 20}s Rest
                     </span>
                   </div>
-                  <span className="text-kaizen-muted text-[11px]">
+                  <span className="text-kaizen-muted text-xs">
                     {selectedDay.conditioningProtocol?.roundRestSeconds || 75}s recovery between rounds
                   </span>
                 </div>
@@ -865,14 +869,14 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                               {ex.exerciseName}
                             </span>
                             {ex.isConditioning && (
-                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-semibold">
+                              <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-semibold">
                                 Circuit Station
                               </span>
                             )}
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-secondary border border-white/5 capitalize">
+                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-secondary border border-white/5 capitalize">
                               {ex.targetMuscle}
                             </span>
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-muted border border-white/5 capitalize">
+                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-muted border border-white/5 capitalize">
                               {ex.equipment}
                             </span>
                           </div>
@@ -907,7 +911,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                             <CalibrationPrompt exerciseName={ex.exerciseName} targetReps={ex.targetReps} />
                           )}
                           {ex.notes && (ex.notes.includes('Guidance') || ex.notes.includes('Circuit')) && (
-                            <p className="text-[11px] text-emerald-400/90 font-mono mt-1">
+                            <p className="text-xs text-emerald-400/90 font-mono mt-1">
                               💡 {ex.notes}
                             </p>
                           )}
@@ -961,7 +965,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                     {/* Collapsible Technique Cues */}
                     {isTipsExpanded && (
                       <div className="pt-2 border-t border-kaizen-border/60 text-xs text-kaizen-text-secondary pl-9 space-y-1 animate-in fade-in duration-150">
-                        <div className="text-[11px] font-mono text-kaizen-text-muted uppercase">Key Cues:</div>
+                        <div className="text-xs font-mono text-kaizen-text-muted uppercase">Key Cues:</div>
                         {(ex.formTips && ex.formTips.length > 0 ? ex.formTips : ['Execute repetitions with strict form and full range of motion.']).map((tip, tIdx) => (
                           <div key={tIdx} className="flex items-center gap-1.5">
                             <span className="text-emerald-400">•</span>

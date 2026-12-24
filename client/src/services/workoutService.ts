@@ -9,6 +9,14 @@ export const useWorkoutLogs = (date: string) => {
   });
 };
 
+/** The last ten saved days, newest first. */
+export const useRecentWorkouts = () => {
+  return useQuery({
+    queryKey: ['workoutLogs', 'recent'],
+    queryFn: () => api.get<WorkoutLog[]>('/workouts'),
+  });
+};
+
 /** Ask once the plan is known: on a first visit the plan is only then being made, and the answer would say "rest". */
 export const useSplitSchedule = (date: string, planIsKnown: boolean) => {
   return useQuery({

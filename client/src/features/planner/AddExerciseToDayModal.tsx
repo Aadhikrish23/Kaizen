@@ -1,3 +1,4 @@
+import { nameMatches } from '../../utils/nameMatch';
 import React, { useState, useMemo } from 'react';
 import { useExercises } from '../../services/exerciseService';
 import { useAddExerciseToPlanDay } from '../../services/plannerService';
@@ -43,7 +44,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
 
   const filteredExercises = useMemo(() => {
     return exercises.filter(ex => {
-      const matchSearch = ex.name.toLowerCase().includes(search.toLowerCase()) ||
+      const matchSearch = nameMatches(ex.name, search) ||
         ex.targetMuscle.toLowerCase().includes(search.toLowerCase());
       const matchMuscle = selectedMuscle === 'all' || ex.targetMuscle.toLowerCase() === selectedMuscle;
       return matchSearch && matchMuscle;
@@ -135,7 +136,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
                 key={m}
                 type="button"
                 onClick={() => setSelectedMuscle(m)}
-                className={`px-3 py-1 rounded-full capitalize font-mono text-[11px] transition-colors shrink-0 ${
+                className={`px-3 py-1 rounded-full capitalize font-mono text-xs transition-colors shrink-0 ${
                   selectedMuscle === m
                     ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                     : 'bg-white/5 text-kaizen-text-muted hover:text-white border border-transparent'
@@ -199,14 +200,14 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
               <span className="text-xs font-medium text-emerald-400">
                 Configure Targets for: <strong className="text-white">{selectedExercise.name}</strong>
               </span>
-              <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">
+              <span className="text-xs font-mono text-kaizen-text-muted uppercase">
                 {selectedExercise.equipment}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase mb-1">
+                <label className="block text-xs font-mono text-kaizen-text-muted uppercase mb-1">
                   Sets
                 </label>
                 <Input
@@ -219,7 +220,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase mb-1">
+                <label className="block text-xs font-mono text-kaizen-text-muted uppercase mb-1">
                   Reps
                 </label>
                 <Input
@@ -232,7 +233,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase mb-1">
+                <label className="block text-xs font-mono text-kaizen-text-muted uppercase mb-1">
                   Weight (kg)
                 </label>
                 <Input

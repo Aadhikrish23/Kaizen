@@ -382,6 +382,17 @@ export const generateBalancedWeeklyPlan = (
           formTips = calibratedPushup.formTips;
         }
 
+        // Nobody new to training, who can do few push-ups, starts with four long sets of squats or lunges either. The plan goes up by
+        // itself after every session in which all sets were done.
+        if (isBeginner && userBaselinePushups <= 3 && !ex.isTimeBased) {
+          targetSets = Math.min(targetSets, 3);
+          if (ex.equipment === 'bodyweight' && ex.targetMuscle === 'legs' && ex.mechanic === 'compound') {
+            if (ex.movementPattern === 'lunge_single_leg') targetSets = Math.min(targetSets, 2);
+            targetReps = Math.max(5, Math.round(targetReps * 0.65));
+            notes = 'A gentle start. Stop a set when your form gets worse. When you do every set, the next target goes up a little.';
+          }
+        }
+
         // Time-based exercises (like Plank)
         if (ex.isTimeBased) {
           // Someone who can do few push-ups cannot hold a long plank yet either

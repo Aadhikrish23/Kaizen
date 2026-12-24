@@ -10,7 +10,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 0,
           title: 'Home Dumbbell - Upper Body Push & Pull',
-          focus: 'Horizontal and vertical torso mechanics with core stabilization',
+          focus: 'Pushing and pulling for the upper body, and a steady core',
           intent: 'Upper Body Push & Pull',
           primaryMuscles: ['chest', 'back', 'core'],
           slots: [
@@ -24,7 +24,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 1,
           title: 'Home Dumbbell - Lower Body Resilience & Core',
-          focus: 'Bilateral knee loading, hip hinge mechanics, and core bracing',
+          focus: 'Squats, bending at the hips, and a steady core',
           intent: 'Lower Body Resilience',
           primaryMuscles: ['legs', 'core'],
           slots: [
@@ -38,7 +38,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 2,
           title: 'Home Dumbbell - Delts, Arms & Hypertrophy',
-          focus: 'Vertical deltoid pressing, lateral raises, biceps, and triceps isolation',
+          focus: 'Overhead presses, side raises, and arms',
           intent: 'Delts & Arms Hypertrophy',
           primaryMuscles: ['shoulders', 'biceps', 'triceps'],
           slots: [
@@ -52,7 +52,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 4, // Friday (after Thursday rest)
           title: 'Home Dumbbell - Compound Conditioning & Core',
-          focus: 'High-density multi-joint circuit, metabolic conditioning, and loaded carries',
+          focus: 'A circuit with short rests to train heart, lungs and the whole body',
           intent: 'Compound Conditioning',
           primaryMuscles: ['legs', 'chest', 'core'],
           isConditioningSession: true,
@@ -66,8 +66,8 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         },
         {
           dayIndex: 5, // Saturday
-          title: 'Home Dumbbell - Posterior Chain & Back Specialization',
-          focus: 'Vertical pulling, hamstring hinges, back density, and bicep volume',
+          title: 'Home Dumbbell - Back & Back of the Legs',
+          focus: 'Pulling for the back, the back of the legs, and biceps',
           intent: 'Posterior Chain & Back',
           primaryMuscles: ['back', 'legs', 'biceps'],
           slots: [
@@ -84,8 +84,8 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
       return [
         {
           dayIndex: 0,
-          title: 'Full Body - Compound Foundation',
-          focus: 'Primary multi-joint push, pull, squat, and core stability',
+          title: 'Full Body - The Big Movements',
+          focus: 'One push, one pull, squats, and a steady core',
           intent: 'Full Body Foundation',
           primaryMuscles: ['chest', 'back', 'legs', 'core'],
           slots: [
@@ -98,8 +98,8 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         },
         {
           dayIndex: 2,
-          title: 'Full Body - Posterior Chain & Pull Focus',
-          focus: 'Back breadth, hamstring hinges, overhead pressing, and arms',
+          title: 'Full Body - Back & Back of the Legs',
+          focus: 'Back, back of the legs, overhead presses, and arms',
           intent: 'Full Body Posterior Focus',
           primaryMuscles: ['back', 'legs', 'shoulders', 'biceps'],
           slots: [
@@ -112,8 +112,8 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         },
         {
           dayIndex: 4,
-          title: 'Full Body - Athletic Hypertrophy & Arms',
-          focus: 'Squat density, chest pressing, back rowing, and direct arm work',
+          title: 'Full Body - Muscle Building & Arms',
+          focus: 'Squats, chest presses, rows for the back, and arms',
           intent: 'Full Body Athletic Hypertrophy',
           primaryMuscles: ['chest', 'legs', 'back', 'triceps'],
           slots: [
@@ -131,7 +131,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 0,
           title: 'Upper Body - Push & Pull Strength',
-          focus: 'Horizontal push, horizontal row, vertical press, and vertical pull',
+          focus: 'Pushing and pulling, forwards and overhead',
           intent: 'Upper Body Strength',
           primaryMuscles: ['chest', 'back', 'shoulders'],
           slots: [
@@ -145,7 +145,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 1,
           title: 'Lower Body - Squat, Hinge & Core',
-          focus: 'Bilateral quad work, hamstring hinges, and midsection stabilization',
+          focus: 'Squats, the back of the legs, and a steady core',
           intent: 'Lower Body Strength',
           primaryMuscles: ['legs', 'core'],
           slots: [
@@ -159,7 +159,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 3,
           title: 'Upper Body - Hypertrophy & Arms',
-          focus: 'Pec development, upper back density, lateral delts, and arm volume',
+          focus: 'Chest, upper back, sides of the shoulders, and arms',
           intent: 'Upper Body Hypertrophy',
           primaryMuscles: ['chest', 'back', 'biceps', 'triceps'],
           slots: [
@@ -172,8 +172,8 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         },
         {
           dayIndex: 4,
-          title: 'Lower Body - Posterior Chain & Core Stamina',
-          focus: 'Hamstring RDLs, quad lunges, and rotational core stamina',
+          title: 'Lower Body - Back of the Legs & Core',
+          focus: 'Back of the legs, lunges, and turning strength for the core',
           intent: 'Lower Body Posterior',
           primaryMuscles: ['legs', 'core'],
           slots: [
@@ -192,7 +192,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 0,
           title: 'Push - Chest, Shoulders & Triceps',
-          focus: 'Horizontal pressing, vertical pressing, lateral delts, and tricep lockout',
+          focus: 'Presses forwards and overhead, sides of the shoulders, and triceps',
           intent: 'Push',
           primaryMuscles: ['chest', 'shoulders', 'triceps'],
           slots: [
@@ -206,7 +206,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 1,
           title: 'Pull - Lat Width & Bicep Specialization',
-          focus: 'Vertical pulling, horizontal rowing, rear delts, and bicep volume',
+          focus: 'Pulling down and rowing, back of the shoulders, and biceps',
           intent: 'Pull',
           primaryMuscles: ['back', 'biceps'],
           slots: [
@@ -220,7 +220,7 @@ export const getSessionBlueprintsForSplit = (splitStyle: SplitStyle): SessionBlu
         {
           dayIndex: 2,
           title: 'Legs - Squat, Hinge & Calves',
-          focus: 'Bilateral knee loading, hamstring hinges, lunges, and calf work',
+          focus: 'Squats, the back of the legs, lunges, and calves',
           intent: 'Legs',
           primaryMuscles: ['legs', 'core'],
           slots: [
