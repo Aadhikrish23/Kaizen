@@ -3760,8 +3760,9 @@ paths:
                       focus: {default: 'Strength & Conditioning', type: string, maxLength: 200}
                       targetMuscles: {default: [], maxItems: 50, type: array, items: {type: string, maxLength: 100}}
                       estimatedDurationMinutes: {default: 45, type: integer, minimum: 0, maximum: 1440}
-                      exercises: {default: [], maxItems: 30, type: array, items: {type: object, properties: {exerciseId: {type: string}, exerciseName: {type: string, minLength: 1, maxLength: 200}, targetMuscle: {default: chest, type: string, maxLength: 100}, equipment: {default: bodyweight, type: string, maxLength: 100}, targetSets: {default: 3, type: integer, minimum: 1, maximum: 20}, targetReps: {default: 10, type: integer, minimum: 1, maximum: 1000}, suggestedWeightKg: {default: 0, type: number, minimum: 0, maximum: 1000}, restSeconds: {default: 60, type: integer, minimum: 0, maximum: 3600}, videoUrl: {type: string, maxLength: 500}, formTips: {maxItems: 20, type: array, items: {type: string, maxLength: 1000}}, notes: {type: string, maxLength: 2000}, movementPattern: {type: string, maxLength: 100}, repUnit: {type: string, enum: [reps, seconds]}, minReps: {type: number, minimum: 0, maximum: 1000}, maxReps: {type: number, minimum: 0, maximum: 1000}, rpeTarget: {type: number, minimum: 0, maximum: 10}, isConditioning: {type: boolean}}, required: [exerciseName]}}
+                      exercises: {default: [], maxItems: 30, type: array, items: {type: object, properties: {exerciseId: {type: string, maxLength: 64}, exerciseName: {type: string, minLength: 1, maxLength: 200}, targetMuscle: {default: chest, type: string, maxLength: 100}, equipment: {default: bodyweight, type: string, maxLength: 100}, targetSets: {default: 3, type: integer, minimum: 1, maximum: 20}, targetReps: {default: 10, type: integer, minimum: 1, maximum: 1000}, suggestedWeightKg: {default: 0, type: number, minimum: 0, maximum: 1000}, restSeconds: {default: 60, type: integer, minimum: 0, maximum: 3600}, videoUrl: {type: string, maxLength: 200, pattern: '^(?:https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\/[\w-]+)?$'}, formTips: {maxItems: 20, type: array, items: {type: string, maxLength: 1000}}, notes: {type: string, maxLength: 2000}, movementPattern: {type: string, maxLength: 100}, repUnit: {type: string, enum: [reps, seconds]}, minReps: {type: number, minimum: 0, maximum: 1000}, maxReps: {type: number, minimum: 0, maximum: 1000}, rpeTarget: {type: number, minimum: 0, maximum: 10}, isConditioning: {type: boolean}, needsCalibration: {type: boolean}}, required: [exerciseName]}}
                       conditioningProtocol: {type: object, properties: {rounds: {type: integer, minimum: 1, maximum: 50}, workSeconds: {type: integer, minimum: 5, maximum: 3600}, restSeconds: {type: integer, minimum: 0, maximum: 3600}, roundRestSeconds: {type: integer, minimum: 0, maximum: 3600}, structureType: {default: circuit, type: string, enum: [circuit, interval, density]}}, required: [rounds, workSeconds, restSeconds, roundRestSeconds]}
+                      unresolvedSlots: {maxItems: 30, type: array, items: {type: string, maxLength: 200}}
                     required:
                       - dayNumber
                       - dayName
@@ -3814,6 +3815,7 @@ paths:
                   properties:
                     exerciseId:
                       type: string
+                      maxLength: 64
                     exerciseName:
                       type: string
                       minLength: 1
@@ -3848,7 +3850,8 @@ paths:
                       maximum: 3600
                     videoUrl:
                       type: string
-                      maxLength: 500
+                      maxLength: 200
+                      pattern: '^(?:https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\/[\w-]+)?$'
                     formTips:
                       maxItems: 20
                       type: array
@@ -3875,6 +3878,8 @@ paths:
                       minimum: 0
                       maximum: 10
                     isConditioning:
+                      type: boolean
+                    needsCalibration:
                       type: boolean
                   required:
                     - exerciseName
@@ -4066,6 +4071,7 @@ paths:
                 newExerciseId:
                   type: string
                   minLength: 1
+                  maxLength: 64
               required:
                 - dayNumber
                 - exerciseIndex

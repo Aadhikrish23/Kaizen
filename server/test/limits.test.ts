@@ -1,12 +1,13 @@
+import { addExerciseToDaySchema, saveCustomPlanSchema } from '../src/features/planner/planner.schema';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { createMealLogSchema } from '../src/features/meals/meal.schema';
 import { createWaterLogSchema } from '../src/features/water/water.schema';
 import { upsertWeightSchema } from '../src/features/weight/weight.schema';
 import { upsertSleepSchema } from '../src/features/sleep/sleep.schema';
 import { measurementLogSchema } from '../src/features/measurements/measurement.schema';
 import { createWorkoutSchema } from '../src/features/workouts/workout.schema';
-import { saveCustomPlanSchema } from '../src/features/planner/planner.schema';
 import { createFoodSchema } from '../src/features/foods/food.schema';
 import { isPlausibleMealTime } from '../src/utils/limits';
 import { describeIssue, findNullCharacter, validateRequest } from '../src/middleware/validate';
@@ -71,4 +72,34 @@ test('the error message says what is wrong instead of "validation failed"', asyn
 test('text with a null character is refused before it reaches the database', () => {
   assert.equal(findNullCharacter({ body: { name: 'ok', list: [{ a: 'x\u0000' }] } }), 'body.list.0.a');
   assert.equal(findNullCharacter({ body: { name: 'ok' } }), null);
+});
+
+test('text that cannot be stored and requests nested too deeply are the sender\'s mistake', async () => {
+  const run = (body: unknown) => {
+    const out: any = { next: false };
+    const res: any = { status: (s: number) => ({ json: (b: any) => { out.status = s; out.body = b; } }) };
+    return validateRequest(z.object({ body: z.any() }))({ body, query: {}, params: {} } as any, res, (e?: any) => { out.next = true; out.error = e; }).then(() => out);
+  };
+  assert.equal(findNullCharacter({ body: { name: 'half \ud83d' } }), 'body.name');
+  assert.equal(findNullCharacter({ body: { name: 'whole \u{1f600}' } }), null);
+  assert.equal((await run({ name: '\udc00' })).status, 400);
+  assert.equal((await run(JSON.parse('['.repeat(40000) + ']'.repeat(40000)))).status, 400);
+  assert.equal((await run({ a: [{ b: [{ c: { d: 1 } }] }] })).next, true);
+});
+
+test('a plan has limits, and fields it does not know are dropped, not stored', async () => {
+  const exercise = { exerciseName: 'Air Squat', needsCalibration: true, minReps: 8 };
+  const day = (over: object = {}) => ({ dayNumber: 1, dayName: 'Monday', title: 'Legs', exercises: [exercise], unresolvedSlots: ['x'], ...over });
+  const plan = (schedule: unknown) => saveCustomPlanSchema.safeParse({ body: { schedule } }).success;
+  assert.equal(plan([day()]), true);
+  assert.equal(plan([day(), day()]), false); // Monday twice
+  assert.equal(plan([day({ exercises: Array(31).fill(exercise) })]), false);
+  const add = (over: object) => addExerciseToDaySchema.safeParse({ body: { dayNumber: 1, exercise: { ...exercise, ...over } } }).success;
+  assert.equal(add({ videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4' }), true);
+  for (const over of [{ videoUrl: 'https://example.com/x' }, { videoUrl: 'javascript:void(0)' }, { exerciseId: 'x'.repeat(65) }, { targetSets: 21 }]) assert.equal(add(over), false, JSON.stringify(over));
+
+  const req: any = { body: { schedule: [{ ...day(), extra: 'x', exercises: [{ ...exercise, extra: 'x' }] }], extra: 'x' }, query: {}, params: {} };
+  await new Promise<void>((resolve) => void validateRequest(saveCustomPlanSchema, { keepOnlyKnown: true })(req, {} as any, () => resolve()));
+  assert.ok(!JSON.stringify(req.body).includes('extra'));
+  assert.deepEqual([req.body.schedule[0].unresolvedSlots, req.body.schedule[0].exercises[0].needsCalibration, req.body.schedule[0].exercises[0].minReps], [['x'], true, 8]);
 });
