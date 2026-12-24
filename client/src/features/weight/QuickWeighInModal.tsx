@@ -1,6 +1,7 @@
 import { rangeProblem } from '../../utils/bodyChecks';
 import { localDateString } from '../../utils/date';
 import React, { useState, useEffect } from 'react';
+import { useDialog } from '../../components/ui/useDialog';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useAddWeightLog, useWeightHistory, useWeightLogs } from '../../services/weightService';
@@ -19,7 +20,8 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
   defaultDate
 }) => {
   const { user, updateUser } = useAuth();
-  const todayStr = defaultDate || localDateString();
+  const today = localDateString();
+  const todayStr = defaultDate && defaultDate < today ? defaultDate : today;
   const [date, setDate] = useState(todayStr);
   const [weight, setWeight] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
@@ -50,6 +52,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
     }
   }, [isOpen, defaultDate, existingLog?.weight]);
 
+  const dialog = useDialog(isOpen, onClose, 'Quick weigh-in');
   if (!isOpen) return null;
 
   const targetWeight = user?.targetWeightKg ?? null;
@@ -64,7 +67,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = numWeight ? rangeProblem('currentWeightKg', weight) : 'Please enter your weight';
+    const problem = date > today ? 'A weigh-in cannot be in the future. Please check the date.' : numWeight ? rangeProblem('currentWeightKg', weight) : 'Please enter your weight';
     if (problem) {
       setError(problem);
       return;
@@ -77,7 +80,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
         date,
         notes
       } as any);
-      if (!(Array.isArray(history) && history.some((h) => h.date > date))) {
+      if (!(Array.isArray(history) && history.some((h) => h.date > date && h.date <= today))) {
         updateUser({ currentWeightKg: numWeight });
       }
       setIsSaved(true);
@@ -92,8 +95,9 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div 
-        className="w-full max-w-md bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-6 relative overflow-hidden"
+      <div
+        {...dialog}
+        className="outline-none w-full max-w-md bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-6 relative max-h-[92vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -109,6 +113,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-kaizen-text-secondary hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -124,7 +129,9 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
             </label>
             <Input
               type="date"
+              aria-label="Date"
               value={date}
+              max={today}
               onChange={e => setDate(e.target.value)}
               className="bg-kaizen-bg border-kaizen-border text-white text-sm"
             />

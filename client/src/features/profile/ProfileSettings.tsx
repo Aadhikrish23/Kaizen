@@ -7,7 +7,8 @@ import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../api/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { dobProblem, rangeProblem, weightLossProblem } from '../../utils/bodyChecks';
+import { bmiOf, dobProblem, goalWarning, lowestHealthyWeightKg, rangeProblem, UNDERWEIGHT_BMI, weightLossProblem } from '../../utils/bodyChecks';
+import { localDateString } from '../../utils/date';
 import { SecuritySettings } from './SecuritySettings';
 import { QuickWeighInModal } from '../weight/QuickWeighInModal';
 import { ReminderSettings } from '../reminders/ReminderSettings';
@@ -93,6 +94,14 @@ export const ProfileSettings: React.FC = () => {
     void computeTdee(!opened);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.activityLevel, form.goal]);
+
+  const [weight, height, target] = [Number(form.currentWeightKg), Number(form.heightCm), Number(form.targetWeightKg)];
+  const bmi = bmiOf(weight, height);
+  const targetHint = target
+    ? goalWarning(weight, target, form.targetDate, localDateString(), height)
+    : bmi !== null && bmi < UNDERWEIGHT_BMI && !weightLossProblem(0, 0, form.dob) && !rangeProblem('heightCm', form.heightCm)
+      ? `A healthy first target for your height is ${lowestHealthyWeightKg(height)} kg.`
+      : '';
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -244,6 +253,7 @@ export const ProfileSettings: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input label="Target Date (future)" type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
           </div>
+          {targetHint && <p role="note" className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{targetHint}</p>}
 
           {form.heightCm && form.currentWeightKg && !rangeProblem('heightCm', form.heightCm) && !rangeProblem('currentWeightKg', form.currentWeightKg) && (
             <div className="p-3.5 rounded-control bg-kaizen-bg border border-kaizen-border flex items-center justify-between text-xs">

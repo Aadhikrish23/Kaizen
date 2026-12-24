@@ -111,7 +111,7 @@ export const aggregateWeek = (input: WeeklyInputs): WeeklyAggregate => {
   if (waterDays.length === 0) missing.push('water');
   if (sleepDays.length === 0) missing.push('sleep');
   if (workoutDayRows.length === 0) missing.push('workouts');
-  if (weightDays.length < 2) missing.push('weight (needs two weigh-ins)');
+  if (weightDays.length === 0) missing.push('weight (needs two weigh-ins)');
 
   return {
     startDate,

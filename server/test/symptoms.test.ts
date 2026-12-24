@@ -21,3 +21,9 @@ test('the answers are the same as in the AI service', () => {
     assert.ok(python.includes(fixed));
   }
 });
+
+test('"paining" and "hurting" get the same answer as "pain"', () => {
+  for (const text of ['my shoulder is paining after push up', 'knee is paining since morning', 'sholder paining', 'it pained me all night']) assert.match(symptomReply(text) ?? '', /stop the exercise that hurts/, text);
+  assert.match(symptomReply('my chest is paining')!, /happening now/);
+  for (const text of ['my knee is not paining', 'I was painting the wall']) assert.equal(symptomReply(text), null, text);
+});

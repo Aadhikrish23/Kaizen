@@ -99,7 +99,12 @@ export const findBodyProblem = (after: Body, patch: Body, before: Body = {}): Bo
     return { path: 'currentWeightKg', message: `${after.currentWeightKg} kg does not fit a height of ${after.heightCm} cm. Please check both numbers and their units.` };
   }
 
-  const picksWeightLoss = patch.goal === 'lose_weight' && (changes('goal') || bodyChanged || changes('dob'));
+  // A weight-loss goal is judged when it is chosen, and again when a changed height or date of birth makes it unsafe. A true weight
+  // alone is always accepted: the calorie target then follows the safe minimum.
+  const day = (d: Body['dob']) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+  const factsChanged = changes('heightCm') || (changes('dob') && day(patch.dob) !== day(before.dob));
+  const picksWeightLoss =
+    after.goal === 'lose_weight' && (factsChanged || (patch.goal === 'lose_weight' && (changes('goal') || bodyChanged || changes('dob'))));
   if (picksWeightLoss && isUnderweight(after)) {
     return {
       path: 'goal',

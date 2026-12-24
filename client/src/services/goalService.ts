@@ -16,6 +16,7 @@ export interface GoalProgress {
   actualWeeklyChangeKg: number | null;
   estimatedDate: string | null;
   onTrack: boolean | null;
+  warning?: string | null;
 }
 
 export interface GoalHistoryEntry {

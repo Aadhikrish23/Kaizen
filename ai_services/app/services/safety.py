@@ -9,19 +9,19 @@ from typing import Optional
 _NOT_A_COMPLAINT = re.compile(
     r"\bno pain,? no gain\b|\bpain au chocolat\b|\bpain[- ]?free\b|"
     r"\b(?:no|without|zero)\s+(?:more\s+|any\s+|knee\s+|back\s+|chest\s+|shoulder\s+)?(?:pains?|dizziness)\b|"
-    r"\b(?:not|never|no longer|isn'?t|don'?t|doesn'?t|didn'?t)\s+(?:feel(?:ing)?\s+|get\s+)?(?:any\s+)?(?:pain|painful|dizzy|hurt(?:s|ing)?|faint)\b",
+    r"\b(?:not|never|no longer|isn'?t|don'?t|doesn'?t|didn'?t)\s+(?:feel(?:ing)?\s+|get\s+)?(?:any\s+)?(?:pain(?:ing|ful)?|dizzy|hurt(?:s|ing)?|faint)\b",
     re.I,
 )
 _URGENT = re.compile(
-    r"\bchest\b.{0,30}\b(?:pains?|hurts?|hurting|tight(?:ness)?|pressure|ache?s?|aching)\b|\b(?:pains?|tight(?:ness)?|pressure|hurts?)\b.{0,20}\bchest\b|"
+    r"\bchest\b.{0,30}\b(?:pain(?:s|ing|ed)?|hurts?|hurting|tight(?:ness)?|pressure|ache?s?|aching)\b|\b(?:pain(?:s|ing)?|tight(?:ness)?|pressure|hurts?)\b.{0,20}\bchest\b|"
     r"\bfaint(?:ed|ing|s)?\b|\b(?:pass(?:ed|ing)?|black(?:ed|ing)?)\s+out\b|\bcollaps(?:ed|ing|e)\b|\blost consciousness\b|"
     r"\b(?:can'?t|cannot|can not|hard to|trouble|difficulty|struggling to)\s+breath(?:e|ing)?\b|\bshort(?:ness)? of breath\b|\bbreathless\b|"
-    r"\bheart\b.{0,20}\b(?:racing|pounding|skipping|irregular|flutter\w*|hurts?|pains?)\b|\bpalpitations?\b",
+    r"\bheart\b.{0,20}\b(?:racing|pounding|skipping|irregular|flutter\w*|hurts?|pain(?:s|ing)?)\b|\bpalpitations?\b",
     re.I,
 )
 _DIZZY = re.compile(r"\bdiz+[iy]\w*|\blight[- ]?headed\w*|\bgiddy\b|\bgiddiness\b|\bvertigo\b|\b(?:room|head)\b.{0,12}\bspinning\b|\bnause\w*|\bvomit\w*|\bblurr(?:y|ed) vision\b", re.I)
 _PAIN = re.compile(
-    r"\bpain(?:s|ful)?\b|\bhurts?\b|\bhurting\b|\binjur(?:y|ed|ies)\b|\bsprain\w*|\bstrained\b|\bswollen\b|\bswelling\b|\bnumb(?:ness)?\b|\btingling\b|"
+    r"\bpain(?:s|ful|ing|ed)?\b|\bhurts?\b|\bhurting\b|\binjur(?:y|ed|ies)\b|\bsprain\w*|\bstrained\b|\bswollen\b|\bswelling\b|\bnumb(?:ness)?\b|\btingling\b|"
     r"\b(?:knee|back|shoulder|wrist|elbow|ankle|hip|neck|head|joint|stomach)s?\s+(?:is\s+|are\s+)?ach(?:e|es|ing)\b|\b(?:head|back|stomach)aches?\b",
     re.I,
 )

@@ -51,7 +51,32 @@ export interface GoalProgressInput {
   targetDate?: string | null;
   today: string;
   weighIns: WeighIn[]; // ascending by date
+  heightCm?: number | null;
+  mayLoseWeight?: boolean; // false for underweight people and minors
 }
+
+/** Common public guidance for adults: lose up to about 1 kg a week, gain up to about 0.5 kg a week. */
+export const HEALTHY_WEEKLY_KG = { lose: 1, gain: 0.5 } as const;
+const OBESE_BMI = 30;
+
+/**
+ * A sentence when a target asks for a faster change than is healthy, or for a very high weight; else null. It advises, it does not
+ * refuse. client/src/utils/bodyChecks.ts has the same rule for the settings form (test/clientScreens.test.ts compares them).
+ */
+export const goalWarning = (i: { currentWeightKg?: number | null; targetWeightKg?: number | null; targetDate?: string | null; today: string; heightCm?: number | null }): string | null => {
+  const { currentWeightKg: current, targetWeightKg: target, targetDate, today, heightCm } = i;
+  if (!current || !target || current === target) return null;
+  if (target > current && heightCm && target / (heightCm / 100) ** 2 >= OBESE_BMI) {
+    return `${target} kg is a very high weight for a height of ${heightCm} cm (BMI ${OBESE_BMI} or more). Please choose a lower target, or talk to a doctor or dietitian.`;
+  }
+  if (!targetDate || targetDate <= today) return null;
+  const kg = Math.abs(target - current);
+  const perWeek = kg / (daysBetween(today, targetDate) / 7);
+  const most = target < current ? HEALTHY_WEEKLY_KG.lose : HEALTHY_WEEKLY_KG.gain;
+  if (perWeek <= most * 1.05) return null; // a little rounding is no reason to warn
+  const verb = target < current ? 'lose' : 'gain';
+  return `To reach ${target} kg by ${targetDate} you would have to ${verb} ${round1(perWeek)} kg a week. Up to about ${most} kg a week is healthy for most adults, so ${addDaysTz(today, Math.ceil((kg / most) * 7))} or later is more realistic.`;
+};
 
 export type GoalProgressStatus = 'no_target' | 'not_enough_data' | 'reached' | 'moving_away' | 'flat' | 'ok';
 
@@ -68,6 +93,7 @@ export interface GoalProgress {
   actualWeeklyChangeKg: number | null; // signed kg/week from the weigh-ins
   estimatedDate: string | null; // at the current pace
   onTrack: boolean | null;
+  warning: string | null; // the target or its date asks for more than is healthy
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -77,11 +103,11 @@ export const computeGoalProgress = (i: GoalProgressInput): GoalProgress => {
   const blank: GoalProgress = {
     status: 'no_target', message: '', startWeightKg: null, currentWeightKg: null, targetWeightKg: i.targetWeightKg ?? null,
     targetDate: i.targetDate ?? null, remainingKg: null, percentComplete: null, requiredWeeklyChangeKg: null,
-    actualWeeklyChangeKg: null, estimatedDate: null, onTrack: null,
+    actualWeeklyChangeKg: null, estimatedDate: null, onTrack: null, warning: null,
   };
   if (!i.targetWeightKg || !(i.targetWeightKg > 0)) return { ...blank, message: 'Set a target weight to track your progress.' };
 
-  const all = [...i.weighIns].sort((a, b) => a.date.localeCompare(b.date));
+  const all = i.weighIns.filter((w) => w.date <= i.today).sort((a, b) => a.date.localeCompare(b.date));
   if (all.length === 0) return { ...blank, status: 'not_enough_data', message: 'Log a weigh-in to see progress toward your goal.' };
 
   const current = all[all.length - 1].weight;
@@ -97,8 +123,12 @@ export const computeGoalProgress = (i: GoalProgressInput): GoalProgress => {
 
   const base: GoalProgress = {
     ...blank, startWeightKg: round1(start), currentWeightKg: round1(current), remainingKg: round1(reached ? 0 : remaining), percentComplete: percent,
+    warning: reached ? null : goalWarning({ currentWeightKg: current, targetWeightKg: target, targetDate: i.targetDate, today: i.today, heightCm: i.heightCm }),
   };
   if (reached) return { ...base, status: 'reached', message: 'You have reached your target weight.', onTrack: true };
+  if (target < current && i.mayLoseWeight === false) {
+    return { ...base, status: 'not_enough_data', warning: null, message: 'Kaizen does not plan weight loss while you are underweight or under 18. Please choose another target in your profile.' };
+  }
 
   // Required pace to hit the target date
   let required: number | null = null;

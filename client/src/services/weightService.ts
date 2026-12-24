@@ -26,7 +26,18 @@ export const useAddWeightLog = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['weightLogs', variables.date] });
       queryClient.invalidateQueries({ queryKey: ['weightHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['goalProgress'] });
       queryClient.invalidateQueries({ queryKey: ['summary', variables.date] });
+    },
+  });
+};
+
+export const useDeleteWeightLog = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/weight/${id}`),
+    onSuccess: () => {
+      for (const key of ['weightLogs', 'weightHistory', 'summary', 'goalProgress', 'analytics']) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 };

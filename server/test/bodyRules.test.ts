@@ -97,3 +97,14 @@ test('age and notice helpers', () => {
   assert.equal(ageOf('x'), null);
   assert.equal(bodyNotice(average), null);
 });
+
+test('a stored weight-loss goal is judged again when height or date of birth changes', () => {
+  const before = { ...average, goal: 'lose_weight' };
+  const teen = findBodyProblem({ ...before, dob: yearsAgo(15) }, { dob: yearsAgo(15) }, before);
+  assert.match(teen!.message, /under 18/);
+  assert.match(findBodyProblem({ ...before, heightCm: 200 }, { heightCm: 200 }, before)!.message, /underweight/);
+  assert.equal(findBodyProblem({ ...before, heightCm: 166 }, { heightCm: 166 }, before), null);
+  const stored = { ...before, dob: new Date(yearsAgo(30)) };
+  assert.equal(findBodyProblem({ ...stored, dob: yearsAgo(30) }, { dob: yearsAgo(30) }, stored), null); // the same day, sent back as text
+  assert.equal(findBodyProblem({ ...before, goal: 'maintain_weight', dob: yearsAgo(15) }, { dob: yearsAgo(15), goal: 'maintain_weight' }, before), null);
+});

@@ -37,6 +37,7 @@ export const GoalProgressCard: React.FC = () => {
             <p className="text-kaizen-muted">Actual pace: <span className="text-kaizen-text">{perWeek(data.actualWeeklyChangeKg)}</span></p>
             {data.estimatedDate && <p className="text-kaizen-muted col-span-2">Estimated date at this pace: <span className="text-kaizen-text">{data.estimatedDate}</span></p>}
           </div>
+          {data.warning && <p role="note" className="p-3 rounded-control bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{data.warning}</p>}
           <p className={`text-xs font-mono ${data.status === 'not_enough_data' ? 'text-amber-300' : data.onTrack === false ? 'text-rose-300' : 'text-emerald-300'}`}>{data.message}</p>
         </div>
       )}

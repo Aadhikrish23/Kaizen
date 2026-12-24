@@ -42,6 +42,7 @@ export const formatUserResponse = (user: any) => ({
   activityLevel: user.activityLevel,
   goal: user.goal,
   targetWeightKg: user.targetWeightKg,
+  targetDate: user.targetDate,
   calorieDailyTarget: typeof user.calorieDailyTarget === 'number' ? safeCalorieTarget(user) : user.calorieDailyTarget,
   proteinDailyTargetG: user.proteinDailyTargetG,
   waterDailyTargetMl: user.waterDailyTargetMl,
