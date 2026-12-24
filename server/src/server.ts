@@ -7,6 +7,7 @@ import { queryGuard } from './middleware/queryGuard';
 import { connectDB, isDbUp } from './config/db';
 import { assertSecretsConfigured } from './config/secrets';
 import { createApiLimiter, trustProxySetting } from './middleware/globalRateLimit';
+import { syncCatalogWithDb } from './features/planner/planner.service';
 import { isInternalRequest } from './middleware/internalAuth';
 
 // 1. Load environment variables
@@ -18,7 +19,8 @@ const PORT = process.env.PORT || 5000;
 
 // 3. Validate secrets, then connect to PostgreSQL
 assertSecretsConfigured();
-connectDB();
+// The exercise directory is there before the first person opens it
+connectDB().then(syncCatalogWithDb).catch((err) => console.error('[Kaizen Server] Exercise catalog not updated:', err));
 
 // 4. Middlewares
 app.set('trust proxy', trustProxySetting());

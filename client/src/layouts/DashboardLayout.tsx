@@ -234,16 +234,16 @@ export const DashboardLayout = () => {
           </div>
           <div>
             <span className="font-display font-extrabold text-sm tracking-wide text-white block">KAIZEN</span>
-            <span className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider block">Performance</span>
+            <span className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider hidden sm:block">Performance</span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <input
             type="date"
             value={currentDate}
             onChange={(e) => setCurrentDate(e.target.value)}
             aria-label="Day shown"
-            className="bg-kaizen-bg border border-kaizen-border rounded-control px-2 py-1 text-xs font-mono text-kaizen-text focus:border-emerald-500 outline-none"
+            className="min-w-0 bg-kaizen-bg border border-kaizen-border rounded-control px-2 py-1 text-xs font-mono text-kaizen-text focus:border-emerald-500 outline-none"
           />
           <Link
             to="/settings/profile"

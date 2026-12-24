@@ -21,3 +21,8 @@ test('the query cache is kept when the same user is restored or re-asserted', ()
 test('session-expired event name is stable (the API client dispatches it, AuthProvider listens)', () => {
   assert.equal(m.SESSION_EXPIRED_EVENT, 'kaizen:session-expired');
 });
+
+test('only a clear answer of the server ends a session, not a lost connection or a server fault', () => {
+  for (const status of [401, 403, 404]) assert.equal(m.endsSession(status), true);
+  for (const status of [undefined, 408, 429, 500, 503]) assert.equal(m.endsSession(status), false);
+});

@@ -41,7 +41,13 @@ export const DEFAULT_PREFERENCES: IPlannerPreferences = {
 /**
  * Synchronize canonical exercise catalog into the global rows of the exercises table
  */
-export const syncCatalogWithDb = async (): Promise<void> => {
+let syncing: Promise<void> | null = null; // callers at the same time share one run, so no exercise is added twice
+export const syncCatalogWithDb = (): Promise<void> => {
+  syncing ??= writeCatalog().finally(() => { syncing = null; });
+  return syncing;
+};
+
+const writeCatalog = async (): Promise<void> => {
   try {
     for (const item of COMPREHENSIVE_EXERCISE_CATALOG) {
             const fields: any = {

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { clearApiCache, claimApiCache } from '../offline/apiCache';
 import { browserTimezone } from '../utils/date';
-import { SESSION_EXPIRED_EVENT, shouldClearQueryCache } from './sessionCache';
+import { SESSION_EXPIRED_EVENT, endsSession, shouldClearQueryCache } from './sessionCache';
 
 export interface User {
   id: string;
@@ -83,7 +83,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setAccessToken(token);
       try {
-        const response = await apiClient.get('/auth/me');
+        const askWhoAmI = async (retries: number): Promise<unknown> => {
+          try {
+            return await apiClient.get('/auth/me');
+          } catch (err) {
+            // Interrupted or a passing fault: ask again. A failed refresh has already removed the token.
+            const stillSignedIn = !endsSession((err as { status?: number }).status) && localStorage.getItem('kaizen_access_token');
+            if (retries === 0 || !stillSignedIn) throw err;
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            return askWhoAmI(retries - 1);
+          }
+        };
+        const response = await askWhoAmI(2);
         const userData = (response as any)?.user || response;
         if (userData && !userData.id && userData._id) {
           userData.id = userData._id;
@@ -97,10 +108,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .then(() => setUser(prev => (prev ? { ...prev, timezone: tz } : prev)))
             .catch(() => { /* non-fatal: retried on next load */ });
         }
-      } catch {
+      } catch (err) {
         setUser(null);
-        localStorage.removeItem('kaizen_access_token');
-        await switchCaches(null);
+        // Without a clear answer the sign-in is kept: the next load tries again
+        if (endsSession((err as { status?: number }).status)) {
+          localStorage.removeItem('kaizen_access_token');
+          await switchCaches(null);
+        }
       } finally {
         setIsLoading(false);
       }
