@@ -64,8 +64,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Emphasize the deep bottom stretch without letting shoulders roll forward.',
       'Keep core rigid to avoid lumbar hyperextension.',
       'Control the lowering phase for 2-3 seconds.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    ]
   },
   {
     name: 'Dumbbell Floor Press',
@@ -181,8 +180,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Lead with your elbow, driving it towards the ceiling and back pocket.',
       'Keep shoulders square to the floor without torso rotation.',
       'Squeeze the latissimus dorsi at peak contraction for 1 second.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    ]
   },
   {
     name: 'One-Arm Dumbbell Row (Bench-Supported)',
@@ -231,8 +229,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Stand with feet shoulder-width, hinge hips back at 45 degrees with neutral spine. Pull both dumbbells towards hip crease.',
-    formTips: ['Keep chest proud and avoid lumbar rounding.', 'Drive elbows back, squeezing shoulder blades together.'],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    formTips: ['Keep chest proud and avoid lumbar rounding.', 'Drive elbows back, squeezing shoulder blades together.']
   },
   {
     name: 'Inverted Bodyweight Row',
@@ -260,8 +257,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Keep your body straight from head to heels.',
       'Pull your shoulder blades together at the top.',
       'Bend your knees to make it easier.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    ]
   },
   {
     name: 'Doorframe Isometric Row / Towel Pull',
@@ -291,8 +287,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Check first that the frame is firm and your feet cannot slip.',
       'Keep your body straight while you lean back.',
       'Pull your shoulder blades together, then let yourself back slowly.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    ]
   },
   {
     name: 'Prone YTWL Scapular Raise',
@@ -322,8 +317,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Small, slow movements are enough.',
       'Lift with the muscles between your shoulder blades, not with your neck.',
       'Keep breathing while you hold.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    ]
   },
 
   // ==========================================
@@ -388,8 +382,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Only the way down counts; use the chair to get up again.',
       'Keep your body still, without swinging.',
       '3 to 5 slow ones are enough.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/eGo4IYlbE5g'
+    ]
   },
   {
     name: 'Dumbbell Pullover',
@@ -413,8 +406,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Lie flat on floor with knees bent holding single dumbbell overhead. Lower dumbbell in controlled arc behind head until lat stretch, pull back to chest.',
-    formTips: ['Keep slight bend in elbows.', 'Feel deep stretch through lats and ribcage.'],
-    videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
+    formTips: ['Keep slight bend in elbows.', 'Feel deep stretch through lats and ribcage.']
   },
 
   // ==========================================
@@ -446,8 +438,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Brace abs tight to maintain neutral pelvis; do not lean backward.',
       'Press in slight natural arc, locking out directly over mid-foot.',
       'Control the descent back to ear/collarbone level.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/qEwKCR5JCog'
+    ]
   },
   {
     name: 'Seated Dumbbell Shoulder Press',
@@ -499,8 +490,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Keep your hips high all the time.',
       'Go down slowly so that your head never bumps the floor.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/qEwKCR5JCog'
+    ]
   },
 
   // ==========================================
@@ -675,8 +665,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Hinge forward with upper arm pinned parallel to torso. Extend forearm back to full lockout, squeeze triceps for 1 second.',
-    formTips: ['Do not drop the elbow between reps.'],
-    videoUrl: 'https://www.youtube.com/embed/YbX7Wd8jQ-Q'
+    formTips: ['Do not drop the elbow between reps.']
   },
   {
     name: 'Diamond Push-Ups',
@@ -703,8 +692,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Keep your elbows close to your body.',
       'Keep your body in one straight line.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    ]
   },
 
   // ==========================================
@@ -768,8 +756,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Let your knees point the same way as your toes.',
       'Go down slowly, only as deep as it feels comfortable.',
       'Not steady yet? Hold on to a table, or sit down on a chair and stand up again.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
+    ]
   },
   {
     name: 'Barbell Back Squat',
@@ -793,8 +780,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Bar across upper traps. Descend until thighs parallel or below, drive up through midfoot.',
-    formTips: ['Brace core with Valsalva maneuver.', 'Maintain knee-toe alignment.'],
-    videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
+    formTips: ['Brace core with Valsalva maneuver.', 'Maintain knee-toe alignment.']
   },
 
   // ==========================================
@@ -853,8 +839,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Stand midfoot under bar. Hinge, grip bar, pull slack out, drive floor away to full hip extension.',
-    formTips: ['Keep bar dragged along shins.', 'Lock out hips and knees simultaneously.'],
-    videoUrl: 'https://www.youtube.com/embed/JCXUYuzwNrM'
+    formTips: ['Keep bar dragged along shins.', 'Lock out hips and knees simultaneously.']
   },
 
   // ==========================================
@@ -936,8 +921,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Step backward into a lunge with front shin vertical. Push through front heel to return to standing.',
-    formTips: ['Easier on knees than forward lunges.', 'Keep front foot fully grounded.'],
-    videoUrl: 'https://www.youtube.com/embed/D7KaRcUTQeE'
+    formTips: ['Easier on knees than forward lunges.', 'Keep front foot fully grounded.']
   },
   {
     name: 'Bodyweight Reverse Lunges',
@@ -967,8 +951,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Keep your upper body upright.',
       'Push through the heel of the front foot.',
       'Hold on to a wall if you lose your balance.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/D7KaRcUTQeE'
+    ]
   },
 
   // ==========================================
@@ -1145,8 +1128,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Seamlessly transfer force from hip drive into the overhead press.',
       'Maintain steady breathing rhythm under cardiovascular fatigue.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
+    ]
   },
   {
     name: 'Push-Up to Renegade Row',
@@ -1171,8 +1153,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Plank on dumbbells. Perform a full push-up, then row one dumbbell to hip pocket while maintaining square hips. Alternate sides.',
-    formTips: ['Widen feet for stability.', 'Keep hips level without twisting.'],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    formTips: ['Widen feet for stability.', 'Keep hips level without twisting.']
   },
   {
     name: 'Dumbbell Farmer\'s Walk / Loaded Carry',
@@ -1201,8 +1182,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Do not allow shoulders to roll forward or slump.',
       'Take short, deliberate strides with level hips.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/gwLzBJYoWlI'
+    ]
   },
   {
     name: 'Bodyweight Jump Squat Intervals',
@@ -1231,8 +1211,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Land quietly, on the front of your feet first.',
       'Do normal squats without the jump if your knees hurt or the floor is hard.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
+    ]
   },
   {
     name: 'Mountain Climbers (Core & Conditioning)',
@@ -1261,8 +1240,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Keep your hands under your shoulders and your hips low.',
       'Slow steps are fine; keep your back straight.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    ]
   },
   {
     name: 'Plank Shoulder Taps & Hold',
@@ -1291,8 +1269,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Put your feet wider apart to be steadier.',
       'Try not to turn your hips.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    ]
   },
   {
     name: 'Wall Push-Ups',
@@ -1316,8 +1293,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
     instructions: 'Stand an arm\'s length from a wall with both hands flat on it at chest height. Bend your arms until your nose is close to the wall, then push away until your arms are straight.',
-    formTips: ['Keep your body in one straight line from head to heels.', 'Step further away from the wall to make it harder.'],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    formTips: ['Keep your body in one straight line from head to heels.', 'Step further away from the wall to make it harder.']
   },
   {
     name: 'Incline Push-Ups (Hands Elevated)',
@@ -1345,8 +1321,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
       'Check first that it cannot slide away.',
       'Keep your body in one straight line.',
       'The higher your hands, the easier it is.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    ]
   },
   {
     name: 'Push-Up (with Handles / Push-up Bars)',
@@ -1370,8 +1345,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     pullupBarRequired: false,
     pushupHandlesCompatible: true,
     instructions: 'Grip pushup handles placed shoulder-width apart. Lower smoothly allowing deep pectoral stretch, press through handles.',
-    formTips: ['Maintain neutral wrists.', 'Drive through palms.'],
-    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+    formTips: ['Maintain neutral wrists.', 'Drive through palms.']
   },
   {
     name: 'Negative Pull-Up (Eccentric Focus)',
@@ -1398,8 +1372,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Count to 5 on the way down.',
       'Use the chair to get up again.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/eGo4IYlbE5g'
+    ]
   },
   {
     name: 'Bodyweight Glute Bridge',
@@ -1426,8 +1399,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Push through your heels and squeeze your bottom at the top.',
       'Do not arch your back.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/JCXUYuzwNrM'
+    ]
   },
   {
     name: 'Single-Leg Bodyweight Romanian Deadlift',
@@ -1454,8 +1426,7 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     formTips: [
       'Keep your back straight and your hips level.',
       'Touch a wall with one hand if you lose your balance.'
-    ],
-    videoUrl: 'https://www.youtube.com/embed/JCXUYuzwNrM'
+    ]
   }
 ];
 

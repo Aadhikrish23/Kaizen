@@ -4,6 +4,7 @@ import { useAddExerciseToPlanDay } from '../../services/plannerService';
 import { Exercise, PlannedExercise } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { useDialog } from '../../components/ui/useDialog';
 import { Search, X, Plus, Check } from 'lucide-react';
 
 interface AddExerciseToDayModalProps {
@@ -33,6 +34,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
   const [reps, setReps] = useState(10);
   const [weightKg, setWeightKg] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
+  const [error, setError] = useState('');
 
   const exercises: Exercise[] = useMemo(() => {
     if (!exercisesData) return [];
@@ -48,6 +50,7 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
     });
   }, [exercises, search, selectedMuscle]);
 
+  const dialog = useDialog(isOpen, onClose, `Add exercise to day ${dayNumber}`);
   if (!isOpen) return null;
 
   const handleSelect = (ex: Exercise) => {
@@ -69,12 +72,13 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
       targetReps: Number(reps) || 10,
       suggestedWeightKg: Number(weightKg) || 0,
       restSeconds: 60,
-      videoUrl: selectedExercise.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
+      videoUrl: selectedExercise.videoUrl,
       formTips: selectedExercise.formTips || ['Maintain controlled tempo and braced core.'],
       notes: selectedExercise.instructions || '',
     };
 
     try {
+      setError('');
       await addExercise({ dayNumber, exercise: plannedEx });
       setIsAdded(true);
       setTimeout(() => {
@@ -83,14 +87,15 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
         onClose();
       }, 600);
     } catch (err) {
-      console.error('Failed to add exercise', err);
+      setError((err as Error).message || 'Not added. Please try again.');
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div 
-        className="w-full max-w-2xl bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col"
+      <div
+        {...dialog}
+        className="outline-none w-full max-w-2xl bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -101,11 +106,14 @@ export const AddExerciseToDayModal: React.FC<AddExerciseToDayModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-kaizen-text-secondary hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {error && <p role="alert" className="mt-3 text-sm text-rose-400">{error}</p>}
 
         {/* Search & Muscle Filters */}
         <div className="pt-4 space-y-3 shrink-0">

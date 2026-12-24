@@ -182,7 +182,7 @@ test.describe('Kaizen Full Feature Verification', () => {
 
     // Open Live Demo Video Modal
     console.log('Testing Exercise Live Demo Video Modal...');
-    const demoBtn = page.locator('button[title="Watch live form video demo"]').first();
+    const demoBtn = page.getByRole('button', { name: /^(Video|How to)$/ }).first() /* 'How to' when the exercise has no video of its own */;
     await expect(demoBtn).toBeVisible();
     await demoBtn.click();
     await expect(page.locator('text=Form Breakdown & Execution Cues')).toBeVisible({ timeout: 5000 });

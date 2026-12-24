@@ -87,7 +87,7 @@ export const formatConditioningExercise = (
     repUnit: 'seconds',
     suggestedWeightKg,
     restSeconds: condPlan.restIntervalSeconds,
-    videoUrl: ex.videoUrl || 'https://www.youtube.com/embed/IODxDxX7oi4',
+    videoUrl: ex.videoUrl,
     formTips: ex.formTips,
     notes: `Station ${stationIndex + 1} (${condPlan.totalRounds} Rounds): ${condPlan.workIntervalSeconds} seconds continuous time-based work / ${condPlan.restIntervalSeconds} seconds transition rest.`,
     movementPattern: ex.movementPattern,

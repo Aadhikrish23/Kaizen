@@ -399,7 +399,8 @@ export const generateBalancedWeeklyPlan = (
           repUnit,
           suggestedWeightKg: suggestedWeight,
           restSeconds,
-          videoUrl: ex.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
+          // The calibration above may have named another movement: its video, not the one of the movement it replaced
+          videoUrl: exerciseName === ex.name ? ex.videoUrl : COMPREHENSIVE_EXERCISE_CATALOG.find((c) => c.name === exerciseName)?.videoUrl,
           formTips,
           notes,
           movementPattern: ex.movementPattern,

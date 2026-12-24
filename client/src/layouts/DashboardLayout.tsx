@@ -18,6 +18,7 @@ import { OfflineBanner } from '../offline/OfflineBanner';
 import { useOnlineStatus } from '../offline/online';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { AdminPanel } from '../features/admin/AdminPanel';
+import { readDraft } from '../features/workouts/session';
 import { dateFromSearch, NavigationTab, pathFor, sectionOf, WorkoutSubTab } from './sections';
 
 const NAV_ON_PHONE: NavigationTab[] = ['dashboard', 'workouts', 'meals', 'water']; // the rest is under "More"
@@ -82,6 +83,7 @@ export const DashboardLayout = () => {
   };
 
   const isToday = currentDate === today;
+  const unsavedYesterday = !!newDayFrom && !!readDraft(localStorage, user?.id ?? '', newDayFrom);
 
   const userInitials = user?.name
     ? user.name
@@ -267,12 +269,21 @@ export const DashboardLayout = () => {
         <OfflineBanner />
         {newDayFrom && (
           <div role="status" className="p-3 mb-4 rounded-control bg-sky-500/10 border border-sky-500/30 text-sm text-sky-100 flex flex-wrap items-center justify-between gap-2">
-            <span>It is a new day. New entries now go to {currentDate}.</span>
+            <span>
+              It is a new day. New entries now go to {currentDate}.
+              {unsavedYesterday && ` Your workout of ${newDayFrom} is not saved yet: go back to save it.`}
+            </span>
             <span className="flex gap-3">
               <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(newDayFrom)}>Go back to {newDayFrom}</button>
               <button type="button" className="underline py-1" onClick={() => setNewDayFrom(null)}>OK</button>
             </span>
           </div>
+        )}
+        {currentDate > today && (
+          <p role="note" className="p-3 mb-4 rounded-control bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">
+            {currentDate} is in the future. What you add here does not count for today.{' '}
+            <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(today)}>Go to today</button>
+          </p>
         )}
         <ReminderBanner />
         <div className="mb-5">
@@ -393,7 +404,7 @@ export const DashboardLayout = () => {
           </div>
         </div>
       )}
-      <nav aria-label="Sections" className="md:hidden fixed bottom-0 left-0 right-0 bg-kaizen-surface/95 backdrop-blur-lg border-t border-kaizen-border grid grid-cols-5 p-2 z-50 shadow-2xl">
+      <nav aria-label="Sections" className="md:hidden fixed bottom-0 left-0 right-0 bg-kaizen-surface/95 backdrop-blur-lg border-t border-kaizen-border grid grid-cols-5 p-2 z-40 shadow-2xl">
         {navItems.filter((item) => NAV_ON_PHONE.includes(item.id)).map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

@@ -3,6 +3,7 @@ import { X, Play, CheckCircle2, Dumbbell, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Exercise } from '../../types';
+import { useDialog } from '../../components/ui/useDialog';
 
 interface ExerciseVideoModalProps {
   exercise: Exercise | null;
@@ -17,6 +18,7 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
   onClose,
   onAddToWorkout,
 }) => {
+  const dialog = useDialog(isOpen && !!exercise, onClose, exercise?.name ?? 'Exercise');
   if (!isOpen || !exercise) return null;
 
   // First what to do, then what to watch; plan exercises already carry the how-to as their first step
@@ -24,7 +26,7 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#141721] border border-slate-800/80 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div {...dialog} className="outline-none bg-[#141721] border border-slate-800/80 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-[#0C0E14]/40">
           <div className="space-y-1">

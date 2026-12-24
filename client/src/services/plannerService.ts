@@ -31,6 +31,7 @@ export const useSaveCustomPlan = () => {
     }) => api.put<UserWorkoutPlan>('/planner/custom', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['splitSchedule'] });
     },
   });
 };
@@ -42,6 +43,7 @@ export const useAddExerciseToPlanDay = () => {
       api.post<UserWorkoutPlan>('/planner/exercise', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['splitSchedule'] });
     },
   });
 };
@@ -53,6 +55,7 @@ export const useRemoveExerciseFromPlanDay = () => {
       api.delete<UserWorkoutPlan>('/planner/exercise', { data }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['splitSchedule'] });
     },
   });
 };
@@ -103,6 +106,7 @@ export const useSwapPlannedExercise = () => {
       api.post<UserWorkoutPlan>('/planner/swap', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['splitSchedule'] });
     },
   });
 };

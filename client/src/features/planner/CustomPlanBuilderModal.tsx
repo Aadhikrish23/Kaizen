@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSaveCustomPlan, useDeletePlan } from '../../services/plannerService';
 import { useExercises } from '../../services/exerciseService';
 import { PlannedDay, PlannedExercise, Exercise, UserWorkoutPlan } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { X, Plus, Trash2, Check, Calendar, Dumbbell, Search, Package } from 'lucide-react';
+import { useDialog } from '../../components/ui/useDialog';
 import { useInventory } from '../../services/inventoryService';
 import { isExerciseCompatibleWithEquipment } from './SwapExerciseModal';
 
@@ -180,6 +181,8 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
   // Initialize schedule structure with 7 days
   const [schedule, setSchedule] = useState<PlannedDay[]>(getDefaultSchedule());
 
+  const openedWith = useRef(''); // the plan as it was when the editor opened
+
   // Populate from initialPlan on open or mode switch
   useEffect(() => {
     if (isOpen) {
@@ -189,11 +192,14 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
         setActiveDayIndex(0);
       }
       if (initialPlan && initialPlan.schedule && initialPlan.schedule.length > 0 && mode !== 'create') {
-        setProgramName(initialPlan.programName || 'My Custom Split');
+        const name = initialPlan.programName || 'My Custom Split';
+        setProgramName(name);
         setSchedule(JSON.parse(JSON.stringify(initialPlan.schedule)));
+        openedWith.current = JSON.stringify([name, initialPlan.schedule]);
       } else if (mode === 'create') {
         setProgramName('My Custom Split');
         setSchedule(getDefaultSchedule());
+        openedWith.current = JSON.stringify(['My Custom Split', getDefaultSchedule()]);
       }
       setSearchQuery('');
       setSelectedMuscle('all');
@@ -202,6 +208,11 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
       setConfirmDelete(false);
     }
   }, [isOpen, initialPlan, mode, initialDayIndex]);
+
+  // Escape is easily pressed by accident: ask before a plan that was changed here is thrown away
+  const dialog = useDialog(isOpen, () => {
+    if (JSON.stringify([programName, schedule]) === openedWith.current || window.confirm('Close without saving this plan?')) onClose();
+  }, mode === 'edit' ? 'Edit workout plan' : 'Create custom workout plan');
 
   if (!isOpen) return null;
 
@@ -268,7 +279,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
       targetReps: 10,
       suggestedWeightKg: ex.equipment === 'dumbbell' ? 10 : ex.equipment === 'barbell' ? 20 : 0,
       restSeconds: 60,
-      videoUrl: ex.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
+      videoUrl: ex.videoUrl,
       formTips: ex.formTips || ['Maintain controlled cadence and rigid core.'],
       notes: ex.instructions || '',
     };
@@ -392,7 +403,8 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
       <div
-        className="w-full max-w-4xl bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-6 relative max-h-[92vh] flex flex-col overflow-hidden"
+        {...dialog}
+        className="outline-none w-full max-w-4xl bg-kaizen-card border border-kaizen-border rounded-xl shadow-2xl p-4 sm:p-6 relative max-h-[92vh] flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -414,6 +426,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-kaizen-text-secondary hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -426,7 +439,8 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSave} className="flex-1 flex flex-col overflow-hidden pt-4">
+        <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col pt-4">
+          <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col">
           {/* Top Bar: Plan Name & Active Days Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-kaizen-border/60 shrink-0">
             <div>
@@ -493,9 +507,9 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
           </div>
 
           {/* Active Day Editor Container */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-5 overflow-hidden py-3">
+          <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-5 lg:overflow-hidden py-3">
             {/* Left: Active Day Details & Exercise List */}
-            <div className="flex flex-col overflow-hidden bg-kaizen-bg/70 border border-kaizen-border rounded-xl p-4 space-y-3">
+            <div className="flex flex-col lg:overflow-hidden bg-kaizen-bg/70 border border-kaizen-border rounded-xl p-3 sm:p-4 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-kaizen-border/60 shrink-0">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-emerald-400" />
@@ -516,7 +530,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
 
               {!currentDay.isRestDay && (
                 <>
-                  <div className="grid grid-cols-2 gap-3 shrink-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
                     <div>
                       <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase mb-1">
                         Session Title
@@ -577,7 +591,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                   </div>
 
                   {/* Planned Exercises List */}
-                  <div className="flex-1 flex flex-col overflow-hidden">
+                  <div className="lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden">
                     <div className="flex items-center justify-between text-xs font-mono text-kaizen-text-muted uppercase tracking-wider pb-1">
                       <span>Planned Movements ({currentDay.exercises.length})</span>
                       {currentDay.exercises.length > 0 && (
@@ -591,10 +605,10 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                       )}
                     </div>
 
-                    <div className="flex-1 overflow-y-auto pr-1 space-y-2 mt-1">
+                    <div className="lg:flex-1 lg:overflow-y-auto pr-1 space-y-2 mt-1">
                       {currentDay.exercises.length === 0 ? (
                         <div className="py-8 text-center text-xs text-kaizen-text-muted border border-dashed border-kaizen-border/60 rounded-lg">
-                          No exercises added yet. Search or select from the Exercise Directory on the right.
+                          No exercises added yet. Search or pick from the Exercise Directory.
                         </div>
                       ) : (
                         currentDay.exercises.map((ex, exIdx) => (
@@ -677,7 +691,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
             </div>
 
             {/* Right: Searchable & Target Focus Filtered Exercise Picker */}
-            <div className="flex flex-col overflow-hidden bg-kaizen-bg/70 border border-kaizen-border rounded-xl p-4 space-y-2.5">
+            <div className="flex flex-col min-w-0 lg:overflow-hidden bg-kaizen-bg/70 border border-kaizen-border rounded-xl p-3 sm:p-4 space-y-2.5">
               <div className="flex items-center justify-between pb-1 border-b border-kaizen-border/60 shrink-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5">
@@ -765,7 +779,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
               </div>
 
               {/* Exercises List */}
-              <div className="flex-1 overflow-y-auto pr-1 divide-y divide-kaizen-border/40">
+              <div className="max-h-80 lg:max-h-none lg:flex-1 overflow-y-auto pr-1 divide-y divide-kaizen-border/40">
                 {filteredExercises.length === 0 ? (
                   <div className="py-10 text-center text-xs text-kaizen-text-muted space-y-2">
                     <p>No exercises match your current filter.</p>
@@ -810,8 +824,10 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
             </div>
           </div>
 
+          </div>
+
           {/* Footer Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-kaizen-border shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-kaizen-border shrink-0">
             <div className="flex items-center gap-2">
               <Button
                 type="button"
