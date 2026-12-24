@@ -1,21 +1,13 @@
 import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
-import * as path from 'path';
 
 test.describe('Workout Plan PDF Export Verification', () => {
   const timestamp = Date.now();
   const email = `pdf_tester_${timestamp}@kaizen.com`;
   const password = 'Password123!';
 
-  test('User can export complete workout plan as a valid styled PDF document', async ({ page }) => {
+  test('User can export complete workout plan as a valid styled PDF document', async ({ page }, testInfo) => {
     test.setTimeout(120000);
-
-    const screenshotsDir = path.join(__dirname, '..', 'screenshots');
-    if (!fs.existsSync(screenshotsDir)) {
-      fs.mkdirSync(screenshotsDir, { recursive: true });
-    }
-
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register fresh user
     console.log('[1/4] Registering fresh test user...');
@@ -60,11 +52,8 @@ test.describe('Workout Plan PDF Export Verification', () => {
     await expect(exportBtn).toBeVisible();
 
     // Screenshot before export
-    const screenshotPathBefore = path.join(screenshotsDir, '18_adaptive_planner_pdf_button.png');
+    const screenshotPathBefore = testInfo.outputPath('18_adaptive_planner_pdf_button.png');
     await page.screenshot({ path: screenshotPathBefore, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(screenshotPathBefore, path.join(artifactDir, '18_adaptive_planner_pdf_button.png'));
-    }
 
     // 4. Trigger PDF Export and intercept download event
     console.log('[4/4] Triggering Export PDF and verifying download...');
@@ -78,7 +67,7 @@ test.describe('Workout Plan PDF Export Verification', () => {
     expect(suggestedFilename).toMatch(/^Kaizen-Workout-Plan-.*\.pdf$/);
 
     // Save download to disk
-    const downloadedPdfPath = path.join(screenshotsDir, suggestedFilename);
+    const downloadedPdfPath = testInfo.outputPath(suggestedFilename);
     await download.saveAs(downloadedPdfPath);
 
     // Verify file exists and is a valid non-empty PDF
@@ -93,19 +82,11 @@ test.describe('Workout Plan PDF Export Verification', () => {
     expect(header).toBe('%PDF-');
     console.log('PDF header magic bytes verified:', header);
 
-    // Also copy to artifact directory for user access
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(downloadedPdfPath, path.join(artifactDir, 'Kaizen_Exported_Workout_Plan.pdf'));
-    }
-
     // Verify UI success notification banner
     await expect(page.locator('text=Training blueprint successfully exported as')).toBeVisible({ timeout: 5000 });
 
-    const screenshotPathAfter = path.join(screenshotsDir, '19_pdf_export_success_toast.png');
+    const screenshotPathAfter = testInfo.outputPath('19_pdf_export_success_toast.png');
     await page.screenshot({ path: screenshotPathAfter, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(screenshotPathAfter, path.join(artifactDir, '19_pdf_export_success_toast.png'));
-    }
 
     console.log('PDF export verification successfully completed!');
   });

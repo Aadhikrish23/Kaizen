@@ -18,6 +18,19 @@ test('an underweight person cannot choose weight loss, but can gain or keep thei
   assert.equal(findBodyProblem({ ...average, goal: 'lose_weight' }, { goal: 'lose_weight' }), null);
 });
 
+test('eating less needs the details that tell whether it is safe; everything else works without them', () => {
+  const lose = findBodyProblem({ goal: 'lose_weight' }, { goal: 'lose_weight' });
+  assert.equal(lose?.path, 'goal');
+  assert.match(lose!.message, /add your date of birth, gender, height and weight to your profile first/);
+  assert.match(findBodyProblem({ ...average, dob: null, goal: 'lose_weight' }, { goal: 'lose_weight' })!.message, /add your date of birth to/);
+  for (const gender of [undefined, 'female']) assert.equal(findBodyProblem({ gender, calorieDailyTarget: 1300 }, { calorieDailyTarget: 1300 })?.path, 'calorieDailyTarget');
+  assert.equal(findBodyProblem({ calorieDailyTarget: 1500 }, { calorieDailyTarget: 1500 }), null);
+  for (const goal of ['maintain_weight', 'gain_weight']) assert.equal(findBodyProblem({ goal }, { goal }), null);
+  // stored earlier: other changes are still saved
+  const before = { goal: 'lose_weight', calorieDailyTarget: 1300 };
+  assert.equal(findBodyProblem({ ...before, targetWeightKg: 70 }, { ...before, targetWeightKg: 70 }, before), null);
+});
+
 test('sending a lower weight together with the weight-loss goal is refused; recording a true weight alone never is', () => {
   const before = { ...thin, currentWeightKg: 62, goal: 'lose_weight' };
   assert.equal(findBodyProblem({ ...before, currentWeightKg: 50 }, { currentWeightKg: 50, goal: 'lose_weight' }, before)?.path, 'goal');

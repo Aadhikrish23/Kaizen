@@ -49,7 +49,7 @@ export const calculateRecoveryScore = (durationMinutes: number, quality: number)
   // Quality score (max 40 points)
   if (!(quality > 0)) return Math.min(100, Math.round((durationScore / 60) * 100));
   const safeQuality = Math.min(Math.max(quality, 1), 5);
-  const qualityScore = Math.round((safeQuality / 5) * 40);
+  const qualityScore = Math.round((Math.min(safeQuality, 4) / 4) * 40); // good (4) and great (5) nights get all points, so rating one never costs any
 
   return Math.min(100, Math.max(0, durationScore + qualityScore));
 };

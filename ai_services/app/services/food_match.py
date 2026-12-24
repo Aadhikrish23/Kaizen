@@ -61,6 +61,21 @@ def normalize_fractions(text: str) -> str:
     return _FRACTION_RE.sub(lambda m: f"{m.group(1) + ' ' if m.group(1) else ''}{UNICODE_FRACTIONS[m.group(2)]}", text)
 
 
+_AND_A_HALF = re.compile(
+    r"\b(\d{1,4}|" + "|".join(w for w in NUMBER_WORDS if w != "half") + r")(?:\s+(" + "|".join(sorted(UNITS, key=len, reverse=True)) + r"))?\s+and\s+(?:an?\s+)?(half|quarter)\b", re.I)
+
+
+def spoken_fractions(text: str) -> str:
+    """"one and a half glass" and "a glass and a half" -> "1.5 glass", so that "and" does not split the amount."""
+    def number(m: "re.Match[str]") -> str:
+        whole, unit, part = m.group(1).lower(), m.group(2), m.group(3).lower()
+        if whole in ("a", "an") and not unit:
+            return m.group(0)  # "a and half" is no amount
+        total = (NUMBER_WORDS.get(whole) or float(whole)) + (0.5 if part == "half" else 0.25)
+        return f"{total:g}{f' {unit}' if unit else ''}"
+    return _AND_A_HALF.sub(number, text)
+
+
 def parse_quantity(token: str) -> Optional[float]:
     """A finite positive number or None. Digit strings long enough to overflow are rejected here."""
     t = token.lower()
@@ -78,7 +93,7 @@ def parse_quantity(token: str) -> Optional[float]:
 
 def regex_parse_food(text: str) -> List[ParsedItem]:
     """Deterministic parser: "2 rotis and 1 cup dal, 150g chicken" -> items. Quantity defaults to 1."""
-    lowered = normalize_fractions(unicodedata.normalize("NFC", text.lower()))
+    lowered = spoken_fractions(normalize_fractions(unicodedata.normalize("NFC", text.lower())))
     segments = [s.strip() for s in _SPLIT_RE.split(lowered) if s and s.strip()]
 
     items: List[ParsedItem] = []

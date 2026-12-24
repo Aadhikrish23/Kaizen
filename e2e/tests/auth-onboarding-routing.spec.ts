@@ -1,6 +1,4 @@
 import { test, expect } from '@playwright/test';
-import * as fs from 'fs';
-import * as path from 'path';
 
 test.describe('Auth and Onboarding Routing Verification', () => {
   const timestamp = Date.now();
@@ -8,14 +6,8 @@ test.describe('Auth and Onboarding Routing Verification', () => {
   const password = 'Password123!';
   const fullName = 'Marcus Aurelius';
 
-  test('New user gets pre-filled name, can complete onboarding or skip, and existing user logging in goes directly to dashboard without onboarding', async ({ page }) => {
+  test('New user gets pre-filled name, can complete onboarding or skip, and existing user logging in goes directly to dashboard without onboarding', async ({ page }, testInfo) => {
     test.setTimeout(120000);
-
-    const screenshotsDir = path.join(__dirname, '..', 'screenshots');
-    if (!fs.existsSync(screenshotsDir)) {
-      fs.mkdirSync(screenshotsDir, { recursive: true });
-    }
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register fresh user
     console.log('[1/4] Registering fresh user...');
@@ -84,16 +76,11 @@ test.describe('Auth and Onboarding Routing Verification', () => {
     await page.waitForTimeout(1000);
 
     // Capture visual proof of dashboard after logging in
-    const screenshotPath = path.join(screenshotsDir, '20_login_direct_to_dashboard.png');
+    const screenshotPath = testInfo.outputPath('20_login_direct_to_dashboard.png');
     await page.screenshot({ path: screenshotPath, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(screenshotPath, path.join(artifactDir, '20_login_direct_to_dashboard.png'));
-    }
   });
 
-  test('New user clicking "Skip for now" transitions immediately to dashboard and persists onboarded state', async ({ page }) => {
-    const screenshotsDir = path.join(__dirname, '..', 'screenshots');
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
+  test('New user clicking "Skip for now" transitions immediately to dashboard and persists onboarded state', async ({ page }, testInfo) => {
     const skipEmail = `skip_tester_${Date.now()}@kaizen.com`;
 
     await page.goto('http://localhost:5173/register');
@@ -107,11 +94,8 @@ test.describe('Auth and Onboarding Routing Verification', () => {
     const skipBtn = page.locator('button:has-text("Skip for now")');
     await expect(skipBtn).toBeVisible();
 
-    const screenshotSkipPath = path.join(screenshotsDir, '21_onboarding_with_skip_button.png');
+    const screenshotSkipPath = testInfo.outputPath('21_onboarding_with_skip_button.png');
     await page.screenshot({ path: screenshotSkipPath, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(screenshotSkipPath, path.join(artifactDir, '21_onboarding_with_skip_button.png'));
-    }
 
     await skipBtn.click();
 

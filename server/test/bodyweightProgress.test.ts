@@ -7,6 +7,7 @@ import { COMPREHENSIVE_EXERCISE_CATALOG } from '../src/features/planner/engine/e
 import { repairDayNames } from '../src/features/workouts/plan.store';
 import { summarizePerformed } from '../src/features/workouts/workout.volume';
 import { ruleFromNotes } from '../src/features/planner/engine/painRules';
+import { easedLoad, openConcern } from '../src/features/planner/engine/easedSession';
 import { buildExerciseProgress } from '../src/features/analytics/exerciseProgress';
 
 const prefs: any = { daysPerWeek: 3, sessionDurationMinutes: 45, splitStyle: 'full_body', experienceLevel: 'beginner', targetFocus: 'general_fitness' };
@@ -183,4 +184,41 @@ test('someone new to training starts gently with the legs too, not only with pus
   for (const e of weak.filter((x) => /lunge/i.test(x.exerciseName))) assert.ok(e.targetSets <= 2 && e.targetReps <= 8, `${e.exerciseName} ${e.targetSets} x ${e.targetReps}`);
   assert.ok(weak.every((e) => e.targetSets <= 3));
   assert.equal(legs('beginner', 12).find((e) => e.exerciseName === 'Bodyweight Air Squat')!.targetReps, 12);
+});
+
+test('what an earlier note leaves open for the next session', () => {
+  const SQUAT = 'Bodyweight Air Squat';
+  const squat = ex({ exerciseName: SQUAT, targetMuscle: 'legs' });
+  const log = (notes: string, name = SQUAT, over: object = {}) => ({ notes, exercises: [{ exerciseName: name, sets: sets([6, 6]), ...over }] });
+  const eased = { from: SQUAT, sets: 2, reps: 3, note: '' };
+  assert.equal(openConcern(squat, [log('all good')]), null);
+  assert.equal(openConcern(squat, [log('twisted my ankle on the stairs')]), 'pain');
+  assert.equal(openConcern(ex(), [log('twisted my ankle on the stairs')]), null); // push-ups are not affected
+  assert.equal(openConcern(squat, [log('knee pain'), log('', PUSH)]), 'pain'); // another exercise says nothing about it
+  assert.equal(openConcern(squat, [log('knee pain'), log('', SQUAT, { eased, sets: sets([3]) })]), 'pain'); // not all done
+  assert.equal(openConcern(squat, [log('knee pain'), log('', SQUAT, { eased, sets: sets([3, 3]) })]), null);
+  assert.equal(openConcern(squat, [log('knee pain'), log('knee pain is gone')]), null);
+  assert.equal(openConcern(ex(), [log('cold and cough')]), 'unwell');
+  assert.equal(openConcern(ex(), [log('cold and cough'), log('felt fine')]), null);
+});
+
+test('the next session is easier in the way that was announced, and says why', () => {
+  const push = easedLoad(ex({ targetSets: 3, targetReps: 10 }), 'pain', [ex()]);
+  assert.deepEqual([push.exercise.exerciseName, push.exercise.targetSets, push.exercise.targetReps, push.eased.from], ['Incline Push-Ups (Hands Elevated)', 2, 8, PUSH]);
+  assert.match(push.eased.note, /pain or an injury.*comes back/);
+  const ill = easedLoad(ex({ targetSets: 3, targetReps: 10 }), 'unwell', [ex()]);
+  assert.deepEqual([ill.exercise.exerciseName, ill.exercise.targetSets, ill.exercise.targetReps], [PUSH, 2, 5]);
+  const press = ex({ exerciseName: 'Dumbbell Floor Press', equipment: 'dumbbell', targetReps: 10, suggestedWeightKg: 14 });
+  assert.equal(easedLoad(press, 'pain', [press], [8, 10, 14]).exercise.suggestedWeightKg, 8);
+  assert.equal(easedLoad(press, 'pain', [press]).exercise.suggestedWeightKg, 9.5);
+});
+
+test('an eased session never changes the normal target; it comes back when all of it was done', () => {
+  const plan: any = { schedule: [{ dayNumber: 1, dayName: 'Monday', isRestDay: false, exercises: [ex({ targetSets: 3, targetReps: 10 })] }], dailyAdaptations: [] };
+  const run = (reps: number[]) => progressFromSession(plan, { date: '2026-03-04', exercises: [{ exerciseName: 'Incline Push-Ups (Hands Elevated)', eased: { from: PUSH, sets: 2, reps: 8, note: '' }, sets: sets(reps) }] }, { apply: true });
+  for (const [reps, text] of [[[8, 8], /normal one is back: 3 x 10/], [[8], /stays easy too/]] as Array<[number[], RegExp]>) {
+    const { schedule, adaptations } = run(reps);
+    assert.deepEqual([schedule[0].exercises[0].exerciseName, schedule[0].exercises[0].targetSets, schedule[0].exercises[0].targetReps], [PUSH, 3, 10]);
+    assert.match(adaptations[0].reason, text);
+  }
 });

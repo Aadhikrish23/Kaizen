@@ -1,20 +1,12 @@
 import { test, expect } from '@playwright/test';
-import * as fs from 'fs';
-import * as path from 'path';
 
 test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
   const timestamp = Date.now();
   const email = `sleep_test_${timestamp}@kaizen.com`;
   const password = 'Password123!';
 
-  test('Sidebar has Sleep Cycle and removes Scale Weight, Quick Weigh-In works, and Sleep Tracker logs ultradian cycles', async ({ page }) => {
+  test('Sidebar has Sleep Cycle and removes Scale Weight, Quick Weigh-In works, and Sleep Tracker logs ultradian cycles', async ({ page }, testInfo) => {
     test.setTimeout(120000);
-
-    const screenshotsDir = path.join(__dirname, '..', 'screenshots');
-    if (!fs.existsSync(screenshotsDir)) {
-      fs.mkdirSync(screenshotsDir, { recursive: true });
-    }
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register and navigate to dashboard
     console.log('[1/6] Registering fresh user...');
@@ -80,11 +72,8 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await expect(page.locator('text=Typical Target').first()).toBeVisible();
 
     // Take screenshot 23_sleep_cycle_tracker
-    const sleepShot = path.join(screenshotsDir, '23_sleep_cycle_tracker.png');
+    const sleepShot = testInfo.outputPath('23_sleep_cycle_tracker.png');
     await page.screenshot({ path: sleepShot, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(sleepShot, path.join(artifactDir, '23_sleep_cycle_tracker.png'));
-    }
     console.log('Saved 23_sleep_cycle_tracker.png');
 
     // 4. Return to Dashboard and Verify Pillars
@@ -98,11 +87,8 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     // Verify Scale Weight tile exists on dashboard
     await expect(page.locator('text=Scale Weight').first()).toBeVisible();
 
-    const dashShot = path.join(screenshotsDir, '24_dashboard_sleep_and_weight_tiles.png');
+    const dashShot = testInfo.outputPath('24_dashboard_sleep_and_weight_tiles.png');
     await page.screenshot({ path: dashShot, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(dashShot, path.join(artifactDir, '24_dashboard_sleep_and_weight_tiles.png'));
-    }
     console.log('Saved 24_dashboard_sleep_and_weight_tiles.png');
 
     // 5. Test Quick Weigh-In Modal from Dashboard
@@ -127,11 +113,8 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
 
     await page.fill('#weigh-in-notes', 'Fasted morning weigh-in');
 
-    const modalShot = path.join(screenshotsDir, '25_quick_weigh_in_modal.png');
+    const modalShot = testInfo.outputPath('25_quick_weigh_in_modal.png');
     await page.screenshot({ path: modalShot });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(modalShot, path.join(artifactDir, '25_quick_weigh_in_modal.png'));
-    }
     console.log('Saved 25_quick_weigh_in_modal.png');
 
     // Submit modal
@@ -142,12 +125,12 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await expect(page.getByRole('heading', { name: 'Quick Weigh-In' })).not.toBeVisible();
     await expect(page.locator('text=74.5').first()).toBeVisible({ timeout: 10000 });
 
-    // 6. Test Profile Settings Body Composition section
+    // 6. Test the body section of the profile
     console.log('[6/6] Navigating to Profile Settings...');
     await sidebar.locator('a[href="/settings/profile"]').click();
     await page.waitForTimeout(800);
 
-    await expect(page.locator('text=Body Composition & Scale Weight')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Body and weight')).toBeVisible({ timeout: 10000 });
     
     // Fill in Height, Current Weight, & Target Weight to trigger live BMI calculation
     await page.fill('input[placeholder="175"]', '178');
@@ -157,11 +140,8 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
 
     await expect(page.locator('text=Body mass index (BMI, weight for your height)')).toBeVisible({ timeout: 5000 });
 
-    const profileShot = path.join(screenshotsDir, '26_profile_settings_body_composition.png');
+    const profileShot = testInfo.outputPath('26_profile_settings_body_composition.png');
     await page.screenshot({ path: profileShot, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(profileShot, path.join(artifactDir, '26_profile_settings_body_composition.png'));
-    }
     console.log('Saved 26_profile_settings_body_composition.png');
   });
 });

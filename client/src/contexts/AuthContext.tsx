@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { clearApiCache, claimApiCache } from '../offline/apiCache';
+import { removeSetup } from '../features/onboarding/draft';
 import { browserTimezone } from '../utils/date';
 import { SESSION_EXPIRED_EVENT, endsSession, shouldClearQueryCache } from './sessionCache';
 
@@ -155,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await switchCaches(null);
       setAccessToken(null);
       localStorage.removeItem('kaizen_access_token');
+      removeSetup(sessionStorage, user?.id);
       setUser(null);
     }
   };

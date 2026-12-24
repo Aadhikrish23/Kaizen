@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { pickAllowed } from '../../utils/pickAllowed';
 import { MEASUREMENT_KEYS } from './measurement.schema';
+import { AppError } from '../../middleware/errorHandler';
 import * as measurementService from './measurement.service';
 
 export const getMeasurements = async (req: Request, res: Response, next: NextFunction) => {
@@ -42,6 +43,18 @@ export const upsertMeasurement = async (req: Request, res: Response, next: NextF
       success: true,
       data: measurement
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteMeasurement = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    // @ts-ignore
+    const userId = req.user._id;
+    const deleted = await measurementService.deleteMeasurement(req.params.id, userId);
+    if (!deleted) throw new AppError(404, 'NOT_FOUND', 'Measurement not found');
+    res.status(200).json({ success: true, data: { id: req.params.id, deleted } });
   } catch (error) {
     next(error);
   }

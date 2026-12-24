@@ -17,6 +17,7 @@ import { GamificationCard } from './GamificationCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQueueItems } from '../../offline/online';
 import { waitingFor, withWaitingMeals } from '../../offline/pending';
+import { minutesAsleep } from '../sleep/week';
 import { computeReadiness, READINESS_LABELS } from './readiness';
 
 interface DashboardOverviewProps {
@@ -50,6 +51,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
   const bodyMetrics = summary?.bodyMetrics;
   const strength = summary?.strength;
   const sleep = summary?.sleep;
+
+  const waitingNight = waitingFor(queue, user?.id, 'sleep', currentDate).pop()?.body;
+  const slept = waitingNight ? minutesAsleep(String(waitingNight.bedtime), String(waitingNight.wakeTime)) : sleep?.logged ? sleep.durationMinutes : null;
+  const sleptText = slept === null ? null : `${Math.floor(slept / 60)}h ${slept % 60}m`;
 
   const readiness = computeReadiness({ nutrition, hydration, strength, sleep });
 
@@ -95,8 +100,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
               <span className="w-1.5 h-1.5 rounded-full bg-current inline-block mr-1"></span>
               {!strength?.workoutCompleted ? 'Session Pending' : (strength.plannedExercisesCount ?? 0) > strength.exercisesCount ? 'Session partly done' : 'Session Complete'}
             </Badge>
-            <Badge variant={sleep?.logged ? 'indigo' : 'neutral'} size="md">
-              {sleep?.logged ? `Rest: ${Math.floor(sleep.durationMinutes / 60)}h ${sleep.durationMinutes % 60}m` : 'Sleep Unlogged'}
+            <Badge variant={sleptText ? 'indigo' : 'neutral'} size="md">
+              {sleptText ? `Rest: ${sleptText}` : 'Sleep Unlogged'}
             </Badge>
             <Button
               variant="secondary"
@@ -222,7 +227,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 4: Sleep Cycle & Circadian Reset */}
         <Card
           title="Sleep"
-          subtitle={sleep?.logged ? `${Math.floor(sleep.durationMinutes / 60)}h ${sleep.durationMinutes % 60}m recorded` : 'No sleep logged yet'}
+          subtitle={sleptText ? `${sleptText} recorded` : 'No sleep logged yet'}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('sleep')} className="text-indigo-400 hover:text-indigo-300">
               Track <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -233,13 +238,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-mono font-bold text-indigo-400">
-                  {sleep?.logged ? `${Math.floor(sleep.durationMinutes / 60)}h ${sleep.durationMinutes % 60}m` : '--'}
+                  {sleptText ?? '--'}
                 </span>
               </div>
               <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>
-                  {sleep?.logged
+                  {waitingNight ? 'Waiting to be sent' : sleep?.logged
                     ? `Sleep score ${sleep.recoveryScore} of 100`
                     : 'Goal: about 8 hours'}
                 </span>

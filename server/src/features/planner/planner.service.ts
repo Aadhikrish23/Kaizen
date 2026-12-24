@@ -1,4 +1,5 @@
 import { todayForUser } from '../../utils/userTimezone';
+import { addDaysTz } from '../../utils/dates';
 
 import { exerciseScope } from '../search/search.query';
 import {
@@ -30,6 +31,7 @@ import { resolveSwapLoad, applyCalibratedWeight } from './engine/swapCalibration
 import { evaluateSessionAdaptations, pickLogForDate } from './engine/adaptationEvaluator';
 import { progressFromSession } from './engine/bodyweightAdaptation';
 import { ruleFromNotes } from './engine/painRules';
+import { easedLoad, openConcern, type ConcernLog } from './engine/easedSession';
 
 export const DEFAULT_PREFERENCES: IPlannerPreferences = {
   daysPerWeek: 3,
@@ -281,7 +283,7 @@ export const adaptPlanDaily = async (
   const adaptations: IDailyAdaptation[] = [];
   const rule = ruleFromNotes(logForDate.notes);
 
-  for (const item of evaluateSessionAdaptations(plan.schedule, logForDate.exercises as any, profile)) {
+  for (const item of evaluateSessionAdaptations(plan.schedule, (logForDate.exercises as any[]).filter((e) => !e.eased), profile)) {
     const { exerciseName, matchedPlanEx, recommendation, avgLoggedRpe } = item;
     if (matchedPlanEx.equipment === 'bodyweight') continue; // judged by progressFromSession above
     if (rule?.affects(matchedPlanEx) && recommendation.type !== 'deload') continue; // the note mentions pain there
@@ -395,7 +397,17 @@ export const activatePlannedDay = async (
 
   const workoutDate = targetDate || await todayForUser(userId);
 
-  const exercises = plannedDay.exercises.map(ex => {
+  // After a note about pain or illness the exercises it is about are loaded easier, until a later session went well
+  const recent = (await prisma.workoutLog.findMany({
+    where: { userId, date: { lt: workoutDate, gte: addDaysTz(workoutDate, -60) } }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }], select: { exercises: true, notes: true },
+  })) as unknown as ConcernLog[];
+  const concerns = plannedDay.exercises.map((ex) => openConcern(ex, recent));
+  const dumbbellsKg = concerns.some(Boolean) ? buildEquipmentProfile((await getUserInventory(userId))?.equipment || []).availableDumbbellWeightsKg : [];
+
+  const exercises = plannedDay.exercises.map((planned, index) => {
+    const concern = concerns[index];
+    const easier = concern ? easedLoad(planned, concern, plannedDay.exercises, dumbbellsKg) : null;
+    const ex = easier?.exercise ?? planned;
     const sets = [];
     for (let i = 1; i <= ex.targetSets; i++) {
       sets.push({
@@ -412,6 +424,7 @@ export const activatePlannedDay = async (
       exerciseName: ex.exerciseName,
       targetMuscle: ex.targetMuscle,
       ...(ex.repUnit === 'seconds' ? { repUnit: 'seconds' as const } : {}),
+      ...(easier ? { eased: easier.eased } : {}),
       sets,
     };
   });

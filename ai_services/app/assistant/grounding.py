@@ -6,6 +6,7 @@ one); foods and exercises must be ones they named; relative dates and meal types
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
+from ..services.food_match import spoken_fractions
 from .models import Intent
 from .text import is_question_only, mentions_number, meal_type_from, parse_clock, words_present
 
@@ -23,7 +24,7 @@ _CLOCK_IN_TEXT = re.compile(r"(?<![\w:])(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\
 
 def water_amounts(message: str) -> List[float]:
     out: List[float] = []
-    for m in _WATER_AMOUNT_RE.finditer(message):
+    for m in _WATER_AMOUNT_RE.finditer(spoken_fractions(message)):
         raw, unit = m.group(1).lower(), m.group(2).lower()
         n = _WORD_NUM.get(raw)
         if n is None:

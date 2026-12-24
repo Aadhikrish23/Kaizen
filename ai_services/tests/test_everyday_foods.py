@@ -45,6 +45,12 @@ class EverydayFoods(unittest.TestCase):
             self.assertEqual(len({p["id"] for p in picks}), 5)
         self.assertEqual([p.get("everyday", False) for p in suggest(900, 3)], [True, True, False])
 
+    def test_the_cheapest_staples_are_among_the_suggestions(self):
+        names = [p["name"] for p in suggest(1200, 8)]
+        self.assertEqual(len(names), 8)
+        for staple in ("Egg", "Milk", "Banana"):
+            self.assertTrue(any(n.startswith(staple) for n in names[:5]), f"{staple}: {names}")
+
     def test_portions_are_scaled_from_the_stored_values(self):
         by_name = {f["name"]: f for f in seed_foods()}
         lentils = everyday_candidate(by_name["Lentils (Cooked)"])

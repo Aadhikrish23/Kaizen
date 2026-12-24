@@ -22,6 +22,8 @@ const workoutExerciseSchema = z.object({
   exerciseName: text('Exercise name', 200),
   targetMuscle: text('Target muscle', 100),
   repUnit: z.enum(['reps', 'seconds']).optional(), // timed exercises keep their seconds in `reps`
+  // Set when the planned exercise was loaded easier after a note about pain or illness: what it stands for and what was asked
+  eased: z.object({ from: text('Exercise name', 200), sets: z.number().int().min(1).max(LIMITS.setsPerExercise), reps: amount('Reps', LIMITS.reps), note: z.string().max(500) }).optional(),
   sets: z.array(workoutSetSchema).max(LIMITS.setsPerExercise, `An exercise can have at most ${LIMITS.setsPerExercise} sets`)
 });
 

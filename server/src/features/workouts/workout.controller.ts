@@ -4,6 +4,7 @@ import * as workoutService from './workout.service';
 import { SuccessResponse } from '../../types/api';
 import { AppError } from '../../middleware/errorHandler';
 import { symptomReply } from '../ai/symptoms';
+import { ruleFromNotes } from '../planner/engine/painRules';
 
 export const getSchedule = asyncHandler(async (req: Request, res: Response) => {
   // @ts-ignore
@@ -34,7 +35,7 @@ export const createWorkout = asyncHandler(async (req: Request, res: Response) =>
   const userId = req.user.id;
   const saved = await workoutService.createOrUpdateWorkout({ ...req.body, userId });
   // A note such as "knee pain, had to stop" gets the same fixed answer as in the advisor
-  const safetyNotice = symptomReply(String(req.body.notes ?? ''));
+  const safetyNotice = ruleFromNotes(req.body.notes) && symptomReply(String(req.body.notes));
   const data = safetyNotice ? { ...saved, safetyNotice } : saved;
 
   const response: SuccessResponse<typeof data> = {

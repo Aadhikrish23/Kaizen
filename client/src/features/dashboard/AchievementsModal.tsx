@@ -1,4 +1,5 @@
 import React from 'react';
+import { showDate } from '../../utils/date';
 import { Lock, Trophy, X } from 'lucide-react';
 import { AchievementStatus } from '../../services/gamificationService';
 
@@ -23,7 +24,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({ achievemen
                 {a.title}
               </span>
               <span className="text-xs font-mono text-kaizen-subtle">
-                {a.unlocked ? (a.unlockedAt ? new Date(a.unlockedAt).toLocaleDateString() : 'Unlocked') : `${a.progress} / ${a.target}`}
+                {a.unlocked ? (a.unlockedAt ? showDate(a.unlockedAt) : 'Unlocked') : `${a.progress} / ${a.target}`}
               </span>
             </div>
             <p className="text-xs text-kaizen-subtle mt-0.5">{a.description}</p>

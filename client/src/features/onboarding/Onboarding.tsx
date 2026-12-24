@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../api/client';
 import { bodyProblem, dobProblem, lowestHealthyWeightKg, rangeProblem, weightLossProblem } from '../../utils/bodyChecks';
+import { readSetup, removeSetup, writeSetup } from './draft';
 
 interface FormData {
   name: string;
@@ -29,9 +30,9 @@ interface TdeeResult {
 }
 
 const GOALS = [
-  { id: 'lose_weight', label: 'Lose Weight', desc: 'Reduce body fat, calorie deficit' },
+  { id: 'lose_weight', label: 'Lose Weight', desc: 'Eat a little less than you burn' },
   { id: 'maintain_weight', label: 'Maintain Weight', desc: 'Stay at current weight, eat the calories you burn' },
-  { id: 'gain_weight', label: 'Gain Weight', desc: 'Build muscle, calorie surplus' },
+  { id: 'gain_weight', label: 'Gain Weight', desc: 'Build muscle, eat a little more than you burn' },
 ] as const;
 
 const ACTIVITY_LEVELS = [
@@ -45,8 +46,9 @@ const ACTIVITY_LEVELS = [
 export const Onboarding: React.FC = () => {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
-  const [step, setStep] = useState(1);
-  const [tdee, setTdee] = useState<TdeeResult | null>(null);
+  const [kept] = useState(() => readSetup(sessionStorage, user?.id, 5)); // what was answered before a reload
+  const [step, setStep] = useState(kept?.step ?? 1);
+  const [tdee, setTdee] = useState<TdeeResult | null>((kept?.tdee as TdeeResult | null) ?? null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -62,7 +64,12 @@ export const Onboarding: React.FC = () => {
     calorieDailyTarget: '',
     proteinDailyTargetG: '',
     waterDailyTargetMl: '2500',
+    ...kept?.form,
   });
+
+  React.useEffect(() => {
+    if (!user?.onboardingComplete) writeSetup(sessionStorage, user?.id, { step, form: { ...form }, tdee });
+  }, [user?.id, user?.onboardingComplete, step, form, tdee]);
 
   const set = (field: keyof FormData, value: string) => {
     setError('');
@@ -144,6 +151,7 @@ export const Onboarding: React.FC = () => {
     setIsLoading(true);
     try {
       await apiClient.patch('/profile', { onboardingComplete: true });
+      removeSetup(sessionStorage, user?.id);
       updateUser({ onboardingComplete: true });
       navigate('/dashboard');
     } catch (err) {
@@ -170,6 +178,7 @@ export const Onboarding: React.FC = () => {
         waterDailyTargetMl: Number(form.waterDailyTargetMl),
       };
       await apiClient.post('/profile/onboarding', payload);
+      removeSetup(sessionStorage, user?.id);
       updateUser({ ...payload, onboardingComplete: true } as Parameters<typeof updateUser>[0]);
       navigate('/dashboard');
     } catch (err) {
@@ -246,7 +255,7 @@ export const Onboarding: React.FC = () => {
           {/* Step 1 — Personal */}
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-sm font-mono uppercase tracking-wider text-emerald-400 font-semibold">Personal Baselines</h2>
+              <h2 className="text-sm font-mono uppercase tracking-wider text-emerald-400 font-semibold">The basics</h2>
               <Input
                 label="Full Name"
                 type="text"
@@ -353,7 +362,7 @@ export const Onboarding: React.FC = () => {
               ))}
               {tdee && (
                 <div className="mt-3 p-3 rounded-lg bg-kaizen-bg border border-kaizen-border">
-                  <p className="text-xs text-kaizen-muted mb-1">Estimated daily energy expenditure</p>
+                  <p className="text-xs text-kaizen-muted mb-1">Estimated calories you burn</p>
                   <p className="font-mono text-lg font-semibold text-emerald-400">{tdee.tdee.toLocaleString()} kcal burned per day</p>
                   <p className="font-mono text-sm text-kaizen-muted">{tdee.recommendedCalories.toLocaleString()} kcal recommended target</p>
                 </div>

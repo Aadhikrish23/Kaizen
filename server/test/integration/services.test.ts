@@ -171,7 +171,7 @@ test('meals, sleep, measurements, workouts feed the daily summary, analytics and
 test('profile and goals: changing the goal writes history; progress and recipes round-trip', { skip }, async () => {
   const u = await register('goals');
   const future = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
-  const p: any = await profile.updateProfile(u, { goal: 'lose_weight', targetWeightKg: 70, targetDate: future, currentWeightKg: 80, heightCm: 180 });
+  const p: any = await profile.updateProfile(u, { goal: 'lose_weight', targetWeightKg: 70, targetDate: future, currentWeightKg: 80, heightCm: 180, dob: '1990-01-01', gender: 'male' });
   assert.equal(p.goal, 'lose_weight');
   assert.ok(!('passwordHash' in p));
   const hist = await goals.getGoalHistory(u);
@@ -396,6 +396,45 @@ test('sleep saved without a rating is "not rated", a rating is kept until it is 
   assert.equal((await sleep.upsertSleepLog({ ...night, quality: 2 })).quality, 2);
   assert.equal((await sleep.upsertSleepLog({ ...night, bedtime: '22:30' })).quality, 2);
   assert.equal((await sleep.upsertSleepLog({ ...night, quality: 0 })).quality, 0);
+});
+
+test('rating a night well never costs points', () => {
+  for (const minutes of [240, 400, 480, 600]) {
+    const unrated = sleep.calculateRecoveryScore(minutes, 0);
+    for (const q of [4, 5]) assert.ok(sleep.calculateRecoveryScore(minutes, q) >= unrated, `${minutes} min, rated ${q}`);
+    for (const q of [2, 3, 4, 5]) assert.ok(sleep.calculateRecoveryScore(minutes, q) >= sleep.calculateRecoveryScore(minutes, q - 1));
+  }
+});
+
+test('measurements can be deleted by their owner only', { skip }, async () => {
+  const u = await register('measure');
+  const other = await register('measureother');
+  const m: any = await measurements.upsertMeasurement(u, TODAY, { waistCm: 80 });
+  assert.equal(await measurements.deleteMeasurement(m._id, other), null);
+  assert.equal((await measurements.getMeasurementsByUser(u)).length, 1);
+  assert.equal((await measurements.deleteMeasurement(m._id, u)).waistCm, 80);
+  assert.deepEqual(await measurements.getMeasurementsByUser(u), []);
+});
+
+test('the session after a pain note is loaded easier, and the normal one comes back after it went well', { skip }, async () => {
+  const u = await register('eased');
+  const SQUAT = 'Dumbbell Goblet Squat', PRESS = 'Dumbbell Floor Press';
+  const planned = (exerciseName: string, targetMuscle: string): any => ({ exerciseName, targetMuscle, equipment: 'dumbbell', targetSets: 3, targetReps: 10, suggestedWeightKg: 14, restSeconds: 60 });
+  await savePlan(newPlan({ userId: u, preferences: planner.DEFAULT_PREFERENCES, dailyAdaptations: [], schedule: [{ dayNumber: 1, dayName: 'Monday', isRestDay: false, title: 'A', focus: '', targetMuscles: [], estimatedDurationMinutes: 30, exercises: [planned(SQUAT, 'legs'), planned(PRESS, 'chest')] }] } as any));
+  await prisma.userInventory.upsert({ where: { userId: u }, create: { userId: u, equipment: [{ type: 'dumbbell', name: 'Dumbbells', id: 'db1', availableWeightsKg: [8, 10, 14] }] as any, confirmed: true, workingWeights: [] }, update: {} });
+  const load = async (date: string): Promise<any[]> => { await planner.activatePlannedDay(u, 1, date); return (await prisma.workoutLog.findFirst({ where: { userId: u, date } }))!.exercises as any[]; };
+  const finish = (date: string, exercises: any[], notes = '') => workouts.createOrUpdateWorkout({ userId: u, date, splitName: 'A', notes, exercises: exercises.map((e) => ({ ...e, sets: e.sets.map((x: any) => ({ ...x, completed: true })) })) });
+  const shape = (exercises: any[]) => exercises.map((e) => [e.exerciseName, e.sets.length, e.sets[0].reps, e.sets[0].weightKg, !!e.eased]);
+  const normal = [[SQUAT, 3, 10, 14, false], [PRESS, 3, 10, 14, false]];
+
+  const first = await load('2026-03-02');
+  assert.deepEqual(shape(first), normal);
+  await finish('2026-03-02', first, 'twisted my ankle on the stairs');
+  const second = await load('2026-03-04');
+  assert.deepEqual(shape(second), [[SQUAT, 2, 5, 8, true], normal[1]]);
+  assert.match(second[0].eased.note, /noted pain or an injury.*comes back/);
+  await finish('2026-03-04', second);
+  assert.deepEqual(shape(await load('2026-03-06')), normal);
 });
 
 test('Analytics and Reports give the same averages for the same week', { skip }, async () => {

@@ -2,13 +2,9 @@ import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Trophy } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
-import { parseLocalDate } from '../../utils/date';
+import { showDate, showDay } from '../../utils/date';
 import { ExerciseProgress } from '../../types';
 
-const shortDate = (date: string) => {
-  const d = parseLocalDate(date);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-};
 
 /** Repetitions or seconds per exercise over time, so training without weights shows progress too. */
 export const ExerciseProgressCard: React.FC<{ progress: ExerciseProgress[] }> = ({ progress }) => {
@@ -26,7 +22,7 @@ export const ExerciseProgressCard: React.FC<{ progress: ExerciseProgress[] }> = 
   const unit = item.unit === 'seconds' ? 's' : 'reps';
   const first = item.sessions[0];
   const last = item.sessions[item.sessions.length - 1];
-  const chart = item.sessions.map((s) => ({ ...s, displayDate: shortDate(s.date) }));
+  const chart = item.sessions.map((s) => ({ ...s, displayDate: showDay(s.date) }));
 
   return (
     <Card title="Progress per exercise" subtitle="Repetitions, seconds and your best sets, from ticked sets only" className="card-sheen shadow-subtle">
@@ -49,7 +45,7 @@ export const ExerciseProgressCard: React.FC<{ progress: ExerciseProgress[] }> = 
       <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-kaizen-text">
         <p className="flex items-center gap-1.5">
           <Trophy className="w-4 h-4 text-amber-400" /> Best set: <strong className="font-mono">{item.best} {unit}</strong>
-          <span className="text-kaizen-muted">on {shortDate(item.bestDate)}</span>
+          <span className="text-kaizen-muted">on {showDate(item.bestDate)}</span>
         </p>
         <p>Last time: <strong className="font-mono">{last.total} {unit}</strong> <span className="text-kaizen-muted">in {last.sets} set{last.sets === 1 ? '' : 's'}</span></p>
         {item.sessions.length > 1 && (

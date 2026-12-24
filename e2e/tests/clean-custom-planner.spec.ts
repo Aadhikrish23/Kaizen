@@ -1,15 +1,12 @@
 import { test, expect } from '@playwright/test';
-import * as path from 'path';
 
 test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => {
   const timestamp = Date.now();
   const email = `clean_planner_${timestamp}@kaizen.com`;
   const password = 'Password123!';
 
-  test('User can create a custom routine from scratch, manage exercises, and load it in 1-click to Workout Tracker with zero AI slop', async ({ page }) => {
+  test('User can create a custom routine from scratch, manage exercises, and load it in 1-click to Workout Tracker with zero AI slop', async ({ page }, testInfo) => {
     test.setTimeout(90000);
-
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register fresh user
     console.log('[1/7] Registering fresh user...');
@@ -50,7 +47,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     expect(await adaptationStatus.count()).toBe(0);
 
     // Screenshot: Clean Workout Planner view
-    await page.screenshot({ path: path.join(artifactDir, '27_clean_workout_planner.png') });
+    await page.screenshot({ path: testInfo.outputPath('27_clean_workout_planner.png') });
     console.log('Saved 27_clean_workout_planner.png');
 
     // 4. Open Custom Plan Builder Modal
@@ -73,7 +70,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await page.waitForTimeout(300);
 
     // Screenshot: Custom Plan Builder Modal
-    await page.screenshot({ path: path.join(artifactDir, '28_custom_plan_builder.png') });
+    await page.screenshot({ path: testInfo.outputPath('28_custom_plan_builder.png') });
     console.log('Saved 28_custom_plan_builder.png');
 
     // Save the custom plan
@@ -114,7 +111,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await expect(addModal).not.toBeVisible({ timeout: 5000 });
 
     // Screenshot: Active Day with Compact Exercises
-    await page.screenshot({ path: path.join(artifactDir, '29_active_day_compact_exercises.png') });
+    await page.screenshot({ path: testInfo.outputPath('29_active_day_compact_exercises.png') });
     console.log('Saved 29_active_day_compact_exercises.png');
 
     // 6. Test 1-Click Load into Workout Tracker
@@ -148,7 +145,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await expect(page.locator('text=Workout session recorded successfully!')).toBeVisible({ timeout: 10000 });
 
     // Screenshot: Workout Tracker with populated routine
-    await page.screenshot({ path: path.join(artifactDir, '30_workout_tracker_populated.png') });
+    await page.screenshot({ path: testInfo.outputPath('30_workout_tracker_populated.png') });
     console.log('Saved 30_workout_tracker_populated.png');
 
     // Test Clear Session button
@@ -161,16 +158,14 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
 
     // Verify session exercises are cleared and empty state displays
     await expect(page.locator('text=No exercises added to this session yet')).toBeVisible({ timeout: 5000 });
-    await page.screenshot({ path: path.join(artifactDir, '34_workout_session_cleared.png') });
+    await page.screenshot({ path: testInfo.outputPath('34_workout_session_cleared.png') });
     console.log('Saved 34_workout_session_cleared.png');
 
     console.log('[7/7] All tests completed successfully!');
   });
 
-  test('Exercise side panel synchronizes with TARGET FOCUS field, supports real-time search, and custom plan can be edited and deleted', async ({ page }) => {
+  test('Exercise side panel synchronizes with TARGET FOCUS field, supports real-time search, and custom plan can be edited and deleted', async ({ page }, testInfo) => {
     test.setTimeout(90000);
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
-
     // 1. Register fresh user
     console.log('[1/6] Registering fresh user for sync and edit testing...');
     await page.goto('http://localhost:5173/register');
@@ -246,7 +241,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await planNameInput.fill('Legs & Strength Custom Routine');
 
     // Screenshot: Custom builder with focus filtering and search
-    await page.screenshot({ path: path.join(artifactDir, '31_target_focus_search_and_edit_plan.png') });
+    await page.screenshot({ path: testInfo.outputPath('31_target_focus_search_and_edit_plan.png') });
     console.log('Saved 31_target_focus_search_and_edit_plan.png');
 
     const saveBtn = builderModal.locator('button:has-text("Save Custom Plan")');
@@ -287,7 +282,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await page.waitForTimeout(400);
 
     // Screenshot: Clean 3 top header buttons and schedule pane with edit/delete controls
-    await page.screenshot({ path: path.join(artifactDir, '32_clean_three_buttons_and_schedule_pane_edit.png') });
+    await page.screenshot({ path: testInfo.outputPath('32_clean_three_buttons_and_schedule_pane_edit.png') });
     console.log('Saved 32_clean_three_buttons_and_schedule_pane_edit.png');
 
     // 7. Test Delete / Reset Routine from Schedule Pane
@@ -310,10 +305,8 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     console.log('3-button top header, schedule pane edit and delete flows verified successfully!');
   });
 
-  test('User can use target focus chips, adjust sets/reps/weight inputs, and toggle inventory-friendly exercises in Custom Plan Builder', async ({ page }) => {
+  test('User can use target focus chips, adjust sets/reps/weight inputs, and toggle inventory-friendly exercises in Custom Plan Builder', async ({ page }, testInfo) => {
     test.setTimeout(90000);
-
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register fresh user
     const testUserEmail = `custom_chips_${Date.now()}@kaizen.com`;
@@ -398,7 +391,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await expect(weightInput).toHaveValue('32.5');
 
     // 7. Capture visual proof screenshot
-    await page.screenshot({ path: path.join(artifactDir, '33_focus_chips_weight_reps_and_inventory_friendly.png') });
+    await page.screenshot({ path: testInfo.outputPath('33_focus_chips_weight_reps_and_inventory_friendly.png') });
     console.log('Saved 33_focus_chips_weight_reps_and_inventory_friendly.png');
 
     // 8. Save the custom plan

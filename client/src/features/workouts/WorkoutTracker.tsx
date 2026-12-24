@@ -28,7 +28,7 @@ interface WorkoutTrackerProps {
 export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onUpdate, onNavigateToPlanner }) => {
   const { data: workoutData, isLoading: loadingWorkout, isFetching: fetchingWorkout, error: workoutError, refetch: refetchWorkout } = useWorkoutLogs(currentDate);
   const { data: recentWorkouts } = useRecentWorkouts();
-  const { data: catalogData, isLoading: loadingCatalog } = useExercises();
+  const { data: catalogData, isLoading: loadingCatalog, isFetching: fetchingCatalog, error: catalogError, refetch: refetchCatalog } = useExercises();
   const { data: inventory } = useInventory();
   const { data: userPlan, isPending: planPending } = useUserPlan();
   const { data: scheduleData, isLoading: loadingSchedule } = useSplitSchedule(currentDate, !planPending);
@@ -167,7 +167,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
     writeDraft(localStorage, userId, currentDate, { splitName: selectedSplitName, exercises: activeExercises, duration, notes, baseUpdatedAt: base.current });
   }, [dirty, activeExercises, selectedSplitName, duration, notes, currentDate, userId]);
 
-  const isLoading = loadingSchedule || loadingWorkout || loadingCatalog;
+  // The exercise list is not waited for: today's sets can be logged without it
+  const isLoading = loadingSchedule || loadingWorkout;
 
   // Never show (or save) one day's exercises under another day's date while that day is loading
   if (loadingWorkout || (isLoading && !currentWorkout && activeExercises.length === 0)) {
@@ -200,7 +201,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       exerciseName: exercise.name,
       targetMuscle: exercise.targetMuscle,
       ...(isTimed({ exerciseName: exercise.name }) ? { repUnit: 'seconds' as const } : {}),
-      sets: [1, 2, 3].map((setNumber) => ({ setNumber, weightKg: initialWeight, reps, rpe: 8, completed: false }))
+      sets: [1, 2, 3].map((setNumber) => ({ setNumber, weightKg: initialWeight, reps, completed: false }))
     };
     editExercises([...activeExercises, newEx]);
   };
@@ -260,14 +261,14 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   const handleAddSet = (exerciseIndex: number) =>
     editExercises(changeSets(exerciseIndex, (sets) => {
       const prevSet = sets[sets.length - 1];
-      return [...sets, { setNumber: 0, weightKg: prevSet?.weightKg ?? 0, reps: prevSet?.reps ?? 10, rpe: prevSet?.rpe || 8, completed: false }];
+      return [...sets, { setNumber: 0, weightKg: prevSet?.weightKg ?? 0, reps: prevSet?.reps ?? 10, completed: false }];
     }));
 
   const handleSetChange = (
     exerciseIndex: number,
     setIndex: number,
     field: 'weightKg' | 'reps' | 'rpe' | 'completed',
-    value: number | boolean
+    value: number | boolean | undefined
   ) => editExercises(changeSets(exerciseIndex, (sets) => sets.map((x, i) => (i === setIndex ? { ...x, [field]: value } : x))));
 
   const handleRemoveSet = (exerciseIndex: number, setIndex: number) =>
@@ -354,7 +355,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   const beforeStart = totals.sets === 0;
   const daysAway = beforeStart && Array.isArray(recentWorkouts) ? daysSinceTraining(recentWorkouts, currentDate) : null;
   const welcome = welcomeBack(daysAway);
-  const reminder = beforeStart ? carefulReminder(userPlan?.dailyAdaptations ?? [], (activeExercises.length ? activeExercises : todayPlannedDay?.exercises ?? []).map((e: { exerciseName: string }) => e.exerciseName), currentDate) : '';
+  const reminder = beforeStart ? carefulReminder(userPlan?.dailyAdaptations ?? [], (activeExercises.length ? activeExercises : todayPlannedDay?.exercises ?? []).map((e: Pick<WorkoutExercise, 'exerciseName' | 'eased'>) => e.eased?.from ?? e.exerciseName), currentDate) : '';
   const canHalve = (daysAway ?? 0) >= LONG_BREAK_DAYS && activeExercises.some((e) => e.sets.length > 2);
   const blanks = blankTickedSets(activeExercises);
 
@@ -653,6 +654,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                   </p>
                 )}
 
+                {ex.eased && <p role="note" className="text-sm text-amber-100 bg-amber-500/10 border border-amber-500/30 rounded-control p-3">{ex.eased.note}</p>}
+
                 {/* Set-by-Set Logging Table */}
                 <div className="overflow-x-auto">
                   <table className="w-full text-left font-mono text-xs">
@@ -703,8 +706,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                               min="1"
                               max="10"
                               step="0.5"
-                              value={set.rpe || 8}
-                              onChange={(e) => handleSetChange(exIndex, setIndex, 'rpe', parseFloat(e.target.value) || 8)}
+                              value={set.rpe ?? ''}
+                              onChange={(e) => handleSetChange(exIndex, setIndex, 'rpe', parseFloat(e.target.value) || undefined)}
                               aria-label={`Effort from 1 to 10, set ${set.setNumber} of ${ex.exerciseName}`}
                               className="w-11 sm:w-14 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
@@ -873,7 +876,11 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
               Only what I can do with my equipment
             </label>
             <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1 divide-y divide-kaizen-border/30">
-              {directory.length === 0 ? (
+              {!catalogData ? (
+                loadingCatalog
+                  ? <LoadingState message="Loading exercises..." />
+                  : <LoadFailed what="The exercise list" error={catalogError} onRetry={() => void refetchCatalog()} retrying={fetchingCatalog} />
+              ) : directory.length === 0 ? (
                 <div className="py-6 text-center text-xs text-kaizen-muted font-mono">
                   {exercisesCatalog.length === 0 ? 'No exercises in directory yet. Click "+ New" to add one.' : 'Nothing fits your equipment list. Untick the box above to see all exercises.'}
                 </div>

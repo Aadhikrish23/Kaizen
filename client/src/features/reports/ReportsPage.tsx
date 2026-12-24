@@ -4,7 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Adherence, ReportPeriod, useReport } from '../../services/reportService';
-import { parseLocalDate } from '../../utils/date';
+import { showDate, showDay } from '../../utils/date';
 
 const PERIODS: { id: ReportPeriod; label: string }[] = [
   { id: 'daily', label: 'Daily' },
@@ -59,7 +59,7 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
       ) : (
         <>
           <p className="text-xs font-mono text-kaizen-muted">
-            {data.startDate} to {data.endDate} | {data.daysWithData} of {data.daysInPeriod} day{data.daysInPeriod === 1 ? '' : 's'} with data
+            {showDate(data.startDate)}{data.endDate === data.startDate ? '' : ` to ${showDate(data.endDate)}`} | {data.daysWithData} of {data.daysInPeriod} day{data.daysInPeriod === 1 ? '' : 's'} with data
           </p>
 
           {!data.sufficient ? (
@@ -85,13 +85,14 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
                   sub={data.weight ? `${data.weight.firstKg} to ${data.weight.lastKg} kg` : 'needs two weigh-ins'}
                 />
               </div>
+              {(data.calories || data.protein || data.water) && <p className="text-xs text-kaizen-muted">The percentages use the targets you have now, also for days when your targets were different.</p>}
               {data.missing.length > 0 && <p className="text-xs font-mono text-kaizen-subtle">Nothing logged for: {data.missing.join(', ')}.</p>}
 
               {data.period !== 'daily' && data.calories && (
                 <Card title="Calories per day" subtitle="Days without logs are left empty">
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.days.map((d) => ({ label: `${parseLocalDate(d.date).getMonth() + 1}/${parseLocalDate(d.date).getDate()}`, calories: d.calories }))}>
+                      <BarChart data={data.days.map((d) => ({ label: showDay(d.date), calories: d.calories }))}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#2a2f3a" />
                         <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
                         <YAxis tick={{ fontSize: 10 }} />

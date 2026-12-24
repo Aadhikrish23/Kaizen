@@ -6,12 +6,15 @@ import { COMPREHENSIVE_EXERCISE_CATALOG } from './exerciseCatalog';
  * affected: staying at the same target costs nothing, a harder one for a sore joint can. Pure: no I/O.
  */
 
-const LOWER = /\b(?:knees?|legs?|thighs?|quads?|quadriceps|hamstrings?|cal(?:f|ves)|shins?|ankles?|foot|feet|toes?|heels?|hips?|groin|glutes?|achilles)\b/i;
+const LOWER = /\b(?:knees?|legs?|thighs?|quads?|quadriceps|hamstrings?|cal(?:f|ves)|shins?|ankles?|foot|feet|toes?|heels?|hips?|groin|glutes?|achilles|acl|mcl|meniscus)\b/i;
 const UPPER = /\b(?:shou?lders?|arms?|elbows?|wrists?|hands?|fingers?|thumbs?|biceps?|triceps?|forearms?|neck|traps?|rotator|collarbone|armpits?|ribs?)\b/i;
 const BACK = /\b(?:back|spine|spinal|lats?|tailbone|sciatica?)\b/i;
 const NOT_THE_BACK = /\b(?:came|come|coming|go|going|went|get|getting|got|cut|step(?:ped)?|welcome|am|i'?m)\s+back\b/ig;
 const CORE = /\b(?:abs?|abdomen|abdominals?|core|obliques?)\b/i;
 const EVERYWHERE = /\b(?:head|headaches?|stomach(?:aches?)?|whole body|full body|all over|everywhere|everything)\b/i;
+
+// "the knee pain is gone", "my sprained ankle has healed": said when it is over
+const OVER = /\b(?:pains?|injury|swelling|sprain|strain|fever|cold|cough|dizziness)\s+(?:(?:is|has|are|now|all|completely|fully|finally)\s+){0,3}(?:gone|healed|disappeared)\b|\b(?:sprained|twisted|injured|strained|pulled)\s+\w+\s+(?:is|has)\s+(?:(?:now|all|fully|completely)\s+){0,2}(?:healed|fine|ok(?:ay)?)\b/ig;
 
 const LEG_PATTERNS = new Set(['squat', 'hinge', 'lunge_single_leg', 'calf', 'conditioning_circuit', 'conditioning_hiit', 'conditioning_carry']);
 const PULLS_AND_PRESSES = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'rear_delt', 'shoulder_abduction', 'elbow_flexion', 'elbow_extension', 'anti_extension', 'conditioning_circuit', 'conditioning_hiit', 'conditioning_carry']);
@@ -26,7 +29,7 @@ export interface NoteRule {
 
 /** What a workout note says about training on, or null when it mentions no warning sign. */
 export const ruleFromNotes = (notes: unknown): NoteRule | null => {
-  const note = typeof notes === 'string' ? notes : '';
+  const note = typeof notes === 'string' ? notes.replace(/\u2019/g, "'").replace(OVER, ' ') : '';
   const sign = symptomKind(note);
   if (!sign) return null;
   if (sign !== 'pain') return { kind: 'unwell', affects: () => true };

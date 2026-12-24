@@ -66,6 +66,13 @@ export const estimateTdee = (body: Body): number | null => {
   return Math.round(bmr * (ACTIVITY_MULTIPLIERS[body.activityLevel ?? ''] ?? 1.55));
 };
 
+/** Under this many calories a day the lowest safe amount depends on the person, so their details are needed first. */
+export const LOW_CALORIES = 1500;
+
+/** What is missing to tell whether eating less is safe for this person, in plain words. */
+export const missingDetails = (body: Body): string[] =>
+  [!body.dob && 'date of birth', !body.gender && 'gender', !body.heightCm && 'height', !body.currentWeightKg && 'weight'].filter((x): x is string => !!x);
+
 /** True when this person should not eat less than they use, whatever goal is stored. */
 export const mustNotEatLess = (body: Body): boolean => isUnderweight(body) || isMinor(body);
 
@@ -138,6 +145,17 @@ export const findBodyProblem = (after: Body, patch: Body, before: Body = {}): Bo
           ? `Your body needs about ${lowest} kcal a day, and eating less is not a good idea for you right now. Please choose ${lowest} kcal or more. ${SEE_DOCTOR}`
           : `Please choose a daily target of ${lowest} kcal or more. Eating less than that should only happen with medical advice.`,
       };
+    }
+  }
+
+  // Asked only when someone wants to eat less: everything else works without these details
+  const missing = missingDetails(after);
+  if (missing.length > 0) {
+    const list = missing.length < 2 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`;
+    const please = `Please add your ${list} to your profile first, so that Kaizen can work out`;
+    if (patch.goal === 'lose_weight' && changes('goal')) return { path: 'goal', message: `${please} a weight-loss plan that is safe for you.` };
+    if (changes('calorieDailyTarget') && after.calorieDailyTarget! < LOW_CALORIES) {
+      return { path: 'calorieDailyTarget', message: `${please} whether less than ${LOW_CALORIES} kcal a day is enough for you.` };
     }
   }
   return null;

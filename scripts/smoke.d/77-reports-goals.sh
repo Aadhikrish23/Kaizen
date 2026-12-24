@@ -18,9 +18,13 @@ code=$(http_code "$BASE/reports?period=daily&date=2026-02-30" -H "Authorization:
 [ "$code" = 400 ] || fail "expected 400 for an impossible report date, got $code"
 
 # Goals: a goal with a future target date is stored and logged in the goal history; a past date is rejected.
+# A weight-loss goal needs the details that tell whether it is safe.
 gl_future=$(python3 -c 'from datetime import date, timedelta; print(date.today() + timedelta(days=120))')
 code=$(http_code -X PATCH "$BASE/profile" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-  -d "{\"goal\":\"lose_weight\",\"targetWeightKg\":70,\"targetDate\":\"$gl_future\"}")
+  -d '{"goal":"lose_weight"}')
+[ "$code" = 400 ] || fail "expected 400 for a weight-loss goal without any body details, got $code"
+code=$(http_code -X PATCH "$BASE/profile" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -d "{\"goal\":\"lose_weight\",\"targetWeightKg\":70,\"targetDate\":\"$gl_future\",\"dob\":\"1990-01-01\",\"gender\":\"male\",\"heightCm\":180,\"currentWeightKg\":80}")
 [ "$code" = 200 ] || fail "expected 200 for setting a goal with a future target date, got $code"
 code=$(http_code -X PATCH "$BASE/profile" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
   -d '{"targetDate":"2020-01-01"}')

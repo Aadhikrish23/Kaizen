@@ -124,6 +124,7 @@ export const ROUTES: RouteDef[] = [
   R('delete', '/sleep/{id}', 'Sleep', 'Delete a sleep log'),
   R('get', '/measurements', 'Measurements', 'Body measurements', { query: [{ name: 'startDate', description: 'YYYY-MM-DD' }, { name: 'endDate', description: 'YYYY-MM-DD' }] }),
   R('post', '/measurements', 'Measurements', 'Create or update the measurements for a date (strict body)', { schema: measurementLogSchema }),
+  R('delete', '/measurements/{id}', 'Measurements', 'Delete the measurements of a date'),
 
   R('get', '/exercises', 'Exercises', 'Exercise catalog plus your custom exercises', { schema: getExercisesSchema }),
   R('post', '/exercises', 'Exercises', 'Create a custom exercise', { schema: createExerciseSchema, status: '201' }),
