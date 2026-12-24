@@ -23,6 +23,9 @@ const globalFoods = [
   { name: 'Whey Protein Powder', servingSize: '1 scoop (30g)', calories: 120, protein: 24, carbs: 3, fat: 1.5, isCustom: false },
   { name: 'Ground Beef (80% Lean, Cooked)', servingSize: '100g', calories: 254, protein: 26, carbs: 0, fat: 16, isCustom: false },
   { name: 'Tofu (Firm)', servingSize: '100g', calories: 144, protein: 16, carbs: 3, fat: 9, isCustom: false },
+  { name: 'Chickpeas (Cooked)', servingSize: '100g', calories: 164, protein: 8.9, carbs: 27.4, fat: 2.6, isCustom: false },
+  { name: 'Kidney Beans (Cooked)', servingSize: '100g', calories: 127, protein: 8.7, carbs: 22.8, fat: 0.5, isCustom: false },
+  { name: 'Peanuts', servingSize: '1 oz (28g)', calories: 161, protein: 7.3, carbs: 4.6, fat: 14, isCustom: false },
   { name: 'Lentils (Cooked)', servingSize: '100g', calories: 116, protein: 9, carbs: 20, fat: 0.4, isCustom: false },
 ];
 

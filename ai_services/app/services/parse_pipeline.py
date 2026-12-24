@@ -2,6 +2,7 @@
 from typing import Any, Dict, List, Optional
 
 from ..core.kaizen_api import ApiError, KaizenApi
+from ..assistant.text import significant_words, stem, words_present
 from .food_match import build_result, pick_best_food, regex_parse_food, search_terms
 from .food_parser import ModelOutputError, ProviderUnavailable, parse_food_with_meta
 from .llm import LLMProvider
@@ -15,6 +16,15 @@ async def lookup_food(api: KaizenApi, name: str) -> Optional[Dict[str, Any]]:
     for term in search_terms(name):
         foods = await api.get("/foods/search", params={"q": term, "limit": 5}) or []
         best = pick_best_food(name, foods)
+        if best:
+            return best
+    # "boiled eggs" and "Egg (Large, Boiled)": the same words in another order. Every word must be in the food's name.
+    words = significant_words(name)
+    if len(words) < 2:
+        return None
+    for word in sorted({stem(w) for w in words}, key=lambda w: (-len(w), w))[:3]:
+        foods = await api.get("/foods/search", params={"q": word, "limit": 50}) or []
+        best = pick_best_food(name, [f for f in foods if words_present(name, str(f.get("name", "")))])
         if best:
             return best
     return None

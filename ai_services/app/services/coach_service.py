@@ -1,4 +1,4 @@
-﻿from typing import Optional, List, Dict
+from typing import Optional, List, Dict
 from ..schemas.coach import (
     UserProfileContext,
     DailyMetricsContext,
@@ -7,6 +7,10 @@ from ..schemas.coach import (
     InsightResponse
 )
 from .llm import get_provider
+from .safety import symptom_reply
+
+NO_AI = "The AI coach is not available right now, so this is a built-in answer, not advice made for you.\n\n"
+
 
 class CoachService:
     def build_system_prompt(
@@ -20,7 +24,10 @@ class CoachService:
             "Communication Style:",
             "- Be concise, positive, motivating, and strictly evidence-based.",
             "- Use clean formatting with short bullet points when recommending food or workout cues.",
-            "- Avoid excessive medical disclaimers; focus on actionable everyday habit changes.",
+            "- Focus on actionable everyday habit changes. Do not diagnose or give medical advice.",
+            "- If the user mentions pain, dizziness, fainting or feeling unwell: tell them to stop, rest, and see a doctor if it continues.",
+            "- Never encourage losing weight or eating less to someone whose BMI is under 18.5 or who is under 18.",
+            "- Suggest affordable food and exercises without equipment unless the user says they have more.",
             "- Always tailor your answers directly to the user's logged data, goals, and targets below."
         ]
 
@@ -61,48 +68,44 @@ class CoachService:
         profile: Optional[UserProfileContext],
         metrics: Optional[DailyMetricsContext]
     ) -> str:
-        """Context-aware heuristic response used when the local LLM is starting up or unreachable."""
+        """Built-in answer, clearly marked as such, used when the local LLM is starting up or unreachable."""
         msg_lower = message.lower()
-        name_str = f", {profile.name}" if profile and profile.name else ""
+
+        # The numbers are only quoted when they are known
+        rem_cal = metrics.remainingCalories if metrics else None
+        rem_pro = metrics.remainingProteinG if metrics else None
 
         # Nutrition / Diet / Food / Calories
-        if any(w in msg_lower for w in ["eat", "food", "recipe", "protein", "calorie", "meal", "dinner", "lunch", "breakfast"]):
-            rem_cal = metrics.remainingCalories if metrics and metrics.remainingCalories is not None else 500
-            rem_pro = metrics.remainingProteinG if metrics and metrics.remainingProteinG is not None else 30
+        if any(w in msg_lower for w in ["eat", "food", "recipe", "protein", "calorie", "meal", "dinner", "lunch", "breakfast", "diet", "nutrition"]):
+            left = f"You have about {rem_cal} kcal and {rem_pro} g protein left for today. " if rem_cal is not None and rem_pro is not None else ""
             return (
-                f"Great question{name_str}! Looking at your dashboard today, you have about "
-                f"{rem_cal} kcal and {rem_pro}g protein remaining to hit your target. "
-                f"For a clean, high-protein meal, I recommend:\n\n"
-                f"- **Grilled chicken breast or tofu** (150-200g) with leafy greens and olive oil.\n"
-                f"- **Greek yogurt bowl** (200g 0% Greek yogurt, scoop of whey or chia seeds, fresh berries).\n"
-                f"- **White fish or salmon fillet** paired with roasted asparagus and sweet potato.\n\n"
-                f"Keep up the momentum -- you are right on track!"
+                f"{NO_AI}{left}Simple, low-cost meals with protein:\n\n"
+                f"- **Lentils or beans with rice or flatbread**, with any vegetable you have.\n"
+                f"- **Eggs** (boiled or scrambled) with bread or potatoes; tofu or chickpeas work without eggs.\n"
+                f"- **Oats with milk or yogurt**, a banana and a spoon of peanut butter or a handful of peanuts.\n\n"
+                f"Leave out anything you are allergic to."
             )
 
         # Workouts / Exercises / Training
-        if any(w in msg_lower for w in ["workout", "exercise", "lift", "gym", "squat", "bench", "deadlift", "training"]):
-            vol = metrics.totalVolumeKg if metrics and metrics.totalVolumeKg else 0
+        if any(w in msg_lower for w in ["workout", "exercise", "lift", "gym", "squat", "bench", "deadlift", "training", "push-up", "pushup", "push up", "plank", "stronger", "muscle"]):
             return (
-                f"Solid focus on training{name_str}! You have recorded {vol:,.0f} kg of session volume today. "
-                f"Remember the core principle of progressive overload: aim for 1 extra rep or slightly tighter form on your compound lifts.\n\n"
-                f"- Focus on quality eccentric control (2-3 seconds down).\n"
-                f"- Keep rest periods between 90-120 seconds for hypertrophy.\n"
-                f"- Prioritize mobility for your hips and thoracic spine before heavy working sets."
+                f"{NO_AI}General rules that work with or without equipment:\n\n"
+                f"- Move slowly on the way down and stop a set when you could still do one or two clean repetitions.\n"
+                f"- When you manage every set of an exercise, do a little more next time; when you do not, do a little less or take an easier version. "
+                f"The Workout page suggests this for bodyweight exercises after you save.\n"
+                f"- Rest a day between sessions for the same muscles. Stop if something hurts."
             )
 
         # Hydration
         if any(w in msg_lower for w in ["water", "hydrate", "hydration", "drink"]):
-            rem_water = metrics.remainingWaterMl if metrics and metrics.remainingWaterMl is not None else 1000
-            return (
-                f"Hydration is foundational for mental clarity and muscle protein synthesis{name_str}. "
-                f"You have approximately {rem_water} ml remaining today to hit your hydration target. "
-                f"Grab a 500ml glass right now, perhaps with a pinch of mineral salt if you trained hard today."
-            )
+            rem_water = metrics.remainingWaterMl if metrics else None
+            left = f"You have about {rem_water} ml left to your water target today. " if rem_water is not None else ""
+            return f"{NO_AI}{left}Drink in small amounts over the day, and more when it is hot or after training."
 
         # General coaching
         return (
-            f"Here is your daily Kaizen coaching insight{name_str}: Small, consistent wins compound into massive health transformations. "
-            f"Focus on hitting your remaining nutrition targets today, get 7-8 hours of deep sleep, and celebrate the effort you put in."
+            f"{NO_AI}I can still log food, water, weight, sleep and workouts from simple sentences, and tell you what is left for today. "
+            f"Say \"help\" for examples."
         )
 
     async def chat(
@@ -113,6 +116,10 @@ class CoachService:
         metrics: Optional[DailyMetricsContext] = None,
         timeout: Optional[float] = None
     ) -> CoachChatResponse:
+        warning = symptom_reply(message)
+        if warning:
+            return CoachChatResponse(reply=warning, model_used="rules", context_applied=False, source="safety")
+
         system_prompt = self.build_system_prompt(profile, metrics)
         
         messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
@@ -169,9 +176,9 @@ class CoachService:
 
         # Heuristic Insight
         if metrics and metrics.remainingCalories and metrics.remainingCalories > 0:
-            insight = f"You have {metrics.remainingCalories} kcal and {metrics.remainingProteinG or 30}g protein remaining today -- prioritize a protein-packed dinner to recover strong."
+            insight = f"You have {metrics.remainingCalories} kcal and {metrics.remainingProteinG or 30}g protein left today. Lentils, beans, eggs, milk or yogurt are simple ways to get more protein."
         else:
-            insight = "Consistent daily hydration and 7-8 hours of quality sleep are your best performance enhancers."
+            insight = "Consistent daily hydration and 7-8 hours of sleep help you recover from training."
 
         return InsightResponse(insight=insight, category="daily", model_used="heuristic-coach")
 
