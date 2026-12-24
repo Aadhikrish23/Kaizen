@@ -12,6 +12,12 @@ const setRefreshCookie = (res: Response, token: string) => {
   });
 };
 
+/** The refresh cookie, or undefined when it is missing or not plain text (cookie-parser turns "j:{...}" into an object). */
+const refreshCookie = (req: Request): string | undefined => {
+  const value = req.cookies?.refreshToken;
+  return typeof value === 'string' && value ? value : undefined;
+};
+
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const { refreshToken, ...data } = await authService.register(req.body);
   setRefreshCookie(res, refreshToken);
@@ -29,7 +35,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.cookies.refreshToken;
+  const token = refreshCookie(req);
   if (!token) {
     res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'No refresh token provided' }});
     return;
@@ -42,7 +48,7 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
-  const token = req.cookies.refreshToken;
+  const token = refreshCookie(req);
   if (token) {
     await authService.logout(token);
   }
@@ -51,12 +57,26 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
-  await authService.mockForgotPassword(req.body.email);
-  res.json({ success: true, data: { message: 'If email exists, a reset link was sent' } });
+  // The same answer for every address, so it does not tell who has an account
+  res.json({ success: true, data: { emailSent: false, message: authService.FORGOT_PASSWORD_HELP } });
 });
 
 export const getMe = asyncHandler(async (req: Request, res: Response) => {
   // @ts-ignore
   const user = req.user;
   res.json({ success: true, data: { user: authService.formatUserResponse(user) } });
+});
+
+const signedInId = (req: Request): string => String((req as any).user.id);
+
+export const changePassword = asyncHandler(async (req: Request, res: Response) => {
+  const { refreshToken, accessToken } = await authService.changePassword(signedInId(req), req.body.currentPassword, req.body.newPassword);
+  setRefreshCookie(res, refreshToken);
+  res.json({ success: true, data: { accessToken, message: 'Your password was changed. All other devices are signed out within 15 minutes.' } });
+});
+
+export const logoutEverywhere = asyncHandler(async (req: Request, res: Response) => {
+  await authService.logoutEverywhere(signedInId(req));
+  res.clearCookie('refreshToken');
+  res.json({ success: true, data: { message: 'Signed out on all devices' } });
 });

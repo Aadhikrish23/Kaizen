@@ -50,18 +50,18 @@ export const buildRecipeUpdate = (data: any): Record<string, unknown> => {
 
 export const getRecipeById = async (userId: string, recipeId: string) => {
   const recipe = toDoc(await prisma.recipe.findFirst({ where: { id: recipeId, userId } }));
-  if (!recipe) throw new Error('Recipe not found');
+  if (!recipe) throw new AppError(404, 'NOT_FOUND', 'Recipe not found');
   return recipe;
 };
 
 export const updateRecipe = async (userId: string, recipeId: string, data: any) => {
   const recipe = await updateOwned(prisma.recipe, { id: recipeId, userId }, withIngredientIds(buildRecipeUpdate(data)));
-  if (!recipe) throw new Error('Recipe not found');
+  if (!recipe) throw new AppError(404, 'NOT_FOUND', 'Recipe not found');
   return recipe;
 };
 
 export const deleteRecipe = async (userId: string, recipeId: string) => {
   const recipe = await deleteOwned(prisma.recipe, { id: recipeId, userId });
-  if (!recipe) throw new Error('Recipe not found');
+  if (!recipe) throw new AppError(404, 'NOT_FOUND', 'Recipe not found');
   return recipe;
 };

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 
 // Imports are evaluated before server.ts calls dotenv.config(), so load here too.
@@ -13,6 +14,11 @@ const DEV_FALLBACKS: Record<string, string> = {
   JWT_REFRESH_SECRET: 'dev_only_refresh_secret_not_for_production',
 };
 
+// With no NODE_ENV at all this may well be a real server that was set up incompletely. It still starts, but with a secret made up for
+// this process (people are signed out at a restart) instead of the one everybody can read above.
+const random = () => crypto.randomBytes(32).toString('hex');
+const ownFallbacks: Record<string, string> = { JWT_SECRET: `dev_only_${random()}`, JWT_REFRESH_SECRET: `dev_only_${random()}` };
+
 const warned = new Set<string>();
 
 const readSecret = (name: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): string => {
@@ -23,9 +29,9 @@ const readSecret = (name: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): string => {
   }
   if (!warned.has(name)) {
     warned.add(name);
-    console.warn(`[Kaizen Config] ${name} not set; using insecure dev-only fallback`);
+    console.warn(`[Kaizen Config] ${name} not set; using a dev-only fallback`);
   }
-  return DEV_FALLBACKS[name];
+  return process.env.NODE_ENV ? DEV_FALLBACKS[name] : ownFallbacks[name];
 };
 
 export const getJwtSecret = (): string => readSecret('JWT_SECRET');

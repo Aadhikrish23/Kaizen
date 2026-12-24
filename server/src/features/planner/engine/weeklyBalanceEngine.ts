@@ -35,6 +35,12 @@ import { explainExerciseDecision } from './plannerExplainability';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+/** The weekdays to train on: the preferred ones when they fit the number of days, otherwise an even spread over the week. */
+export const chooseWorkoutDays = (daysCount: number, preferredDays?: string[]): number[] => {
+  const wanted = [...new Set((preferredDays ?? []).map((d) => DAY_NAMES.indexOf(d)))].filter((i) => i >= 0).sort((a, b) => a - b);
+  return wanted.length === daysCount ? wanted : getWorkoutDayIndices(daysCount);
+};
+
 export const getWorkoutDayIndices = (daysCount: number): number[] => {
   switch (daysCount) {
     case 1:
@@ -54,6 +60,33 @@ export const getWorkoutDayIndices = (daysCount: number): number[] => {
     default:
       return [0, 2, 4];
   }
+};
+
+/**
+ * Several push (or pull) slots end up as the one version that fits the person's strength. The same movement twice in a session
+ * helps nobody, so a repeat is replaced by a movement without equipment that is not in the session yet, or left out.
+ */
+const REPEAT_FILLERS = ['Deadbug (Core Stability)', 'Prone YTWL Scapular Raise', 'Bodyweight Glute Bridge', 'Standard Forearm Plank'];
+const replaceRepeats = (planned: IPlannedExercise[], pool: ExerciseCatalogItem[]): IPlannedExercise[] => {
+  const used = new Set<string>();
+  const taken = new Set(planned.map((e) => e.exerciseName));
+  const out: IPlannedExercise[] = [];
+  for (const ex of planned) {
+    if (!used.has(ex.exerciseName)) {
+      used.add(ex.exerciseName);
+      out.push(ex);
+      continue;
+    }
+    const filler = REPEAT_FILLERS.map((n) => pool.find((c) => c.name === n)).find((c) => c && !taken.has(c.name));
+    if (!filler) continue;
+    taken.add(filler.name);
+    out.push({
+      ...ex, exerciseName: filler.name, targetMuscle: filler.targetMuscle, equipment: filler.equipment, suggestedWeightKg: 0,
+      targetReps: filler.isTimeBased ? 20 : filler.defaultRepRange.min, repUnit: filler.isTimeBased ? 'seconds' : 'reps',
+      restSeconds: filler.defaultRestSeconds, videoUrl: filler.videoUrl, formTips: filler.formTips, notes: filler.instructions, movementPattern: filler.movementPattern,
+    });
+  }
+  return out;
 };
 
 export interface PlanGenerationResult {
@@ -94,7 +127,7 @@ export const generateBalancedWeeklyPlan = (
   // 2. Obtain session blueprints for the chosen split
   const blueprints = getSessionBlueprintsForSplit(preferences.splitStyle as SplitStyle);
   const daysCount = Math.min(Math.max(Number(preferences.daysPerWeek) || 3, 1), 7);
-  const workoutIndices = getWorkoutDayIndices(daysCount);
+  const workoutIndices = chooseWorkoutDays(daysCount, preferences.preferredDays);
 
   const schedule: IPlannedDay[] = [];
   const weeklyScheduledExercises: ExerciseCatalogItem[] = [];
@@ -106,9 +139,7 @@ export const generateBalancedWeeklyPlan = (
   const residualMuscleRecoveryHours: Record<string, number> = {};
 
   for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
-    const dayName = preferences.preferredDays && preferences.preferredDays[dayIdx]
-      ? preferences.preferredDays[dayIdx]
-      : DAY_NAMES[dayIdx];
+    const dayName = DAY_NAMES[dayIdx];
 
     // Each calendar step simulates 24 hours of elapsed recovery
     residualAxialHours = Math.max(0, residualAxialHours - 24);
@@ -353,7 +384,8 @@ export const generateBalancedWeeklyPlan = (
 
         // Time-based exercises (like Plank)
         if (ex.isTimeBased) {
-          targetReps = ex.defaultTimeSeconds || 35;
+          // Someone who can do few push-ups cannot hold a long plank yet either
+          targetReps = userBaselinePushups <= 3 ? Math.min(20, ex.defaultTimeSeconds || 35) : ex.defaultTimeSeconds || 35;
           repUnit = 'seconds';
           notes = `Time-based hold: maintain solid abdominal bracing for ${targetReps} seconds per set.`;
         }
@@ -373,6 +405,7 @@ export const generateBalancedWeeklyPlan = (
           movementPattern: ex.movementPattern,
         };
       });
+      plannedExercises = replaceRepeats(plannedExercises, exercisePool);
     }
 
     schedule.push({

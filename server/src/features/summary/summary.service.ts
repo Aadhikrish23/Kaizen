@@ -1,5 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
+import { bodyNotice, safeCalorieTarget } from '../health/bodyRules';
+import { summarizePerformed } from '../workouts/workout.volume';
 
 export const getSummaryByDate = async (dateStr: string, userId: string) => {
   const [waterLogs, meals, weightLog, workoutLog, sleepLog, user] = await Promise.all([
@@ -8,7 +10,7 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
     prisma.weightLog.findFirst({ where: { date: dateStr, userId } }),
     prisma.workoutLog.findFirst({ where: { date: dateStr, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }).then((r) => toDoc(r)),
     prisma.sleepLog.findFirst({ where: { date: dateStr, userId } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { calorieDailyTarget: true, proteinDailyTargetG: true, waterDailyTargetMl: true, targetWeightKg: true, currentWeightKg: true } })
+    prisma.user.findUnique({ where: { id: userId }, select: { calorieDailyTarget: true, proteinDailyTargetG: true, waterDailyTargetMl: true, targetWeightKg: true, currentWeightKg: true, heightCm: true, gender: true, dob: true, activityLevel: true, goal: true } })
   ]);
 
   const totalWater = waterLogs.reduce((sum, item) => sum + item.amount, 0);
@@ -18,10 +20,14 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
   const totalFat = meals.reduce((sum, item) => sum + (item.fat || 0), 0);
 
   // Pull targets from user profile, with sensible defaults
-  const calorieGoal = user?.calorieDailyTarget ?? 2000;
+  const calorieGoal = safeCalorieTarget(user ?? {});
   const proteinGoal = user?.proteinDailyTargetG ?? 150;
   const waterGoal = user?.waterDailyTargetMl ?? 2500;
-  const targetWeight = user?.targetWeightKg ?? user?.currentWeightKg ?? 70;
+  const targetWeight = user?.targetWeightKg ?? null; // null until the person sets one: never a made-up goal
+
+  // Only what was really done counts: a set that is not ticked, or a plan that was only loaded, is not a finished exercise
+  const exercises = (workoutLog?.exercises as any[] | undefined) ?? [];
+  const done = summarizePerformed(exercises);
 
   return {
     date: dateStr,
@@ -41,7 +47,8 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
     },
     bodyMetrics: {
       weight: weightLog ? weightLog.weight : null,
-      targetWeight
+      targetWeight,
+      notice: bodyNotice(user ?? {})
     },
     sleep: {
       logged: !!sleepLog,
@@ -55,10 +62,14 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
       remSleepMinutes: sleepLog?.remSleepMinutes || 0
     },
     strength: {
-      workoutCompleted: !!workoutLog,
+      workoutCompleted: done.exercises > 0,
       splitName: workoutLog?.splitName || null,
       totalVolumeKg: workoutLog?.totalVolumeKg || 0,
-      exercisesCount: (workoutLog?.exercises as any[] | undefined)?.length || 0,
+      exercisesCount: done.exercises,
+      plannedExercisesCount: exercises.length,
+      completedSets: done.sets,
+      totalReps: done.reps,
+      totalSeconds: done.seconds,
       workout: workoutLog || null
     }
   };

@@ -7,7 +7,7 @@ import { AppError } from '../../middleware/errorHandler';
 export const getSchedule = asyncHandler(async (req: Request, res: Response) => {
   // @ts-ignore
   const userId = req.user?.id;
-  const data = await workoutService.getSchedule(userId);
+  const data = await workoutService.getSchedule(userId, req.query.date as string | undefined);
   const response: SuccessResponse<typeof data> = {
     success: true,
     data

@@ -142,8 +142,10 @@ paths:
                 name:
                   type: string
                   minLength: 2
+                  maxLength: 100
                 email:
                   type: string
+                  maxLength: 254
                   format: email
                   pattern: '^(?!\.)(?!.*\.\.)([A-Za-z0-9_''+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$'
                 password:
@@ -262,7 +264,8 @@ paths:
     post:
       tags:
         - Auth
-      summary: 'Request a password reset (mock: logs the link)'
+      summary: 'What to do after forgetting the password (no e-mail service, so nothing is sent)'
+      description: 'Always answers the same, whether or not the address has an account.'
       requestBody:
         required: true
         content:
@@ -286,6 +289,79 @@ paths:
                 $ref: '#/components/schemas/Success'
         '400':
           description: 'Validation error (VALIDATION_ERROR) with per-field details'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Rate limit exceeded (RATE_LIMITED): global per-IP limit'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/change-password:
+    post:
+      tags:
+        - Auth
+      summary: 'Change your password; every other session ends'
+      description: 'Returns a new access token and sets a new refresh cookie. A wrong current password is 400 WRONG_PASSWORD.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                newPassword:
+                  type: string
+                  minLength: 8
+              required:
+                - currentPassword
+                - newPassword
+              additionalProperties: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: 'Validation error (VALIDATION_ERROR) with per-field details'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Missing, invalid or expired access token, or a deactivated account'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Rate limit exceeded (RATE_LIMITED): global per-IP limit'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/logout-all:
+    post:
+      tags:
+        - Auth
+      summary: 'Sign out on every device'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          description: 'Missing, invalid or expired access token, or a deactivated account'
           content:
             application/json:
               schema:
@@ -358,6 +434,7 @@ paths:
                 name:
                   type: string
                   minLength: 2
+                  maxLength: 100
                 dob:
                   type: string
                 gender:
@@ -368,11 +445,11 @@ paths:
                     - other
                 heightCm:
                   type: number
-                  exclusiveMinimum: 0
-                  maximum: 300
+                  minimum: 90
+                  maximum: 250
                 currentWeightKg:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 20
                   maximum: 500
                 activityLevel:
                   type: string
@@ -396,13 +473,16 @@ paths:
                   type: string
                 calorieDailyTarget:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 1200
+                  maximum: 10000
                 proteinDailyTargetG:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 10
+                  maximum: 500
                 waterDailyTargetMl:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 500
+                  maximum: 10000
                 units:
                   type: string
                   enum:
@@ -509,11 +589,11 @@ paths:
                     - other
                 heightCm:
                   type: number
-                  exclusiveMinimum: 0
-                  maximum: 300
+                  minimum: 90
+                  maximum: 250
                 currentWeightKg:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 20
                   maximum: 500
                 activityLevel:
                   type: string
@@ -531,17 +611,20 @@ paths:
                     - maintain_weight
                 targetWeightKg:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 25
                   maximum: 500
                 calorieDailyTarget:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 1200
+                  maximum: 10000
                 proteinDailyTargetG:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 10
+                  maximum: 500
                 waterDailyTargetMl:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 500
+                  maximum: 10000
               required:
                 - dob
                 - gender
@@ -586,6 +669,48 @@ paths:
           application/json:
             schema:
               type: object
+              properties:
+                dob:
+                  type:
+                    - string
+                    - 'null'
+                gender:
+                  anyOf:
+                    -
+                      type: string
+                      enum: [male, female, other]
+                    -
+                      type: 'null'
+                heightCm:
+                  anyOf:
+                    -
+                      type: number
+                      minimum: 90
+                      maximum: 250
+                    -
+                      type: 'null'
+                currentWeightKg:
+                  anyOf:
+                    -
+                      type: number
+                      minimum: 20
+                      maximum: 500
+                    -
+                      type: 'null'
+                activityLevel:
+                  anyOf:
+                    -
+                      type: string
+                      enum: [sedentary, lightly_active, moderately_active, very_active, extra_active]
+                    -
+                      type: 'null'
+                goal:
+                  anyOf:
+                    -
+                      type: string
+                      enum: [lose_weight, gain_weight, maintain_weight]
+                    -
+                      type: 'null'
       responses:
         '200':
           description: OK
@@ -681,18 +806,22 @@ paths:
                 calories:
                   type: number
                   minimum: 0
+                  maximum: 10000
                 protein:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
                 carbs:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
                 fat:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
               required:
                 - name
                 - servingSize
@@ -804,18 +933,19 @@ paths:
                   maxLength: 300
                 ingredients:
                   minItems: 1
+                  maxItems: 100
                   type: array
                   items:
                     type: object
                     properties:
                       foodId: {type: string}
-                      name: {type: string, minLength: 1}
-                      servingSize: {type: string, minLength: 1}
-                      quantity: {type: number, minimum: 0.1}
-                      calories: {type: number, minimum: 0}
-                      protein: {default: 0, type: number, minimum: 0}
-                      carbs: {default: 0, type: number, minimum: 0}
-                      fat: {default: 0, type: number, minimum: 0}
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      servingSize: {type: string, minLength: 1, maxLength: 100}
+                      quantity: {type: number, minimum: 0.1, maximum: 10000}
+                      calories: {type: number, minimum: 0, maximum: 10000}
+                      protein: {default: 0, type: number, minimum: 0, maximum: 1000}
+                      carbs: {default: 0, type: number, minimum: 0, maximum: 1000}
+                      fat: {default: 0, type: number, minimum: 0, maximum: 1000}
                     required:
                       - name
                       - servingSize
@@ -917,18 +1047,19 @@ paths:
                   maxLength: 300
                 ingredients:
                   minItems: 1
+                  maxItems: 100
                   type: array
                   items:
                     type: object
                     properties:
                       foodId: {type: string}
-                      name: {type: string, minLength: 1}
-                      servingSize: {type: string, minLength: 1}
-                      quantity: {type: number, minimum: 0.1}
-                      calories: {type: number, minimum: 0}
-                      protein: {default: 0, type: number, minimum: 0}
-                      carbs: {default: 0, type: number, minimum: 0}
-                      fat: {default: 0, type: number, minimum: 0}
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      servingSize: {type: string, minLength: 1, maxLength: 100}
+                      quantity: {type: number, minimum: 0.1, maximum: 10000}
+                      calories: {type: number, minimum: 0, maximum: 10000}
+                      protein: {default: 0, type: number, minimum: 0, maximum: 1000}
+                      carbs: {default: 0, type: number, minimum: 0, maximum: 1000}
+                      fat: {default: 0, type: number, minimum: 0, maximum: 1000}
                     required:
                       - name
                       - servingSize
@@ -1664,15 +1795,19 @@ paths:
                 calories:
                   type: number
                   minimum: 0
+                  maximum: 100000
                 protein:
                   type: number
                   minimum: 0
+                  maximum: 100000
                 carbs:
                   type: number
                   minimum: 0
+                  maximum: 100000
                 fat:
                   type: number
                   minimum: 0
+                  maximum: 100000
                 ingredients:
                   maxItems: 200
                   type: array
@@ -1682,10 +1817,10 @@ paths:
                       name: {type: string, minLength: 1, maxLength: 200}
                       amount: {anyOf: [{type: number, minimum: 0}, {type: 'null'}]}
                       unit: {anyOf: [{type: string, maxLength: 50}, {type: 'null'}]}
-                      calories: {anyOf: [{type: number, minimum: 0}, {type: 'null'}]}
-                      protein: {anyOf: [{type: number, minimum: 0}, {type: 'null'}]}
-                      carbs: {anyOf: [{type: number, minimum: 0}, {type: 'null'}]}
-                      fat: {anyOf: [{type: number, minimum: 0}, {type: 'null'}]}
+                      calories: {anyOf: [{type: number, minimum: 0, maximum: 100000}, {type: 'null'}]}
+                      protein: {anyOf: [{type: number, minimum: 0, maximum: 100000}, {type: 'null'}]}
+                      carbs: {anyOf: [{type: number, minimum: 0, maximum: 100000}, {type: 'null'}]}
+                      fat: {anyOf: [{type: number, minimum: 0, maximum: 100000}, {type: 'null'}]}
                     required:
                       - name
               required:
@@ -1887,10 +2022,11 @@ paths:
               properties:
                 amount:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 1
+                  maximum: 5000
                 time:
                   type: string
-                  pattern: '^\d{2}:\d{2}$'
+                  pattern: '^([01]\d|2[0-3]):[0-5]\d$'
                 date:
                   type: string
                   pattern: '^\d{4}-\d{2}-\d{2}$'
@@ -2016,21 +2152,26 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 200
                 calories:
                   type: number
                   minimum: 0
+                  maximum: 10000
                 protein:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
                 carbs:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
                 fat:
                   default: 0
                   type: number
                   minimum: 0
+                  maximum: 1000
                 mealType:
                   type: string
                   enum:
@@ -2041,6 +2182,7 @@ paths:
                 time:
                   type: string
                   minLength: 1
+                  maxLength: 20
                 date:
                   type: string
                   pattern: '^\d{4}-\d{2}-\d{2}$'
@@ -2079,6 +2221,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   '/meals/{id}':
+    patch:
+      tags:
+        - Meals
+      summary: 'Correct a meal log (strict body)'
+      parameters:
+        -
+          name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                calories:
+                  type: number
+                  minimum: 0
+                  maximum: 10000
+                protein:
+                  type: number
+                  minimum: 0
+                  maximum: 1000
+                carbs:
+                  type: number
+                  minimum: 0
+                  maximum: 1000
+                fat:
+                  type: number
+                  minimum: 0
+                  maximum: 1000
+                mealType:
+                  type: string
+                  enum:
+                    - breakfast
+                    - lunch
+                    - dinner
+                    - snack
+                time:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+              additionalProperties: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: 'Validation error (VALIDATION_ERROR) with per-field details'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Missing, invalid or expired access token, or a deactivated account'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Not found (or not yours)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Rate limit exceeded (RATE_LIMITED): global per-IP limit'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags:
         - Meals
@@ -2191,12 +2415,14 @@ paths:
               properties:
                 weight:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 20
+                  maximum: 500
                 date:
                   type: string
                   pattern: '^\d{4}-\d{2}-\d{2}$'
                 notes:
                   type: string
+                  maxLength: 2000
                 clientRequestId:
                   type: string
                   pattern: '^[A-Za-z0-9_-]{8,64}$'
@@ -2391,13 +2617,14 @@ paths:
                   pattern: '^\d{4}-\d{2}-\d{2}$'
                 bedtime:
                   type: string
-                  minLength: 1
+                  pattern: '^([01]\d|2[0-3]):[0-5]\d$'
                 wakeTime:
                   type: string
-                  minLength: 1
+                  pattern: '^([01]\d|2[0-3]):[0-5]\d$'
                 durationMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 quality:
                   default: 3
                   type: number
@@ -2406,17 +2633,22 @@ paths:
                 deepSleepMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 remSleepMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 lightSleepMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 awakeMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 notes:
                   type: string
+                  maxLength: 2000
                 clientRequestId:
                   type: string
                   pattern: '^[A-Za-z0-9_-]{8,64}$'
@@ -2542,26 +2774,32 @@ paths:
                   pattern: '^\d{4}-\d{2}-\d{2}$'
                 weight:
                   type: number
-                  minimum: 0
+                  minimum: 20
+                  maximum: 500
                 bodyFatPercentage:
                   type: number
-                  minimum: 0
-                  maximum: 100
+                  minimum: 1
+                  maximum: 80
                 chestCm:
                   type: number
-                  minimum: 0
+                  minimum: 30
+                  maximum: 300
                 waistCm:
                   type: number
-                  minimum: 0
+                  minimum: 30
+                  maximum: 300
                 hipsCm:
                   type: number
-                  minimum: 0
+                  minimum: 30
+                  maximum: 300
                 armsCm:
                   type: number
-                  minimum: 0
+                  minimum: 10
+                  maximum: 100
                 legsCm:
                   type: number
-                  minimum: 0
+                  minimum: 15
+                  maximum: 150
               required:
                 - date
               additionalProperties: false
@@ -2641,6 +2879,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 200
                 targetMuscle:
                   type: string
                   enum:
@@ -2662,11 +2901,14 @@ paths:
                     - machine
                     - other
                 secondaryMuscles:
+                  maxItems: 20
                   type: array
                   items:
                     type: string
+                    maxLength: 100
                 instructions:
                   type: string
+                  maxLength: 5000
               required:
                 - name
                 - targetMuscle
@@ -2737,7 +2979,15 @@ paths:
     get:
       tags:
         - Workouts
-      summary: 'Today and tomorrow in your split'
+      summary: 'A day (default today) and the day after it in your split'
+      parameters:
+        -
+          name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
       responses:
         '200':
           description: OK
@@ -2745,6 +2995,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Success'
+        '400':
+          description: 'Validation error (VALIDATION_ERROR) with per-field details'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: 'Missing, invalid or expired access token, or a deactivated account'
           content:
@@ -2762,6 +3018,14 @@ paths:
       tags:
         - Workouts
       summary: 'Alias of /workouts/schedule'
+      parameters:
+        -
+          name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
       responses:
         '200':
           description: OK
@@ -2769,6 +3033,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Success'
+        '400':
+          description: 'Validation error (VALIDATION_ERROR) with per-field details'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: 'Missing, invalid or expired access token, or a deactivated account'
           content:
@@ -2836,19 +3106,24 @@ paths:
                 splitName:
                   type: string
                   minLength: 1
+                  maxLength: 200
                 muscleGroups:
+                  maxItems: 50
                   type: array
                   items:
                     type: string
+                    maxLength: 100
                 exercises:
+                  maxItems: 50
                   type: array
                   items:
                     type: object
                     properties:
                       exerciseId: {type: string}
-                      exerciseName: {type: string, minLength: 1}
-                      targetMuscle: {type: string, minLength: 1}
-                      sets: {type: array, items: {type: object, properties: {setNumber: {type: number, minimum: 1}, weightKg: {type: number, minimum: 0}, reps: {type: number, minimum: 0}, rpe: {type: number, minimum: 1, maximum: 10}, completed: {type: boolean}}, required: [setNumber, weightKg, reps]}}
+                      exerciseName: {type: string, minLength: 1, maxLength: 200}
+                      targetMuscle: {type: string, minLength: 1, maxLength: 100}
+                      repUnit: {type: string, enum: [reps, seconds]}
+                      sets: {maxItems: 50, type: array, items: {type: object, properties: {setNumber: {type: integer, minimum: 1, maximum: 50}, weightKg: {type: number, minimum: 0, maximum: 1000}, reps: {type: number, minimum: 0, maximum: 1000}, rpe: {type: number, minimum: 1, maximum: 10}, completed: {type: boolean}}, required: [setNumber, weightKg, reps]}}
                     required:
                       - exerciseName
                       - targetMuscle
@@ -2856,8 +3131,17 @@ paths:
                 durationMinutes:
                   type: number
                   minimum: 0
+                  maximum: 1440
                 notes:
                   type: string
+                  maxLength: 2000
+                baseUpdatedAt:
+                  anyOf:
+                    -
+                      type: string
+                      maxLength: 40
+                    -
+                      type: 'null'
               required:
                 - date
                 - splitName
@@ -2963,18 +3247,21 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 100
                 description:
                   type: string
+                  maxLength: 2000
                 exercises:
+                  maxItems: 50
                   type: array
                   items:
                     type: object
                     properties:
                       exerciseId: {type: string}
-                      exerciseName: {type: string, minLength: 1}
-                      targetMuscle: {type: string, minLength: 1}
-                      sets: {type: integer, minimum: 1, maximum: 9007199254740991}
-                      targetReps: {type: string, minLength: 1}
+                      exerciseName: {type: string, minLength: 1, maxLength: 200}
+                      targetMuscle: {type: string, minLength: 1, maxLength: 100}
+                      sets: {type: integer, minimum: 1, maximum: 50}
+                      targetReps: {type: string, minLength: 1, maxLength: 50}
                     required:
                       - exerciseName
                       - targetMuscle
@@ -3069,18 +3356,21 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 100
                 description:
                   type: string
+                  maxLength: 2000
                 exercises:
+                  maxItems: 50
                   type: array
                   items:
                     type: object
                     properties:
                       exerciseId: {type: string}
-                      exerciseName: {type: string, minLength: 1}
-                      targetMuscle: {type: string, minLength: 1}
-                      sets: {type: integer, minimum: 1, maximum: 9007199254740991}
-                      targetReps: {type: string, minLength: 1}
+                      exerciseName: {type: string, minLength: 1, maxLength: 200}
+                      targetMuscle: {type: string, minLength: 1, maxLength: 100}
+                      sets: {type: integer, minimum: 1, maximum: 50}
+                      targetReps: {type: string, minLength: 1, maxLength: 50}
                     required:
                       - exerciseName
                       - targetMuscle
@@ -3194,17 +3484,18 @@ paths:
               type: object
               properties:
                 equipment:
+                  maxItems: 100
                   type: array
                   items:
                     type: object
                     properties:
-                      id: {type: string, minLength: 1}
+                      id: {type: string, minLength: 1, maxLength: 100}
                       type: {type: string, enum: [dumbbell, barbell, plates, bench, pullup_bar, bands, cable, machine, kettlebell, other]}
-                      name: {type: string, minLength: 1}
-                      availableWeightsKg: {type: array, items: {type: number}}
-                      platePairsKg: {type: array, items: {type: number}}
-                      barbellWeightKg: {type: number}
-                      notes: {type: string}
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      availableWeightsKg: {maxItems: 500, type: array, items: {type: number, minimum: 0, maximum: 1000}}
+                      platePairsKg: {maxItems: 500, type: array, items: {type: number, minimum: 0, maximum: 1000}}
+                      barbellWeightKg: {type: number, minimum: 0, maximum: 1000}
+                      notes: {type: string, maxLength: 2000}
                     required:
                       - id
                       - type
@@ -3252,16 +3543,20 @@ paths:
                 exerciseName:
                   type: string
                   minLength: 1
+                  maxLength: 200
                 exerciseId:
                   type: string
                 currentWeightKg:
                   type: number
                   minimum: 0
+                  maximum: 1000
                 targetReps:
                   type: number
                   minimum: 1
+                  maximum: 1000
                 date:
                   type: string
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
                 rpe:
                   type: number
                   minimum: 1
@@ -3394,9 +3689,19 @@ paths:
                     - fat_loss
                     - general_fitness
                 preferredDays:
+                  maxItems: 7
                   type: array
                   items:
                     type: string
+                    maxLength: 20
+                maxPushups:
+                  type: integer
+                  minimum: 0
+                  maximum: 200
+                maxPullups:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
       responses:
         '200':
           description: OK
@@ -3437,24 +3742,26 @@ paths:
                 programName:
                   type: string
                   minLength: 1
+                  maxLength: 200
                 daysPerWeek:
                   type: integer
                   minimum: 1
                   maximum: 7
                 schedule:
+                  maxItems: 7
                   type: array
                   items:
                     type: object
                     properties:
                       dayNumber: {type: integer, minimum: 1, maximum: 7}
-                      dayName: {type: string, minLength: 1}
+                      dayName: {type: string, minLength: 1, maxLength: 50}
                       isRestDay: {default: false, type: boolean}
-                      title: {type: string, minLength: 1}
-                      focus: {default: 'Strength & Conditioning', type: string}
-                      targetMuscles: {default: [], type: array, items: {type: string}}
-                      estimatedDurationMinutes: {default: 45, type: integer, minimum: 0, maximum: 9007199254740991}
-                      exercises: {default: [], type: array, items: {type: object, properties: {exerciseId: {type: string}, exerciseName: {type: string, minLength: 1}, targetMuscle: {default: chest, type: string}, equipment: {default: bodyweight, type: string}, targetSets: {default: 3, type: integer, minimum: 1, maximum: 9007199254740991}, targetReps: {default: 10, type: integer, minimum: 1, maximum: 9007199254740991}, suggestedWeightKg: {default: 0, type: number, minimum: 0}, restSeconds: {default: 60, type: integer, minimum: 0, maximum: 9007199254740991}, videoUrl: {type: string}, formTips: {type: array, items: {type: string}}, notes: {type: string}, movementPattern: {type: string}, repUnit: {type: string, enum: [reps, seconds]}, minReps: {type: number}, maxReps: {type: number}, rpeTarget: {type: number}, isConditioning: {type: boolean}}, required: [exerciseName]}}
-                      conditioningProtocol: {type: object, properties: {rounds: {type: integer, minimum: 1, maximum: 9007199254740991}, workSeconds: {type: integer, minimum: 5, maximum: 9007199254740991}, restSeconds: {type: integer, minimum: 0, maximum: 9007199254740991}, roundRestSeconds: {type: integer, minimum: 0, maximum: 9007199254740991}, structureType: {default: circuit, type: string, enum: [circuit, interval, density]}}, required: [rounds, workSeconds, restSeconds, roundRestSeconds]}
+                      title: {type: string, minLength: 1, maxLength: 200}
+                      focus: {default: 'Strength & Conditioning', type: string, maxLength: 200}
+                      targetMuscles: {default: [], maxItems: 50, type: array, items: {type: string, maxLength: 100}}
+                      estimatedDurationMinutes: {default: 45, type: integer, minimum: 0, maximum: 1440}
+                      exercises: {default: [], maxItems: 30, type: array, items: {type: object, properties: {exerciseId: {type: string}, exerciseName: {type: string, minLength: 1, maxLength: 200}, targetMuscle: {default: chest, type: string, maxLength: 100}, equipment: {default: bodyweight, type: string, maxLength: 100}, targetSets: {default: 3, type: integer, minimum: 1, maximum: 20}, targetReps: {default: 10, type: integer, minimum: 1, maximum: 1000}, suggestedWeightKg: {default: 0, type: number, minimum: 0, maximum: 1000}, restSeconds: {default: 60, type: integer, minimum: 0, maximum: 3600}, videoUrl: {type: string, maxLength: 500}, formTips: {maxItems: 20, type: array, items: {type: string, maxLength: 1000}}, notes: {type: string, maxLength: 2000}, movementPattern: {type: string, maxLength: 100}, repUnit: {type: string, enum: [reps, seconds]}, minReps: {type: number, minimum: 0, maximum: 1000}, maxReps: {type: number, minimum: 0, maximum: 1000}, rpeTarget: {type: number, minimum: 0, maximum: 10}, isConditioning: {type: boolean}}, required: [exerciseName]}}
+                      conditioningProtocol: {type: object, properties: {rounds: {type: integer, minimum: 1, maximum: 50}, workSeconds: {type: integer, minimum: 5, maximum: 3600}, restSeconds: {type: integer, minimum: 0, maximum: 3600}, roundRestSeconds: {type: integer, minimum: 0, maximum: 3600}, structureType: {default: circuit, type: string, enum: [circuit, interval, density]}}, required: [rounds, workSeconds, restSeconds, roundRestSeconds]}
                     required:
                       - dayNumber
                       - dayName
@@ -3510,49 +3817,63 @@ paths:
                     exerciseName:
                       type: string
                       minLength: 1
+                      maxLength: 200
                     targetMuscle:
                       default: chest
                       type: string
+                      maxLength: 100
                     equipment:
                       default: bodyweight
                       type: string
+                      maxLength: 100
                     targetSets:
                       default: 3
                       type: integer
                       minimum: 1
-                      maximum: 9007199254740991
+                      maximum: 20
                     targetReps:
                       default: 10
                       type: integer
                       minimum: 1
-                      maximum: 9007199254740991
+                      maximum: 1000
                     suggestedWeightKg:
                       default: 0
                       type: number
                       minimum: 0
+                      maximum: 1000
                     restSeconds:
                       default: 60
                       type: integer
                       minimum: 0
-                      maximum: 9007199254740991
+                      maximum: 3600
                     videoUrl:
                       type: string
+                      maxLength: 500
                     formTips:
+                      maxItems: 20
                       type: array
-                      items: {type: string}
+                      items: {type: string, maxLength: 1000}
                     notes:
                       type: string
+                      maxLength: 2000
                     movementPattern:
                       type: string
+                      maxLength: 100
                     repUnit:
                       type: string
                       enum: [reps, seconds]
                     minReps:
                       type: number
+                      minimum: 0
+                      maximum: 1000
                     maxReps:
                       type: number
+                      minimum: 0
+                      maximum: 1000
                     rpeTarget:
                       type: number
+                      minimum: 0
+                      maximum: 10
                     isConditioning:
                       type: boolean
                   required:

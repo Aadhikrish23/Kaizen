@@ -1,17 +1,18 @@
 import { z } from 'zod';
+import { LIMITS, amount, calendarDate, note } from '../../utils/limits';
 import { clientRequestIdPattern } from '../../utils/idempotency';
 
 export const getDailyWeightSchema = z.object({
   query: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+    date: calendarDate()
   })
 });
 
 export const upsertWeightSchema = z.object({
   body: z.object({
-    weight: z.number().positive('Weight must be positive'),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
-    notes: z.string().optional(),
+    weight: amount('Weight', LIMITS.weightKg, 'kg'),
+    date: calendarDate(),
+    notes: note('Notes').optional(),
     clientRequestId: z.string().regex(clientRequestIdPattern, 'Invalid clientRequestId').optional()
   })
 });

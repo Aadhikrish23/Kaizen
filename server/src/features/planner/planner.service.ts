@@ -7,6 +7,7 @@ import {
   IPlannedDay,
   IPlannedExercise,
   IDailyAdaptation,
+  DAY_NAMES,
   loadPlan,
   newPlan,
   savePlan,
@@ -15,6 +16,7 @@ import {
 import { prisma, isUniqueViolation } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
 import { isValidId } from '../../utils/ids';
+import { withWorkoutDayLock } from '../workouts/workout.lock';
 import { computeVolumeKg } from '../workouts/workout.volume';
 import { AppError } from '../../middleware/errorHandler';
 
@@ -25,8 +27,7 @@ import { buildEquipmentProfile, isExerciseCompatibleWithProfile } from './engine
 import { generateBalancedWeeklyPlan } from './engine/weeklyBalanceEngine';
 import { resolveSwapLoad, applyCalibratedWeight } from './engine/swapCalibration';
 import { evaluateSessionAdaptations, pickLogForDate } from './engine/adaptationEvaluator';
-
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+import { progressFromSession } from './engine/bodyweightAdaptation';
 
 export const DEFAULT_PREFERENCES: IPlannerPreferences = {
   daysPerWeek: 3,
@@ -154,8 +155,13 @@ export const isExerciseCompatibleWithInventory = (
  */
 export const configurePlan = async (
   userId: string,
-  preferences: IPlannerPreferences
+  requested: IPlannerPreferences
 ): Promise<IUserWorkoutPlan> => {
+  // Fields left out fall back to the defaults, and an answer about strength given earlier is not forgotten
+  const earlier = (await loadPlan(userId))?.preferences;
+  const known = Object.fromEntries((['maxPushups', 'maxPullups'] as const).filter((k) => typeof earlier?.[k] === 'number').map((k) => [k, earlier![k]]));
+  const { preferredDays: _defaultDays, ...defaults } = DEFAULT_PREFERENCES;
+  const preferences: IPlannerPreferences = { ...defaults, ...known, ...requested };
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { currentWeightKg: true } });
   const inventory = await getUserInventory(userId);
 
@@ -173,7 +179,10 @@ export const configurePlan = async (
     preferences,
     inventory?.equipment || [],
     userWeight,
-    knownWorkingWeights
+    knownWorkingWeights,
+    preferences.maxPullups ?? 0,
+    // Nobody was asked yet: a beginner starts with the easier version, the plan goes up by itself when it is too easy
+    preferences.maxPushups ?? (preferences.experienceLevel === 'beginner' ? 3 : 10)
   );
 
   // Attach database exercise IDs where matches exist
@@ -260,10 +269,12 @@ export const adaptPlanDaily = async (
     return plan;
   }
 
+  const progress = await progressPlan(plan, logForDate);
   const adaptations: IDailyAdaptation[] = [];
 
   for (const item of evaluateSessionAdaptations(plan.schedule, logForDate.exercises as any, profile)) {
     const { exerciseName, matchedPlanEx, recommendation, avgLoggedRpe } = item;
+    if (matchedPlanEx.equipment === 'bodyweight') continue; // judged by progressFromSession above
 
     if (recommendation.type === 'weight_increase' || recommendation.type === 'volume_adjustment' || recommendation.type === 'deload') {
       // Capture the prescription before it is overwritten below (matchedPlanEx is part of the schedule)
@@ -300,7 +311,7 @@ export const adaptPlanDaily = async (
     }
   }
 
-  if (adaptations.length === 0) {
+  if (adaptations.length === 0 && progress.judged === 0) {
     adaptations.push({
       date: evalDate,
       type: 'volume_adjustment',
@@ -322,6 +333,36 @@ export const adaptPlanDaily = async (
   }
 };
 
+/** Let one day's log move the bodyweight targets of `plan` (changed in place; the caller saves it). */
+const progressPlan = async (plan: IUserWorkoutPlan, log: { date: string; exercises: any }): Promise<{ judged: number }> => {
+  const result = progressFromSession(plan, { date: log.date, exercises: Array.isArray(log.exercises) ? log.exercises : [] }, { apply: !plan.isCustomPlan });
+  const missingIds = result.schedule.flatMap((d) => d.exercises).filter((e) => !e.exerciseId);
+  if (result.judged && missingIds.length) {
+    const rows = await prisma.exercise.findMany({ where: { userId: null, name: { in: missingIds.map((e) => e.exerciseName) } }, select: { id: true, name: true } });
+    for (const ex of missingIds) ex.exerciseId = rows.find((r) => r.name === ex.exerciseName)?.id;
+  }
+  plan.schedule = result.schedule;
+  plan.dailyAdaptations = result.adaptations;
+  return { judged: result.judged };
+};
+
+/** After a workout is saved: adjust the plan's next targets. Someone without a plan gets none made for them here. */
+export const progressPlanFromWorkout = async (userId: string, log: { date: string; exercises: any }): Promise<void> => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const plan = await loadPlan(userId);
+    if (!plan) return;
+    const hadEntries = plan.dailyAdaptations.some((a) => a.auto && a.date === log.date);
+    const { judged } = await progressPlan(plan, log);
+    if (!judged && !hadEntries) return;
+    try {
+      await savePlan(plan);
+      return;
+    } catch (err: any) {
+      if (err?.statusCode !== 409) throw err; // changed by another request in between: once more on the new version
+    }
+  }
+};
+
 /**
  * Activate a planned day into the user's WorkoutLog for the specified date
  */
@@ -335,11 +376,11 @@ export const activatePlannedDay = async (
   const plannedDay = plan.schedule.find(d => d.dayNumber === dayNumber);
 
   if (!plannedDay) {
-    throw new Error(`Planned day ${dayNumber} not found in user workout plan`);
+    throw new AppError(404, 'NOT_FOUND', `Planned day ${dayNumber} not found in user workout plan`);
   }
 
   if (plannedDay.isRestDay) {
-    throw new Error(`Day ${dayNumber} is configured as a rest day. Select a training day to activate.`);
+    throw new AppError(400, 'REST_DAY', `Day ${dayNumber} is configured as a rest day. Select a training day to activate.`);
   }
 
   const workoutDate = targetDate || await todayForUser(userId);
@@ -360,52 +401,52 @@ export const activatePlannedDay = async (
       exerciseId: ex.exerciseId || undefined,
       exerciseName: ex.exerciseName,
       targetMuscle: ex.targetMuscle,
+      ...(ex.repUnit === 'seconds' ? { repUnit: 'seconds' as const } : {}),
       sets,
     };
   });
 
-    const existingWorkout = await prisma.workoutLog.findFirst({ where: { userId, date: workoutDate }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
-  let workout: any;
-  if (existingWorkout) {
-    const hasCompletedSets = (existingWorkout.exercises as any[]).some((ex) => (ex.sets ?? []).some((s: any) => s.completed));
-    if (hasCompletedSets && !options?.force) {
-      throw new AppError(
-        409,
-        'WORKOUT_HAS_COMPLETED_SETS',
-        `A workout for ${workoutDate} already has completed sets. Activating this day would erase them; pass force=true to replace it.`
+  return withWorkoutDayLock(userId, workoutDate, async (tx): Promise<any> => {
+    const existingWorkout = await tx.workoutLog.findFirst({ where: { userId, date: workoutDate }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    if (existingWorkout) {
+      const hasCompletedSets = (existingWorkout.exercises as any[]).some((ex) => (ex.sets ?? []).some((s: any) => s.completed));
+      if (hasCompletedSets && !options?.force) {
+        throw new AppError(
+          409,
+          'WORKOUT_HAS_COMPLETED_SETS',
+          `A workout for ${workoutDate} already has completed sets. Activating this day would erase them; pass force=true to replace it.`
+        );
+      }
+      return toDoc(
+        await tx.workoutLog.update({
+          where: { id: existingWorkout.id },
+          data: {
+            splitName: plannedDay.title,
+            muscleGroups: plannedDay.targetMuscles,
+            exercises: exercises as any,
+            totalVolumeKg: computeVolumeKg(exercises),
+            durationMinutes: plannedDay.estimatedDurationMinutes,
+            notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
+          },
+        })
+      );
+    } else {
+      return toDoc(
+        await tx.workoutLog.create({
+          data: {
+            userId,
+            date: workoutDate,
+            splitName: plannedDay.title,
+            muscleGroups: plannedDay.targetMuscles,
+            exercises: exercises as any,
+            durationMinutes: plannedDay.estimatedDurationMinutes,
+            notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
+            totalVolumeKg: 0,
+          },
+        })
       );
     }
-        workout = toDoc(
-      await prisma.workoutLog.update({
-        where: { id: existingWorkout.id },
-        data: {
-          splitName: plannedDay.title,
-          muscleGroups: plannedDay.targetMuscles,
-          exercises: exercises as any,
-          totalVolumeKg: computeVolumeKg(exercises),
-          durationMinutes: plannedDay.estimatedDurationMinutes,
-          notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
-        },
-      })
-    );
-  } else {
-    workout = toDoc(
-      await prisma.workoutLog.create({
-        data: {
-          userId,
-          date: workoutDate,
-          splitName: plannedDay.title,
-          muscleGroups: plannedDay.targetMuscles,
-          exercises: exercises as any,
-          durationMinutes: plannedDay.estimatedDurationMinutes,
-          notes: `Activated from Adaptive Planner (Day ${dayNumber} - ${plannedDay.title})`,
-          totalVolumeKg: 0,
-        },
-      })
-    );
-  }
-
-  return workout;
+  });
 };
 
 /**
@@ -420,10 +461,10 @@ export const swapPlannedExercise = async (
   const plan = await getUserPlan(userId);
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
   if (!day) {
-    throw new Error(`Planned day ${dayNumber} not found`);
+    throw new AppError(404, 'NOT_FOUND', `Planned day ${dayNumber} not found`);
   }
   if (!day.exercises[exerciseIndex]) {
-    throw new Error(`Exercise index ${exerciseIndex} not found in day ${dayNumber}`);
+    throw new AppError(404, 'NOT_FOUND', `Exercise index ${exerciseIndex} not found in day ${dayNumber}`);
   }
 
   // Only the global catalog or the caller's own custom exercises: another user's custom exercise id must not work
@@ -431,18 +472,19 @@ export const swapPlannedExercise = async (
     ? await prisma.exercise.findFirst({ where: { AND: [{ id: newExerciseId }, exerciseScope(userId)] } })
     : null;
   if (!newEx) {
-    throw new Error('Selected exercise not found');
+    throw new AppError(404, 'NOT_FOUND', 'Selected exercise not found');
   }
 
   const inventory = await getUserInventory(userId);
   const isCompatible = isExerciseCompatibleWithInventory(newEx, inventory.equipment);
   if (!isCompatible) {
-    throw new Error(`Exercise "${newEx.name}" requires equipment not found in your inventory.`);
+    throw new AppError(400, 'MISSING_EQUIPMENT', `Exercise "${newEx.name}" requires equipment not found in your inventory.`);
   }
 
   const oldExName = day.exercises[exerciseIndex].exerciseName;
   const currentSets = day.exercises[exerciseIndex].targetSets || 3;
-  const currentReps = newEx.isTimeBased ? (newEx.defaultTimeSeconds || 30) : (day.exercises[exerciseIndex].targetReps || 10);
+  const old = day.exercises[exerciseIndex];
+  const currentReps = newEx.isTimeBased ? (newEx.defaultTimeSeconds || 30) : (old.repUnit === 'seconds' ? 10 : old.targetReps || 10);
   const currentRest = newEx.isTimeBased ? 45 : (day.exercises[exerciseIndex].restSeconds || 60);
 
   const loggedWw = inventory.workingWeights?.find(
@@ -458,6 +500,7 @@ export const swapPlannedExercise = async (
     equipment: newEx.equipment,
     targetSets: currentSets,
     targetReps: currentReps,
+    repUnit: newEx.isTimeBased ? 'seconds' : 'reps',
     suggestedWeightKg: load.suggestedWeightKg,
     needsCalibration: load.needsCalibration,
     restSeconds: currentRest,
@@ -535,10 +578,10 @@ export const addExerciseToDay = async (
   exercise: IPlannedExercise
 ) => {
     const plan = await loadPlan(userId);
-  if (!plan) throw new Error('No workout plan found to update');
+  if (!plan) throw new AppError(404, 'NOT_FOUND', 'No workout plan found to update');
 
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
-  if (!day) throw new Error(`Day ${dayNumber} not found in schedule`);
+  if (!day) throw new AppError(404, 'NOT_FOUND', `Day ${dayNumber} not found in schedule`);
 
   day.exercises.push(exercise);
   day.isRestDay = false;
@@ -559,13 +602,13 @@ export const removeExerciseFromDay = async (
   exerciseIndex: number
 ) => {
     const plan = await loadPlan(userId);
-  if (!plan) throw new Error('No workout plan found to update');
+  if (!plan) throw new AppError(404, 'NOT_FOUND', 'No workout plan found to update');
 
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
-  if (!day) throw new Error(`Day ${dayNumber} not found in schedule`);
+  if (!day) throw new AppError(404, 'NOT_FOUND', `Day ${dayNumber} not found in schedule`);
 
   if (exerciseIndex < 0 || exerciseIndex >= day.exercises.length) {
-    throw new Error('Invalid exercise index');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid exercise index');
   }
 
   const removedName = day.exercises[exerciseIndex].exerciseName;

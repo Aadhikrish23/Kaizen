@@ -1,7 +1,7 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { protect } from '../../middleware/auth.middleware';
 import { validateRequest } from '../../middleware/validate';
-import { updateProfileSchema, completeOnboardingSchema } from './profile.schema';
+import { updateProfileSchema, completeOnboardingSchema, tdeeSchema } from './profile.schema';
 import * as profileController from './profile.controller';
 
 const router = Router();
@@ -11,6 +11,6 @@ router.patch('/', protect, validateRequest(updateProfileSchema), profileControll
 router.get('/goal-history', protect, profileController.getGoalHistory);
 router.get('/goal-progress', protect, profileController.getGoalProgressSummary);
 router.post('/onboarding', protect, validateRequest(completeOnboardingSchema), profileController.completeOnboarding);
-router.post('/tdee', protect, profileController.computeTDEE);
+router.post('/tdee', protect, validateRequest(tdeeSchema), profileController.computeTDEE);
 
 export default router;

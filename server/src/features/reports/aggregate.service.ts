@@ -1,5 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { toDocs } from '../../utils/doc';
+import { safeCalorieTarget } from '../health/bodyRules';
 import { addDaysTz } from '../../utils/dates';
 import { aggregateWeek, WeeklyAggregate } from './aggregate';
 
@@ -21,7 +22,7 @@ export const loadAggregate = async (user: any, endDate: string, days = 7): Promi
     endDate,
     days,
     targets: {
-      calories: user.calorieDailyTarget || 2000,
+      calories: safeCalorieTarget(user),
       protein: user.proteinDailyTargetG || 150,
       water: user.waterDailyTargetMl || 2500,
     },

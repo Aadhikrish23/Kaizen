@@ -155,7 +155,27 @@ export const calibratePushupPrescription = (
   hasPushupBars: boolean = false,
   isBeginner: boolean = true
 ): CalibratedBodyweightPrescription => {
-  // Tier 0: 0 - 3 push-ups
+  // Nobody trains well at their limit: a set is about 70% of what someone can do in one go
+  const workingReps = (min: number, max: number) => Math.min(max, Math.max(min, Math.round(maxStrictReps * 0.7)));
+
+  // Cannot do one yet: start standing, hands on a wall
+  if (maxStrictReps <= 0) {
+    return {
+      exerciseName: 'Wall Push-Ups',
+      targetSets: 3,
+      targetReps: 8,
+      repUnit: 'reps',
+      restSeconds: 60,
+      coachingNotes: 'You told us you cannot do a push-up yet, so you start standing against a wall. When 3 sets feel easy, you move on to a table edge and then to the floor.',
+      formTips: [
+        'Stand an arm\'s length from a wall, hands flat on it at chest height',
+        'Keep your body in one straight line from head to heels',
+        'Bend your arms until your nose is close to the wall, then push away',
+      ],
+    };
+  }
+
+  // Tier 0: 1 - 3 push-ups
   if (maxStrictReps <= 3) {
     return {
       exerciseName: 'Incline Push-Ups (Hands Elevated)',
@@ -178,10 +198,10 @@ export const calibratePushupPrescription = (
     return {
       exerciseName: hasPushupBars ? 'Push-Up (with Handles / Push-up Bars)' : 'Push-Ups (Standard / Deficit)',
       targetSets: 3,
-      targetReps: 6,
+      targetReps: workingReps(3, 6),
       repUnit: 'reps',
       restSeconds: 75,
-      coachingNotes: 'Push-Up Standard Foundation (Tier 1: 4-8 reps): 3 sets of 5-7 reps focusing on strict chest-to-floor depth and neutral wrist alignment.',
+      coachingNotes: 'Push-Up Standard Foundation (Tier 1: 4-8 reps): sets below your limit, so every push-up is a clean one.',
       formTips: [
         'Hands positioned under shoulders with fingers spread or on pushup bars',
         'Scapulae protract at top of rep, retract smoothly on descent',
@@ -195,10 +215,10 @@ export const calibratePushupPrescription = (
     return {
       exerciseName: hasPushupBars ? 'Push-Up (with Handles / Push-up Bars)' : 'Push-Ups (Standard / Deficit)',
       targetSets: 3,
-      targetReps: 12,
+      targetReps: workingReps(6, 12),
       repUnit: 'reps',
       restSeconds: 60,
-      coachingNotes: 'Push-Up Hypertrophy Zone (Tier 2: 9-15 reps): Working in the 10-14 rep range. Focus on deep pectoral stretch at bottom and explosive concentric drive.',
+      coachingNotes: 'Push-Up Hypertrophy Zone (Tier 2: 9-15 reps): Sets below your limit. Focus on deep pectoral stretch at bottom and explosive concentric drive.',
       formTips: [
         'Control descent over 2-3 seconds',
         'Explode upward to complete lockout',
@@ -210,8 +230,8 @@ export const calibratePushupPrescription = (
   // Tier 3: 16+ push-ups
   return {
     exerciseName: hasPushupBars ? 'Deficit Push-Ups' : 'Diamond Push-Ups',
-    targetSets: 4,
-    targetReps: 12,
+    targetSets: maxStrictReps >= 25 ? 4 : 3,
+    targetReps: maxStrictReps >= 25 ? 12 : 8,
     repUnit: 'reps',
     restSeconds: 60,
     coachingNotes: 'Advanced Push-Up Progression (Tier 3: 16+ reps): Standard push-ups exceed hypertrophy stimulus. Swapped to Deficit Push-Ups (extended ROM) or Diamond Push-Ups for enhanced triceps and chest recruitment.',

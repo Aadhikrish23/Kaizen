@@ -1,5 +1,5 @@
 import { pickAllowed } from '../../utils/pickAllowed';
-import { MEAL_CREATE_KEYS } from './meal.schema';
+import { MEAL_CREATE_KEYS, MEAL_UPDATE_KEYS } from './meal.schema';
 import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import * as mealService from './meal.service';
@@ -29,6 +29,15 @@ export const createMealLog = asyncHandler(async (req: Request, res: Response) =>
     data
   };
   res.status(201).json(response);
+});
+
+export const updateMealLog = asyncHandler(async (req: Request, res: Response) => {
+  // @ts-ignore
+  const userId = req.user.id;
+  const data = await mealService.updateLog(req.params.id, userId, pickAllowed(req.body, MEAL_UPDATE_KEYS));
+  if (!data) throw new AppError(404, 'NOT_FOUND', 'Meal log not found');
+  const response: SuccessResponse<typeof data> = { success: true, data };
+  res.json(response);
 });
 
 export const deleteMealLog = asyncHandler(async (req: Request, res: Response) => {
