@@ -7,7 +7,10 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { useMealLogs, useAddMealLog, useDeleteMealLog, useUpdateMealLog } from '../../services/mealService';
 import { useCreateRecipe } from '../../services/recipeService';
 import { useAuth } from '../../contexts/AuthContext';
-import { MealLog, FoodItem } from '../../types';
+import { DailyMeals, MealLog, FoodItem } from '../../types';
+import { useQueueItems } from '../../offline/online';
+import { waitingFor, withWaitingMeals } from '../../offline/pending';
+import { mealTypeAt } from '../../utils/clockTime';
 import { Trash2, Plus, Utensils, Sparkles, Pencil } from 'lucide-react';
 import { FoodSearch } from '../../components/ui/FoodSearch';
 import { scaleFood, defaultAmount, amountUnitLabel, resolveBasis } from '../../utils/nutrition';
@@ -63,14 +66,11 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
     }
   };
 
-  const data = (rawData as any) || {
-    date: currentDate,
-    totalCalories: 0,
-    totalProtein: 0,
-    totalCarbs: 0,
-    totalFat: 0,
-    meals: [] as MealLog[]
-  };
+  // Meals added offline count at once; they are marked until they have been sent
+  const data = withWaitingMeals<DailyMeals>(
+    rawData || { date: currentDate, totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0, meals: [] },
+    waitingFor(useQueueItems(), user?.id, 'meal', currentDate)
+  );
 
   // Form State
   const [name, setName] = useState('');
@@ -81,7 +81,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
   // Selected database food + amount; macros below are derived from these and stay editable.
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
   const [amount, setAmount] = useState('');
-  const [mealType, setMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('lunch');
+  const [mealType, setMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>(() => mealTypeAt());
   const [showRecipeExplorer, setShowRecipeExplorer] = useState(false);
 
   const calorieGoal = user?.calorieDailyTarget ?? 2000;
@@ -97,7 +97,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         protein: meal.protein,
         carbs: meal.carbs,
         fat: meal.fat,
-        mealType: 'lunch',
+        mealType: mealTypeAt(now),
         time,
         date: currentDate,
       });
@@ -474,7 +474,9 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                       <span className="font-mono font-bold text-sm text-kaizen-calories mr-1">
                         {meal.calories} kcal
                       </span>
-                      {deletingId === meal._id ? (
+                      {meal.waiting ? (
+                        <span className="text-xs text-amber-300">waiting to be sent</span>
+                      ) : deletingId === meal._id ? (
                         <>
                           <Button type="button" variant="danger" size="sm" onClick={() => handleDelete(meal._id)}>Delete</Button>
                           <Button type="button" variant="ghost" size="sm" onClick={() => setDeletingId(null)}>Keep</Button>

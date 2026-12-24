@@ -1,3 +1,4 @@
+import { dayTotals } from '../src/features/meals/meal.service';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseServingSize, per100gFromOff, perServingFrom100g, scaleMacros, portionFactor } from '../src/features/externalFood/nutrition';
@@ -107,4 +108,8 @@ test('readiness: score averages only logged inputs and tier derives from score',
   assert.deepEqual(readinessTier(49), { tier: 4, label: 'Needs Attention' });
   assert.deepEqual(readinessTier(50), { tier: 3, label: 'Building' });
   assert.deepEqual(readinessTier(85), { tier: 1, label: 'Prime Condition' });
+});
+
+test('day totals are rounded: adding decimals never shows as 23.200000000000003', () => {
+  assert.deepEqual(dayTotals([{ calories: 154, protein: 12.6 }, { calories: 149, protein: 7.7, fat: 8 }, { calories: 130, protein: 2.9, carbs: null }]), { totalCalories: 433, totalProtein: 23.2, totalCarbs: 0, totalFat: 8 });
 });

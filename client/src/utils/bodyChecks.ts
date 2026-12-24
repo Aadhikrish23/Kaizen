@@ -60,3 +60,23 @@ export const weightLossProblem = (weightKg: number, heightCm: number, dob: strin
   }
   return '';
 };
+
+/** Common public guidance for adults: lose up to about 1 kg a week, gain up to about 0.5 kg a week (same as goals.logic.ts on the server). */
+const HEALTHY_WEEKLY_KG = { lose: 1, gain: 0.5 };
+
+/** A sentence when a target asks for a faster change than is healthy, or for a very high weight; else ''. `today` is YYYY-MM-DD. */
+export const goalWarning = (current: number, target: number, targetDate: string, today: string, heightCm: number): string => {
+  if (!current || !target || current === target) return '';
+  if (target > current && heightCm && target / (heightCm / 100) ** 2 >= 30) {
+    return `${target} kg is a very high weight for a height of ${heightCm} cm (BMI 30 or more). Please choose a lower target, or talk to a doctor or dietitian.`;
+  }
+  if (!targetDate || targetDate <= today) return '';
+  const start = Date.parse(`${today}T00:00:00Z`);
+  const kg = Math.abs(target - current);
+  const perWeek = kg / (Math.round((Date.parse(`${targetDate}T00:00:00Z`) - start) / 86400000) / 7);
+  const most = target < current ? HEALTHY_WEEKLY_KG.lose : HEALTHY_WEEKLY_KG.gain;
+  if (perWeek <= most * 1.05) return '';
+  const verb = target < current ? 'lose' : 'gain';
+  const realistic = new Date(start + Math.ceil((kg / most) * 7) * 86400000).toISOString().slice(0, 10);
+  return `To reach ${target} kg by ${targetDate} you would have to ${verb} ${Math.round(perWeek * 10) / 10} kg a week. Up to about ${most} kg a week is healthy for most adults, so ${realistic} or later is more realistic.`;
+};

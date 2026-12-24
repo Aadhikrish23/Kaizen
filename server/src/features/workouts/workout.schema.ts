@@ -13,7 +13,7 @@ const workoutSetSchema = z.object({
   setNumber: z.number().int().min(1).max(LIMITS.setsPerExercise, `An exercise can have at most ${LIMITS.setsPerExercise} sets`),
   weightKg: amount('Weight', LIMITS.liftKg, 'kg'),
   reps: amount('Reps', LIMITS.reps),
-  rpe: z.number().min(1).max(10).optional(),
+  rpe: amount('Effort', { min: 1, max: 10 }).optional(),
   completed: z.boolean().optional()
 });
 

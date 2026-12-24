@@ -23,7 +23,7 @@ export interface PerformedTotals { exercises: number; sets: number; reps: number
 export const summarizePerformed = (exercises: unknown): PerformedTotals => {
   const total: PerformedTotals = { exercises: 0, sets: 0, reps: 0, seconds: 0 };
   for (const ex of Array.isArray(exercises) ? exercises : []) {
-    const done = (Array.isArray(ex?.sets) ? ex.sets : []).filter((s: any) => s?.completed);
+    const done = (Array.isArray(ex?.sets) ? ex.sets : []).filter((s: any) => s?.completed && Number(s.reps) > 0); // a ticked set without a number was not done
     if (done.length === 0) continue;
     total.exercises += 1;
     total.sets += done.length;

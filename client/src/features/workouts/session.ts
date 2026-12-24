@@ -13,7 +13,7 @@ export interface SessionTotals { exercises: number; sets: number; reps: number; 
 export const sessionTotals = (exercises: SessionExercise[]): SessionTotals => {
   const t: SessionTotals = { exercises: 0, sets: 0, reps: 0, seconds: 0, volumeKg: 0 };
   for (const ex of exercises) {
-    const done = ex.sets.filter((s) => s.completed);
+    const done = ex.sets.filter((s) => s.completed && s.reps > 0); // a ticked set without a number was not done
     if (done.length === 0) continue;
     t.exercises += 1;
     t.sets += done.length;
@@ -34,6 +34,19 @@ export const describeTotals = (t: Pick<SessionTotals, 'sets' | 'reps' | 'seconds
     t.seconds > 0 && `${t.seconds} s held`,
     t.volumeKg > 0 && `${(Math.round(t.volumeKg * 10) / 10).toLocaleString('en-US')} kg`,
   ].filter(Boolean).join(', ');
+};
+
+/** The first value that cannot be saved, naming the exercise and the set; '' when all are fine. */
+export const setProblem = (exercises: SessionExercise[]): string => {
+  for (const ex of exercises) {
+    for (const s of ex.sets) {
+      const where = `Set ${s.setNumber} of ${ex.exerciseName}`;
+      if (!(s.weightKg >= 0 && s.weightKg <= 1000)) return `${where}: the weight must be from 0 to 1000 kg.`;
+      if (!(s.reps >= 0 && s.reps <= 1000)) return `${where}: ${isTimed(ex) ? 'the seconds' : 'the repetitions'} must be from 0 to 1000.`;
+      if (s.rpe !== undefined && s.rpe !== null && !(s.rpe >= 1 && s.rpe <= 10)) return `${where}: the effort must be from 1 to 10.`;
+    }
+  }
+  return '';
 };
 
 /** Work typed in but not saved yet, kept on this device per person and day. */

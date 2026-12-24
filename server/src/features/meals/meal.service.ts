@@ -4,14 +4,17 @@ import { deleteOwned, updateOwned } from '../../utils/ownedOps';
 import { createIdempotent } from '../../utils/idempotency';
 import { recordActivity } from '../gamification/gamification.service';
 
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Calories and macros of a day, rounded to 0.1 so that adding decimals never shows as 23.200000000000003. */
+export const dayTotals = (meals: Array<{ calories: number; protein?: number | null; carbs?: number | null; fat?: number | null }>) => {
+  const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat') => round1(meals.reduce((total, m) => total + (m[k] || 0), 0));
+  return { totalCalories: sum('calories'), totalProtein: sum('protein'), totalCarbs: sum('carbs'), totalFat: sum('fat') };
+};
+
 export const getLogsByDate = async (date: string, userId: string) => {
   const meals = toDocs(await prisma.mealLog.findMany({ where: { date, userId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }));
-  const totalCalories = meals.reduce((sum, item) => sum + item.calories, 0);
-  const totalProtein = meals.reduce((sum, item) => sum + (item.protein || 0), 0);
-  const totalCarbs = meals.reduce((sum, item) => sum + (item.carbs || 0), 0);
-  const totalFat = meals.reduce((sum, item) => sum + (item.fat || 0), 0);
-  
-  return { date, totalCalories, totalProtein, totalCarbs, totalFat, meals };
+  return { date, ...dayTotals(meals), meals };
 };
 
 export const createLog = async (data: { 

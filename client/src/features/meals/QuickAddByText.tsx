@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useParseFood } from '../../services/aiService';
 import { useAddMealLog } from '../../services/mealService';
+import { mealTypeAt } from '../../utils/clockTime';
 import { amountUnitLabel, FoodLike, scaleFood } from '../../utils/nutrition';
 
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -58,7 +59,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [parser, setParser] = useState<'ai' | 'fallback' | null>(null);
-  const [mealType, setMealType] = useState<MealType>('lunch');
+  const [mealType, setMealType] = useState<MealType>(() => mealTypeAt());
   const [message, setMessage] = useState<string | null>(null);
   const { mutateAsync: parseFood, isPending: isParsing } = useParseFood();
   const { mutateAsync: addMealLog, isPending: isSaving } = useAddMealLog();

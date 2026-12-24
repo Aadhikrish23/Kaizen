@@ -9,8 +9,10 @@ export const useWorkoutLogs = (date: string) => {
   });
 };
 
-export const useSplitSchedule = (date: string) => {
+/** Ask once the plan is known: on a first visit the plan is only then being made, and the answer would say "rest". */
+export const useSplitSchedule = (date: string, planIsKnown: boolean) => {
   return useQuery({
+    enabled: planIsKnown,
     queryKey: ['splitSchedule', date],
     queryFn: () => api.get<WorkoutSplitSchedule>(`/workouts/split/schedule?date=${date}`),
   });

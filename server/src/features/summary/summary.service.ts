@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
 import { bodyNotice, safeCalorieTarget } from '../health/bodyRules';
+import { dayTotals } from '../meals/meal.service';
 import { summarizePerformed } from '../workouts/workout.volume';
 
 export const getSummaryByDate = async (dateStr: string, userId: string) => {
@@ -14,10 +15,7 @@ export const getSummaryByDate = async (dateStr: string, userId: string) => {
   ]);
 
   const totalWater = waterLogs.reduce((sum, item) => sum + item.amount, 0);
-  const totalCalories = meals.reduce((sum, item) => sum + item.calories, 0);
-  const totalProtein = meals.reduce((sum, item) => sum + (item.protein || 0), 0);
-  const totalCarbs = meals.reduce((sum, item) => sum + (item.carbs || 0), 0);
-  const totalFat = meals.reduce((sum, item) => sum + (item.fat || 0), 0);
+  const { totalCalories, totalProtein, totalCarbs, totalFat } = dayTotals(meals);
 
   // Pull targets from user profile, with sensible defaults
   const calorieGoal = safeCalorieTarget(user ?? {});
