@@ -1,20 +1,13 @@
 import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
-import * as path from 'path';
 
 test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
   const timestamp = Date.now();
   const email = `frequency5_${timestamp}@kaizen.com`;
   const password = 'Password123!';
 
-  test('User selecting 5 days per week gets exactly 5 workout days with distinct session titles and non-overlapping PDF', async ({ page }) => {
+  test('User selecting 5 days per week gets exactly 5 workout days with distinct session titles and non-overlapping PDF', async ({ page }, testInfo) => {
     test.setTimeout(120000);
-
-    const screenshotsDir = path.join(__dirname, '..', 'screenshots');
-    if (!fs.existsSync(screenshotsDir)) {
-      fs.mkdirSync(screenshotsDir, { recursive: true });
-    }
-    const artifactDir = 'C:\\Users\\aadhi\\.gemini\\antigravity\\brain\\b5d71a0f-2601-4a1a-ae35-846764369900';
 
     // 1. Register and complete onboarding
     console.log('[1/4] Registering fresh user...');
@@ -101,11 +94,8 @@ test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
     console.log('✓ Confirmed Day 7 is Rest & Recovery');
 
     // Take screenshot of 5-day planner
-    const screenshot5Day = path.join(screenshotsDir, '22_planner_5_days_verified.png');
+    const screenshot5Day = testInfo.outputPath('22_planner_5_days_verified.png');
     await page.screenshot({ path: screenshot5Day, fullPage: true });
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(screenshot5Day, path.join(artifactDir, '22_planner_5_days_verified.png'));
-    }
 
     // Trigger PDF Export and verify
     console.log('Triggering PDF export of 5-day plan...');
@@ -114,14 +104,11 @@ test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
     const download = await downloadPromise;
 
     const suggestedFilename = download.suggestedFilename();
-    const downloadedPdfPath = path.join(screenshotsDir, suggestedFilename);
+    const downloadedPdfPath = testInfo.outputPath(suggestedFilename);
     await download.saveAs(downloadedPdfPath);
 
     expect(fs.existsSync(downloadedPdfPath)).toBe(true);
     console.log('✓ 5-day PDF generated successfully:', suggestedFilename, 'size:', fs.statSync(downloadedPdfPath).size);
 
-    if (fs.existsSync(artifactDir)) {
-      fs.copyFileSync(downloadedPdfPath, path.join(artifactDir, 'Kaizen_5Day_Exported_Workout_Plan.pdf'));
-    }
   });
 });
