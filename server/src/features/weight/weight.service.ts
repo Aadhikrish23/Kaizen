@@ -6,6 +6,9 @@ import { deleteOwned } from '../../utils/ownedOps';
 import { createIdempotent } from '../../utils/idempotency';
 import { recordActivity } from '../gamification/gamification.service';
 
+/** The newest date it is anywhere (UTC+14): someone travelling east of their stored time zone can still save today's weight. */
+const latestToday = (): string => new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10);
+
 export const getHistory = async (userId: string) => {
   return toDocs(await prisma.weightLog.findMany({ where: { userId }, orderBy: { date: 'asc' } }));
 };
@@ -14,15 +17,20 @@ export const getDailyLog = async (date: string, userId: string) => {
   return toDoc(await prisma.weightLog.findFirst({ where: { date, userId } }));
 };
 
-/** The newest weigh-in is the current weight, so targets and safety checks follow it. An older day never changes the profile. */
-const syncProfileWeight = async (userId: string, changedDate: string) => {
-  const newest = await prisma.weightLog.findFirst({ where: { userId }, orderBy: { date: 'desc' }, select: { date: true, weight: true } });
+/** The newest weigh-in up to today is the current weight, so targets and safety checks follow it. An older day never changes the profile. */
+const syncProfileWeight = async (userId: string, changedDate: string, today: string) => {
+  const newest = await prisma.weightLog.findFirst({ where: { userId, date: { lte: today } }, orderBy: { date: 'desc' }, select: { date: true, weight: true } });
   if (newest && changedDate >= newest.date) {
     await prisma.user.updateMany({ where: { id: userId }, data: { currentWeightKg: newest.weight } });
   }
 };
 
 export const upsertLog = async (data: { weight: number; date: string; notes?: string; userId: string; clientRequestId?: string }) => {
+  const today = latestToday();
+  if (data.date > today) {
+    const message = 'A weigh-in cannot be in the future. Please check the date.';
+    throw new AppError(400, 'VALIDATION_ERROR', message, [{ path: 'date', message }]);
+  }
   const user = await prisma.user.findUnique({ where: { id: data.userId }, select: { heightCm: true, currentWeightKg: true } });
   const problem = findBodyProblem({ heightCm: user?.heightCm, currentWeightKg: data.weight }, { currentWeightKg: data.weight });
   if (problem) throw new AppError(400, 'VALIDATION_ERROR', problem.message, [{ ...problem, path: 'weight' }]);
@@ -41,13 +49,13 @@ export const upsertLog = async (data: { weight: number; date: string; notes?: st
       )
 
   );
-  if (!replayed) await syncProfileWeight(data.userId, data.date);
+  if (!replayed) await syncProfileWeight(data.userId, data.date, today);
   if (!replayed) recordActivity(data.userId, 'weight', data.date, log?._id); // deduped per day, so edits earn nothing extra
   return log;
 };
 
 export const deleteLog = async (id: string, userId: string) => {
   const deleted: any = await deleteOwned(prisma.weightLog, { id, userId });
-  if (deleted?.date) await syncProfileWeight(userId, deleted.date);
+  if (deleted?.date) await syncProfileWeight(userId, deleted.date, latestToday());
   return deleted;
 };

@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input';
 import { useExercises } from '../../services/exerciseService';
 import { useSwapPlannedExercise } from '../../services/plannerService';
 import { PlannedExercise, Exercise, EquipmentItem } from '../../types';
+import { useDialog } from '../../components/ui/useDialog';
 import { ExerciseVideoModal } from '../workouts/ExerciseVideoModal';
 
 interface SwapExerciseModalProps {
@@ -53,7 +54,7 @@ export const isExerciseCompatibleWithEquipment = (
   const hasCable = types.has('cable') || allText.includes('cable');
   const hasMachine = types.has('machine') || allText.includes('machine');
   const hasAbWheel = types.has('other') && (allText.includes('ab wheel') || allText.includes('roller'));
-  const hasPushupBars = types.has('pushup_bar') || (types.has('other') && allText.includes('pushup'));
+  const hasPushupBars = types.has('pushup_bar') || (types.has('other') && /push[- ]?up/.test(allText));
 
   const nameLower = (exercise.name || '').toLowerCase();
   const eqLower = (exercise.equipment || '').toLowerCase();
@@ -81,7 +82,7 @@ export const isExerciseCompatibleWithEquipment = (
   }
 
   // 3. Pull-up bar & hanging movements
-  if (nameLower.includes('pull-ups') || nameLower.includes('chin-ups') || nameLower.includes('hanging leg') || nameLower.includes('inverted bodyweight row')) {
+  if (exercise.pullupBarRequired || /\b(?:pull|chin)-ups?\b/.test(nameLower) || nameLower.includes('hanging leg') || nameLower.includes('inverted bodyweight row')) {
     if (!hasPullupBar) return false;
   }
 
@@ -90,8 +91,8 @@ export const isExerciseCompatibleWithEquipment = (
     if (!hasAbWheel) return false;
   }
 
-  // 5. Deficit push-ups with handles
-  if (nameLower.includes('deficit push-ups')) {
+  // 5. Push-ups on handles
+  if (nameLower.startsWith('deficit push-up') || nameLower.includes('push-up bars')) {
     if (!hasPushupBars) return false;
   }
 
@@ -157,6 +158,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
     });
   }, [exercisesData, currentExercise, selectedMuscle, searchQuery, onlyCompatible, equipmentList]);
 
+  const dialog = useDialog(isOpen, onClose, 'Swap exercise');
   if (!isOpen) return null;
 
   const handleSelectExercise = async (newEx: Exercise) => {
@@ -176,7 +178,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-        <div className="bg-[#141721] border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div {...dialog} className="outline-none bg-[#141721] border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between p-4 sm:p-5 border-b border-kaizen-border bg-kaizen-bg/60">
             <div className="flex items-center gap-2.5">
@@ -195,6 +197,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close"
               className="p-1.5 rounded-control text-kaizen-muted hover:text-kaizen-text hover:bg-kaizen-surface transition-colors"
             >
               <X size={18} />

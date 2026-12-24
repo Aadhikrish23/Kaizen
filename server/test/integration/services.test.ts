@@ -342,3 +342,30 @@ test('a meal can be corrected by its owner only', { skip }, async () => {
   const changed: any = await meals.updateLog(m._id, u, { calories: 350, name: 'Rice and dal' });
   assert.deepEqual([changed.calories, changed.name, changed.date], [350, 'Rice and dal', TODAY]);
 });
+
+test('a weigh-in in the future is refused, an old stored one is ignored, and deleting the newest goes back to the one before', { skip }, async () => {
+  const u = await register('weighins');
+  const plus = (n: number) => new Date(Date.parse(TODAY) + n * 86400000).toISOString().slice(0, 10);
+  const current = async () => (await prisma.user.findUnique({ where: { id: u } }))!.currentWeightKg;
+  await weight.upsertLog({ userId: u, date: plus(-1), weight: 70 });
+  await assert.rejects(weight.upsertLog({ userId: u, date: plus(2), weight: 60 }), (e: any) => e.statusCode === 400 && /future/.test(e.message));
+  await prisma.weightLog.create({ data: { userId: u, date: plus(12), weight: 60 } }); // saved by an older version
+  const latest: any = await weight.upsertLog({ userId: u, date: TODAY, weight: 71 });
+  assert.equal(await current(), 71);
+  await profile.updateProfile(u, { targetWeightKg: 65, heightCm: 172 });
+  assert.equal((await goals.getGoalProgress({ id: u, timezone: 'UTC' })).currentWeightKg, 71);
+  await weight.deleteLog(latest._id, u);
+  assert.equal(await current(), 70);
+});
+
+test('a plan day takes at most 30 exercises and the history of a plan stays short', { skip }, async () => {
+  const u = await register('planlimits');
+  await planner.saveCustomPlan(u, { schedule: [{ dayNumber: 1, dayName: 'Monday', isRestDay: false, title: 'A', focus: '', targetMuscles: [], estimatedDurationMinutes: 45, exercises: [] }] });
+  const exercise = { exerciseName: 'Bodyweight Air Squat', targetMuscle: 'legs', equipment: 'bodyweight', targetSets: 3, targetReps: 10, restSeconds: 60 };
+  for (let i = 0; i < 30; i++) await planner.addExerciseToDay(u, 1, exercise);
+  await assert.rejects(planner.addExerciseToDay(u, 1, exercise), (e: any) => e.statusCode === 400 && /at most 30/.test(e.message));
+  await planner.removeExerciseFromDay(u, 1, 0);
+  const plan = (await loadPlan(u))!;
+  assert.deepEqual([plan.schedule[0].exercises.length, plan.dailyAdaptations.length], [29, 30]);
+  assert.match(plan.dailyAdaptations[0].reason, /Removed/);
+});

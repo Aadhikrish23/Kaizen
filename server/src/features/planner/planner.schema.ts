@@ -31,16 +31,24 @@ export const activateDaySchema = z.object({
   }),
 });
 
+/** What one plan can hold. */
+export const PLAN_LIMITS = { exercisesPerDay: 30, daysPerWeek: 7 } as const;
+export const TOO_MANY_EXERCISES = `A day can have at most ${PLAN_LIMITS.exercisesPerDay} exercises`;
+
+const exerciseId = z.string().max(64, 'Unknown exercise');
+// Only the embedded player the app shows; the empty text means there is no video
+const videoUrl = z.string().max(200).regex(/^(?:https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\/[\w-]+)?$/, 'This is not a video address Kaizen can show');
+
 export const swapExerciseSchema = z.object({
   body: z.object({
     dayNumber: z.number().int().min(1).max(7),
     exerciseIndex: z.number().int().min(0).max(20),
-    newExerciseId: z.string().min(1),
+    newExerciseId: exerciseId.min(1),
   }),
 });
 
 export const plannedExerciseSchema = z.object({
-  exerciseId: z.string().optional(),
+  exerciseId: exerciseId.optional(),
   exerciseName: text('Exercise name', 200),
   targetMuscle: z.string().max(100).default('chest'),
   equipment: z.string().max(100).default('bodyweight'),
@@ -48,7 +56,7 @@ export const plannedExerciseSchema = z.object({
   targetReps: z.number().int().min(1).max(LIMITS.reps.max, `At most ${LIMITS.reps.max} repetitions`).default(10),
   suggestedWeightKg: amount('Weight', LIMITS.liftKg, 'kg').default(0),
   restSeconds: z.number().int().min(0).max(3600).default(60),
-  videoUrl: z.string().max(500).optional(),
+  videoUrl: videoUrl.optional(),
   formTips: z.array(z.string().max(1000)).max(20).optional(),
   notes: note('Notes').optional(),
   movementPattern: z.string().max(100).optional(),
@@ -57,6 +65,7 @@ export const plannedExerciseSchema = z.object({
   maxReps: z.number().min(0).max(LIMITS.reps.max).optional(),
   rpeTarget: z.number().min(0).max(10).optional(),
   isConditioning: z.boolean().optional(),
+  needsCalibration: z.boolean().optional(),
 });
 
 
@@ -76,15 +85,19 @@ export const plannedDaySchema = z.object({
   focus: z.string().max(200).default('Strength & Conditioning'),
   targetMuscles: z.array(z.string().max(100)).max(50).default([]),
   estimatedDurationMinutes: z.number().int().min(0).max(1440).default(45),
-  exercises: z.array(plannedExerciseSchema).max(30, 'A day can have at most 30 exercises').default([]),
+  exercises: z.array(plannedExerciseSchema).max(PLAN_LIMITS.exercisesPerDay, TOO_MANY_EXERCISES).default([]),
   conditioningProtocol: conditioningProtocolSchema.optional(),
+  unresolvedSlots: z.array(z.string().max(200)).max(30).optional(),
 });
 
 export const saveCustomPlanSchema = z.object({
   body: z.object({
     programName: text('Plan name', 200).optional(),
     daysPerWeek: z.number().int().min(1).max(7).optional(),
-    schedule: z.array(plannedDaySchema).max(7, 'A plan has at most 7 days'),
+    schedule: z
+      .array(plannedDaySchema)
+      .max(PLAN_LIMITS.daysPerWeek, 'A plan has at most 7 days')
+      .refine((days) => new Set(days.map((d) => d.dayNumber)).size === days.length, 'Each day of the week can be in the plan only once'),
   }),
 });
 

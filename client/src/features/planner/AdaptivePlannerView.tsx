@@ -187,7 +187,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
       name: planEx.exerciseName,
       targetMuscle: planEx.targetMuscle as any,
       equipment: planEx.equipment as any,
-      videoUrl: planEx.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
+      videoUrl: planEx.videoUrl,
       formTips: planEx.formTips || [],
       instructions: '',
       difficulty: experienceLevel,
@@ -921,10 +921,10 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                           type="button"
                           onClick={() => handleOpenVideo(ex)}
                           className="px-2.5 py-1.5 rounded-md text-xs font-medium text-kaizen-text-secondary hover:text-white hover:bg-white/5 border border-kaizen-border transition-colors flex items-center gap-1.5"
-                          title="Watch live form video demo"
+                          title={ex.videoUrl ? 'Video and steps' : 'How to do it, step by step'}
                         >
                           <Play className="w-3 h-3 text-emerald-400 fill-emerald-400" />
-                          <span>Video</span>
+                          <span>{ex.videoUrl ? 'Video' : 'How to'}</span>
                         </button>
 
                         <button

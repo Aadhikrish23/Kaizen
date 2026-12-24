@@ -3,6 +3,7 @@ import asyncHandler from 'express-async-handler';
 import * as workoutService from './workout.service';
 import { SuccessResponse } from '../../types/api';
 import { AppError } from '../../middleware/errorHandler';
+import { symptomReply } from '../ai/symptoms';
 
 export const getSchedule = asyncHandler(async (req: Request, res: Response) => {
   // @ts-ignore
@@ -31,8 +32,11 @@ export const getWorkouts = asyncHandler(async (req: Request, res: Response) => {
 export const createWorkout = asyncHandler(async (req: Request, res: Response) => {
   // @ts-ignore
   const userId = req.user.id;
-  const data = await workoutService.createOrUpdateWorkout({ ...req.body, userId });
-  
+  const saved = await workoutService.createOrUpdateWorkout({ ...req.body, userId });
+  // A note such as "knee pain, had to stop" gets the same fixed answer as in the advisor
+  const safetyNotice = symptomReply(String(req.body.notes ?? ''));
+  const data = safetyNotice ? { ...saved, safetyNotice } : saved;
+
   const response: SuccessResponse<typeof data> = {
     success: true,
     data

@@ -91,6 +91,8 @@ export interface IUserWorkoutPlan {
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+const MAX_HISTORY = 30; // entries kept of what changed in a plan
+
 const PLAN_NULLS = ['lastEvaluatedDate'] as const;
 
 /** Defaults the old Mongoose subdocument schemas applied on save (JSON columns do not apply any). */
@@ -131,6 +133,22 @@ export const repairDayNames = (schedule: IPlannedDay[]): IPlannedDay[] =>
     return right && d.dayName !== right && DAY_NAMES.includes(d.dayName) ? { ...d, dayName: right } : d;
   });
 
+const CATALOG_VIDEO = new Map(COMPREHENSIVE_EXERCISE_CATALOG.map((e) => [e.name.toLowerCase(), e.videoUrl]));
+// Earlier versions put one of these on every exercise that had no video of its own
+const OLD_STAND_INS = ['https://www.youtube.com/embed/rT7DgCr-3pg', 'https://www.youtube.com/embed/IODxDxX7oi4'];
+
+/** A stored plan shows the video of the exercise it names, or none: never the video of another movement. */
+export const withOwnVideos = (schedule: IPlannedDay[]): IPlannedDay[] =>
+  schedule.map((d) => ({
+    ...d,
+    exercises: (d.exercises ?? []).map((e) => {
+      const name = String(e.exerciseName).trim().toLowerCase();
+      const own = CATALOG_VIDEO.has(name) ? CATALOG_VIDEO.get(name) : e.videoUrl && !OLD_STAND_INS.includes(e.videoUrl) ? e.videoUrl : undefined;
+      const { videoUrl: _stored, ...rest } = e;
+      return own ? { ...rest, videoUrl: own } : rest;
+    }),
+  }));
+
 const HOW_TO = new Map(
   COMPREHENSIVE_EXERCISE_CATALOG.filter((e) => e.equipment === 'bodyweight').map((e) => [e.name.toLowerCase(), [e.instructions, ...e.formTips]])
 );
@@ -149,7 +167,7 @@ export const withCurrentSteps = (schedule: IPlannedDay[]): IPlannedDay[] =>
 export const loadPlan = async (userId: string): Promise<IUserWorkoutPlan | null> => {
   const plan: IUserWorkoutPlan | null = toDoc(await prisma.userWorkoutPlan.findUnique({ where: { userId } }), PLAN_NULLS);
   if (plan && Array.isArray(plan.schedule)) {
-    plan.schedule = repairDayNames(plan.schedule);
+    plan.schedule = withOwnVideos(repairDayNames(plan.schedule));
     if (!plan.isCustomPlan) plan.schedule = withCurrentSteps(plan.schedule);
   }
   return plan;
@@ -174,7 +192,7 @@ export const savePlan = async (plan: IUserWorkoutPlan): Promise<IUserWorkoutPlan
     isCustomPlan: plan.isCustomPlan ?? false,
     preferences: plan.preferences as any,
     schedule: plan.schedule as any,
-    dailyAdaptations: plan.dailyAdaptations as any,
+    dailyAdaptations: plan.dailyAdaptations.slice(0, MAX_HISTORY) as any, // newest first
     adherenceRate: plan.adherenceRate ?? 100,
     lastEvaluatedDate: plan.lastEvaluatedDate ?? null,
   };

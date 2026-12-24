@@ -1,3 +1,5 @@
+import { COMPREHENSIVE_EXERCISE_CATALOG } from '../src/features/planner/engine/exerciseCatalog';
+import { withOwnVideos } from '../src/features/workouts/plan.store';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inventoryNeedsSetup } from '../src/features/inventory/inventory.service';
@@ -121,4 +123,28 @@ test('uncalibrated exercises are skipped by the evaluator instead of assuming a 
   assert.equal(evaluateSessionAdaptations(day({ ...base, needsCalibration: true }), [{ exerciseName: 'Dumbbell Row', sets }], profile).length, 0);
   assert.equal(evaluateSessionAdaptations(day({ ...base }), [{ exerciseName: 'Dumbbell Row', sets }], profile).length, 0); // load unset
   assert.equal(evaluateSessionAdaptations(day({ ...base, suggestedWeightKg: 10 }), [{ exerciseName: 'Dumbbell Row', sets }], profile).length, 1);
+});
+
+test('a video belongs to one exercise: no two exercises of the catalog share one', () => {
+  const seen = new Map<string, string>();
+  for (const e of COMPREHENSIVE_EXERCISE_CATALOG) {
+    if (!e.videoUrl) continue;
+    assert.equal(seen.get(e.videoUrl), undefined, `${e.name} shows the video of ${seen.get(e.videoUrl)}`);
+    seen.set(e.videoUrl, e.name);
+  }
+});
+
+test('generated and stored plans show the video of the named exercise or none', () => {
+  const own = new Map(COMPREHENSIVE_EXERCISE_CATALOG.map((e) => [e.name, e.videoUrl]));
+  for (const gear of [[], dumbbells]) {
+    for (const ex of generateBalancedWeeklyPlan(prefs, gear, 70, []).schedule.flatMap((d: any) => d.exercises)) assert.equal(ex.videoUrl, own.get(ex.exerciseName), ex.exerciseName);
+  }
+  const url = (id: string) => `https://www.youtube.com/embed/${id}`;
+  const stored: any = [{ dayNumber: 1, exercises: [
+    { exerciseName: 'Bodyweight Air Squat', videoUrl: url('MeIiIdhvXT4') },
+    { exerciseName: 'Dumbbell Goblet Squat', videoUrl: url('rT7DgCr-3pg') },
+    { exerciseName: 'My own move', videoUrl: url('rT7DgCr-3pg') },
+    { exerciseName: 'Leg Press (45 Degree)', videoUrl: url('IZxyjW7MPJQ') },
+  ] }];
+  assert.deepEqual(withOwnVideos(stored)[0].exercises.map((e) => e.videoUrl), [undefined, url('MeIiIdhvXT4'), undefined, url('IZxyjW7MPJQ')]);
 });

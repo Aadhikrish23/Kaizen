@@ -19,6 +19,7 @@ import { isValidId } from '../../utils/ids';
 import { withWorkoutDayLock } from '../workouts/workout.lock';
 import { computeVolumeKg } from '../workouts/workout.volume';
 import { AppError } from '../../middleware/errorHandler';
+import { PLAN_LIMITS, TOO_MANY_EXERCISES } from './planner.schema';
 
 import { getUserInventory, recordWorkingWeight } from '../inventory/inventory.service';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from './engine/exerciseCatalog';
@@ -57,7 +58,7 @@ const writeCatalog = async (): Promise<void> => {
             equipment: item.equipment,
             difficulty: item.difficulty,
             instructions: item.instructions,
-            videoUrl: item.videoUrl,
+            videoUrl: item.videoUrl ?? null, // undefined would keep an old one
             formTips: item.formTips,
             movementPattern: item.movementPattern,
             movementSubtype: item.movementSubtype,
@@ -510,7 +511,7 @@ export const swapPlannedExercise = async (
     suggestedWeightKg: load.suggestedWeightKg,
     needsCalibration: load.needsCalibration,
     restSeconds: currentRest,
-    videoUrl: newEx.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
+    videoUrl: newEx.videoUrl || undefined, // never the video of another movement
     formTips: newEx.formTips && newEx.formTips.length > 0 ? newEx.formTips : [
       'Maintain neutral spine and braced core throughout.',
       'Control the eccentric phase for 2-3 seconds.',
@@ -589,6 +590,7 @@ export const addExerciseToDay = async (
   const day = plan.schedule.find(d => d.dayNumber === dayNumber);
   if (!day) throw new AppError(404, 'NOT_FOUND', `Day ${dayNumber} not found in schedule`);
 
+  if (day.exercises.length >= PLAN_LIMITS.exercisesPerDay) throw new AppError(400, 'VALIDATION_ERROR', TOO_MANY_EXERCISES);
   day.exercises.push(exercise);
   day.isRestDay = false;
 

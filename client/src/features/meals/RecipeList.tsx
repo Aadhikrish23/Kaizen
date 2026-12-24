@@ -1,3 +1,4 @@
+import { mealTypeAt } from '../../utils/clockTime';
 import React from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -25,7 +26,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
         protein: recipe.totalProtein,
         carbs: recipe.totalCarbs,
         fat: recipe.totalFat,
-        mealType: 'lunch', // Default, user can change in future
+        mealType: mealTypeAt(now),
         time,
         date: currentDate
       });

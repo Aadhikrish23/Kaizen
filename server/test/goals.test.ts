@@ -124,3 +124,19 @@ test('only weigh-ins since the goal was set drive the pace; start weight default
   assert.equal(r.startWeightKg, 90);
   assert.equal(r.actualWeeklyChangeKg, -0.75); // 1.5 kg over 14 days, not diluted by the January weigh-in
 });
+
+test('a weigh-in dated in the future is not the current weight', () => {
+  const r = computeGoalProgress(base({ weighIns: [{ date: '2026-03-08', weight: 88 }, { date: '2027-01-05', weight: 60 }] }));
+  assert.equal(r.currentWeightKg, 88);
+  assert.equal(computeGoalProgress(base({ weighIns: [{ date: '2027-01-05', weight: 60 }] })).currentWeightKg, null);
+});
+
+test('goal progress warns about an unhealthy pace and shows no loss plan to people who should not lose weight', () => {
+  const fast = base({ targetDate: '2026-03-15', weighIns: [{ date: '2026-03-08', weight: 88 }] });
+  assert.match(computeGoalProgress(fast).warning!, /lose 8 kg a week/);
+  assert.equal(computeGoalProgress(base({ weighIns: [{ date: '2026-03-08', weight: 88 }] })).warning, null);
+  const refused = computeGoalProgress({ ...fast, mayLoseWeight: false });
+  assert.equal(refused.requiredWeeklyChangeKg, null);
+  assert.match(refused.message, /does not plan weight loss/);
+  assert.equal(computeGoalProgress(base({ startWeightKg: 45, targetWeightKg: 50, mayLoseWeight: false, weighIns: [{ date: '2026-03-08', weight: 45 }] })).requiredWeeklyChangeKg, 0.38);
+});

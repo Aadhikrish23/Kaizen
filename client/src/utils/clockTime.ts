@@ -4,3 +4,11 @@
  */
 export const clockTime24 = (date: Date = new Date()): string =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** The meal people usually have at this hour, as a first choice in the form. */
+export const mealTypeAt = (date: Date = new Date()): 'breakfast' | 'lunch' | 'dinner' | 'snack' => {
+  const h = date.getHours();
+  if (h >= 4 && h < 11) return 'breakfast';
+  if (h >= 11 && h < 16) return 'lunch';
+  return h >= 18 && h < 23 ? 'dinner' : 'snack';
+};

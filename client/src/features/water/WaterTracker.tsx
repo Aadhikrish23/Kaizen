@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { WaterLog } from '../../types';
 import { clockTime24 } from '../../utils/clockTime';
 import { useQueueItems } from '../../offline/online';
+import { waitingFor } from '../../offline/pending';
 import { Droplets, Trash2, Plus } from 'lucide-react';
 
 interface WaterTrackerProps {
@@ -29,7 +30,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
 
   const logs: WaterLog[] = (data as any)?.logs || [];
   // Entries added offline count at once; they are marked until they have been sent
-  const waiting = useQueueItems().filter((i) => i.kind === 'water' && i.status === 'pending' && i.userId === user?.id && i.body.date === currentDate);
+  const waiting = waitingFor(useQueueItems(), user?.id, 'water', currentDate);
   const totalAmount: number = ((data as any)?.totalAmount || 0) + waiting.reduce((sum, i) => sum + Number(i.body.amount ?? 0), 0);
 
   const handleAddWater = async (amount: number) => {

@@ -16,7 +16,7 @@ import { ExerciseCatalogModal } from './ExerciseCatalogModal';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { isExerciseCompatibleWithEquipment } from '../planner/SwapExerciseModal';
 import { useAuth } from '../../contexts/AuthContext';
-import { describeTotals, isTimed, readDraft, removeDraft, sessionTotals, writeDraft } from './session';
+import { describeTotals, isTimed, readDraft, removeDraft, sessionTotals, setProblem, writeDraft } from './session';
 
 interface WorkoutTrackerProps {
   currentDate: string;
@@ -25,11 +25,11 @@ interface WorkoutTrackerProps {
 }
 
 export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onUpdate, onNavigateToPlanner }) => {
-  const { data: scheduleData, isLoading: loadingSchedule } = useSplitSchedule(currentDate);
   const { data: workoutData, isLoading: loadingWorkout, refetch: refetchWorkout } = useWorkoutLogs(currentDate);
   const { data: catalogData, isLoading: loadingCatalog } = useExercises();
   const { data: inventory } = useInventory();
-  const { data: userPlan } = useUserPlan();
+  const { data: userPlan, isPending: planPending } = useUserPlan();
+  const { data: scheduleData, isLoading: loadingSchedule } = useSplitSchedule(currentDate, !planPending);
   const { user } = useAuth();
   const userId = user?.id ?? '';
 
@@ -88,6 +88,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
 
   const [error, setError] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [safetyNotice, setSafetyNotice] = useState<string | null>(null); // answer to a note about pain
 
   // --- unsaved work ---------------------------------------------------------------------------------------------------
   // Everything typed is kept on this device until it is saved, so leaving the page, a reload or a lost connection loses nothing.
@@ -140,6 +141,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       shownDate.current = currentDate;
       setError(null);
       setSavedSuccess(false);
+      setSafetyNotice(null);
       const draft = readDraft<WorkoutExercise>(localStorage, userId, currentDate);
       if (draft) {
         showSaved(null);
@@ -281,6 +283,12 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       return;
     }
 
+    const problem = setProblem(activeExercises);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+
     const editsSent = edits.current;
     try {
       setError(null);
@@ -299,6 +307,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       setUndo(null);
       if (edits.current === editsSent) forgetUnsaved();
       setSavedSuccess(true);
+      setSafetyNotice(saved?.safetyNotice ?? null);
       if (onUpdate) onUpdate();
     } catch (err) {
       if ((err as { code?: string }).code === 'WORKOUT_CHANGED') {
@@ -310,6 +319,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   };
 
   const handleLoadNewer = async () => {
+    setError(null);
     const { data: latest } = await refetchWorkout();
     removeDraft(localStorage, userId, currentDate);
     showSaved((Array.isArray(latest) ? latest[0] : latest) ?? null);
@@ -419,7 +429,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
           <p className="text-sm font-semibold">This workout was changed somewhere else</p>
           <p className="text-xs">Another tab or device saved this day after you opened it here. Nothing was overwritten. Which one do you want to keep?</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => void handleLoadNewer()}>Show the other one</Button>
+            <Button variant="secondary" size="sm" onClick={() => { if (window.confirm('Show the other one? What you entered here is then thrown away.')) void handleLoadNewer(); }}>Show the other one</Button>
             <Button variant="danger" size="sm" disabled={isSaving} onClick={() => handleSaveWorkout(true)}>Keep mine and replace it</Button>
           </div>
         </div>
@@ -428,8 +438,12 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       {savedSuccess && (
         <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs rounded-control font-mono flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          Workout session recorded successfully!
+          {totals.sets > 0 ? 'Workout session recorded successfully!' : 'Saved, but no set is ticked as done yet. Tick the sets you did and save again.'}
         </div>
+      )}
+
+      {safetyNotice && (
+        <div role="alert" className="p-4 bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm rounded-control whitespace-pre-line">{safetyNotice}</div>
       )}
 
       {nextTime.length > 0 && (
@@ -589,9 +603,9 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                       type="button"
                       onClick={() => handleOpenVideoForExercise(ex.exerciseName)}
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20"
-                      title="Watch live form demonstration video"
+                      title="How to do this exercise"
                     >
-                      <Play className="w-2.5 h-2.5 fill-current" /> Demo Video
+                      <Play className="w-2.5 h-2.5 fill-current" /> How to
                     </button>
                   </div>
                   <button

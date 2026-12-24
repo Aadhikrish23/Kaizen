@@ -102,6 +102,7 @@ export interface MealLog {
   date: string;   // format "YYYY-MM-DD"
   createdAt?: string;
   updatedAt?: string;
+  waiting?: boolean; // added offline, not sent yet
 }
 
 export interface Exercise {
@@ -113,6 +114,7 @@ export interface Exercise {
   instructions?: string;
   gifUrl?: string;
   imageUrl?: string;
+  pullupBarRequired?: boolean;
   videoUrl?: string;
   formTips?: string[];
   difficulty?: 'beginner' | 'intermediate' | 'advanced';
@@ -182,6 +184,7 @@ export interface WorkoutLog {
   durationMinutes?: number;
   notes?: string;
   totalVolumeKg: number;
+  safetyNotice?: string; // only in the answer to a save whose note mentions pain or another warning sign
   createdAt?: string;
   updatedAt?: string;
 }

@@ -24,6 +24,8 @@ export const AnalyticsDashboard: React.FC = () => {
     const dateObj = parseLocalDate(d.date);
     return {
       ...d,
+      // A day without any food logged is a gap, not a day of eating nothing
+      ...(d.calories || d.protein || d.carbs || d.fat ? {} : { calories: null, protein: null, carbs: null, fat: null }),
       displayDate: `${dateObj.getMonth() + 1}/${dateObj.getDate()}`
     };
   });
@@ -100,7 +102,7 @@ export const AnalyticsDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Caloric Intake Trend */}
-        <Card title="Caloric Intake Curve" subtitle="Daily calories consumed vs metabolic burn" className="card-sheen shadow-subtle">
+        <Card title="Caloric Intake Curve" subtitle="Calories eaten on the days you logged food" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -117,7 +119,7 @@ export const AnalyticsDashboard: React.FC = () => {
                   contentStyle={{ backgroundColor: '#131722', borderColor: '#222A3C', borderRadius: '8px', color: '#F1F3F7' }}
                   itemStyle={{ color: '#FBBF24' }}
                 />
-                <Area type="monotone" dataKey="calories" stroke="#F59E0B" strokeWidth={3} fillOpacity={1} fill="url(#colorCalories)" />
+                <Area type="monotone" dataKey="calories" stroke="#F59E0B" strokeWidth={3} dot={{ r: 3, fill: '#F59E0B' }} fillOpacity={1} fill="url(#colorCalories)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

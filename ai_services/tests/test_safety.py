@@ -29,6 +29,13 @@ class WarningSigns(Base):
         for text in ("chest feels tight", "pressure on my chest", "i passed out after squats", "short of breath at rest"):
             self.assertIn("happening now", symptom_reply(text), text)
 
+    def test_paining_is_understood(self):
+        for text in ("my shoulder is paining after push up", "knee is paining since morning"):
+            self.assertIn("Please stop the exercise that hurts", symptom_reply(text), text)
+        self.assertIn("happening now", symptom_reply("my chest is paining"))
+        for text in ("my knee is not paining", "I was painting the wall"):
+            self.assertIsNone(symptom_reply(text), text)
+
     def test_ordinary_messages_are_not_warning_signs(self):
         for text in ("no pain no gain", "I'm not dizzy anymore", "my knee is fine, no pain", "ate a pain au chocolat", "bench press 3 sets of 10 at 60kg",
                      "chest workout for today", "what should I eat?", "my legs are sore", "painted the wall", "heart healthy food"):

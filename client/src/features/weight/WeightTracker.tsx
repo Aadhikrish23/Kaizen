@@ -1,13 +1,13 @@
-import { parseLocalDate } from '../../utils/date';
+import { localDateString, parseLocalDate } from '../../utils/date';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { useWeightLogs, useWeightHistory, useAddWeightLog } from '../../services/weightService';
+import { useWeightLogs, useWeightHistory, useAddWeightLog, useDeleteWeightLog } from '../../services/weightService';
 import { useAuth } from '../../contexts/AuthContext';
 import { WeightLog } from '../../types';
-import { ArrowUpRight, ArrowDownRight, Minus, TrendingUp } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Minus, Trash2, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MeasurementTracker } from './MeasurementTracker';
 import { GoalProgressCard } from './GoalProgressCard';
@@ -23,6 +23,11 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
   const todayLog = todayLogRaw as unknown as WeightLog | null;
   const { data: historyData, isLoading: isHistoryLoading } = useWeightHistory();
   const { mutateAsync: addWeightLog } = useAddWeightLog();
+
+  const { mutateAsync: deleteWeightLog, isPending: isDeleting } = useDeleteWeightLog();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const today = localDateString();
 
   const [weightInput, setWeightInput] = useState('');
   const [notesInput, setNotesInput] = useState('');
@@ -53,16 +58,30 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
     try {
       const result = await addWeightLog({ weight: val, date: currentDate, notes: notesInput } as any);
-      if (!history.some((h) => h.date > currentDate)) updateUser({ currentWeightKg: val }); // the newest weigh-in is the current weight
+      if (!history.some((h) => h.date > currentDate && h.date <= today)) updateUser({ currentWeightKg: val }); // the newest weigh-in is the current weight
       setNotice({ ok: true, text: (result as { queued?: boolean } | null)?.queued ? 'Kept on this device. It will be sent when you are online again.' : 'Weight saved.' });
     } catch (err) {
       setNotice({ ok: false, text: `Not saved: ${(err as Error).message || 'please try again'}` });
     }
   };
 
+  const handleDelete = async (log: WeightLog) => {
+    try {
+      await deleteWeightLog(log._id);
+      setDeletingId(null);
+      const newest = sortedHistory.filter((h) => h._id !== log._id).pop();
+      if (newest) updateUser({ currentWeightKg: newest.weight });
+      setNotice({ ok: true, text: `Weigh-in of ${log.date} deleted.` });
+    } catch (err) {
+      setNotice({ ok: false, text: `Not deleted: ${(err as Error).message || 'please try again'}` });
+    }
+  };
+
+  // An entry dated in the future (older versions accepted those) is no current weight; it is only listed, so that it can be deleted
   const sortedHistory = useMemo(() => {
-    return [...history].sort((a, b) => a.date.localeCompare(b.date));
-  }, [history]);
+    return history.filter((h) => h.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  }, [history, today]);
+  const listed = useMemo(() => [...history].sort((a, b) => b.date.localeCompare(a.date)), [history]);
 
   const chartData = useMemo(() => {
     return sortedHistory.map(log => {
@@ -214,6 +233,42 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                 )}
               </div>
             </Card>
+
+            {listed.length > 0 && (
+              <Card title="Your weigh-ins" subtitle="Newest first" className="card-sheen shadow-subtle">
+                <ul className="divide-y divide-kaizen-border/60">
+                  {listed.slice(0, showAll ? undefined : 7).map((log) => (
+                    <li key={log._id} className="py-1.5 flex items-center justify-between gap-3 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-mono text-kaizen-text">{log.date}</span>
+                        {log.date > today && <span className="ml-2 text-xs text-amber-300">in the future, not counted</span>}
+                      </span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <strong className="font-mono text-white mr-1">{log.weight} kg</strong>
+                        {deletingId === log._id ? (
+                          <>
+                            <Button type="button" variant="danger" size="sm" disabled={isDeleting} onClick={() => void handleDelete(log)}>Delete</Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setDeletingId(null)}>Keep</Button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingId(log._id)}
+                            aria-label={`Delete weigh-in of ${log.date}`}
+                            className="w-10 h-10 inline-flex items-center justify-center text-kaizen-subtle hover:text-rose-400 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {listed.length > 7 && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${listed.length}`}</Button>
+                )}
+              </Card>
+            )}
           </div>
         </div>
       ) : (

@@ -23,6 +23,7 @@ Workouts, the planner, recipes, profile, inventory, routines and every other wri
 (the API client rejects non-GET requests while offline). The workouts tab shows a "needs connection" notice.
 
 ## Limits
+- Meals and water that still wait in the queue already count in the totals of their day on the dashboard, food and water screens; meals are marked "waiting to be sent".
 - Weight and sleep are one document per day. If the same day is edited on another device while an entry is waiting in the queue,
   a very late replay overwrites that newer edit (last write wins; entries are not compared by timestamp).
 - An entry is only queued for a signed-in user id. If the id is missing the app shows an error ("sign in again") instead of

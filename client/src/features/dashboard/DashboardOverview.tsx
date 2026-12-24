@@ -12,6 +12,10 @@ import { QuickWeighInModal } from '../weight/QuickWeighInModal';
 import { AICoach } from './AICoach';
 import { WeeklyInsightCard } from './WeeklyInsightCard';
 import { GamificationCard } from './GamificationCard';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { useQueueItems } from '../../offline/online';
+import { waitingFor, withWaitingMeals } from '../../offline/pending';
 import { computeReadiness, READINESS_LABELS } from './readiness';
 
 interface DashboardOverviewProps {
@@ -24,12 +28,21 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
   const { data, isLoading, error } = useSummary(currentDate);
   const summary = data as unknown as DailySummary;
 
+  const { user } = useAuth();
+  const queue = useQueueItems();
+
   if (isLoading && !summary) {
     return <LoadingState message="Loading daily summary metrics..." />;
   }
 
-  const nutrition = summary?.nutrition;
-  const hydration = summary?.hydration;
+  // What was added offline counts here too
+  const nutrition = summary?.nutrition && withWaitingMeals(summary.nutrition, waitingFor(queue, user?.id, 'meal', currentDate));
+  const waitingWater = waitingFor(queue, user?.id, 'water', currentDate);
+  const hydration = summary?.hydration && {
+    ...summary.hydration,
+    totalWater: summary.hydration.totalWater + waitingWater.reduce((sum, i) => sum + Number(i.body.amount ?? 0), 0),
+  };
+  const targetsAreGeneral = !!user && !(user.dob && user.gender && user.heightCm && user.currentWeightKg);
   const bodyMetrics = summary?.bodyMetrics;
   const strength = summary?.strength;
   const sleep = summary?.sleep;
@@ -102,6 +115,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
       {bodyMetrics?.notice && (
         <div role="note" className="p-3.5 bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm rounded-control">{bodyMetrics.notice}</div>
+      )}
+
+      {targetsAreGeneral && (
+        <div role="note" className="p-3.5 bg-sky-500/10 border border-sky-500/30 text-sky-100 text-sm rounded-control">
+          Your daily targets are general ones, not made for you: Kaizen does not know your age and body details yet.{' '}
+          <Link to="/settings/profile" className="underline font-semibold">Add them in your profile</Link>
+        </div>
       )}
 
       {/* 6 Core Pillars Dashboard Grid */}
@@ -191,7 +211,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
               </div>
               <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                 <span className="w-1 h-1 rounded-full bg-cyan-400 inline-block"></span>
-                {hydration?.logs.length || 0} logs recorded today
+                {(hydration?.logs.length || 0) + waitingWater.length} logs recorded today
               </p>
             </div>
             <ProgressRing
