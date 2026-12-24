@@ -141,6 +141,10 @@ test.describe('Beginner safety and unsaved work', () => {
     await expect(page.locator('li', { hasText: `${name}:` }).filter({ hasText: /pain/ }).first()).toBeVisible();
     await expect(page.getByText(/You did every set/)).toHaveCount(0);
   });
+});
+
+test.describe('Failed loads', () => {
+  test.use({ serviceWorkers: 'block' }); // requests made by a service worker do not pass through page.route
 
   test('numbers that cannot be loaded are not shown as zeros', async ({ page }) => {
     await register(page, 'noload');
