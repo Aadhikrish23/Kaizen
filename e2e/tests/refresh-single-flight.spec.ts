@@ -15,7 +15,7 @@ test.describe('Access token expiry with many parallel requests', () => {
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
     await page.locator('button:has-text("Skip for now")').first().click();
     await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 15000 });
-    await expect(page.locator('text=Sleep & Circadian')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Hydration Level' })).toBeVisible({ timeout: 15000 });
 
     // Count refresh calls and the 401s that triggered them
     const refreshCalls: string[] = [];
@@ -50,7 +50,7 @@ test.describe('Access token expiry with many parallel requests', () => {
     await expect(page).toHaveURL(/.*\/dashboard/);
     await expect(sidebar).toBeVisible(); // still the signed-in layout
     await sidebar.getByRole('button', { name: 'Dashboard' }).click();
-    await expect(page.locator('text=Sleep & Circadian')).toBeVisible({ timeout: 15000 }); // data renders with the new token
+    await expect(page.getByRole('heading', { name: 'Hydration Level' })).toBeVisible({ timeout: 15000 }); // data renders with the new token
     await expect(page.locator('text=Scale Weight').first()).toBeVisible();
   });
 });

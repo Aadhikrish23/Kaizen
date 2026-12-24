@@ -43,9 +43,13 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await page.waitForTimeout(600);
 
     // Verify Sleep Tracker view headers & components
-    await expect(page.locator('text=Log Sleep Session')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=Ultradian Sleep Cycle Architecture')).toBeVisible();
-    await expect(page.locator('text=Circadian Bedtime Planner')).toBeVisible();
+    await expect(page.locator('text=Log sleep').first()).toBeVisible({ timeout: 10000 });
+    // Nothing is scored for a night that has not been logged, and the extra tools start hidden
+    await expect(page.locator('text=No sleep logged for')).toBeVisible();
+    await expect(page.locator('text=Sleep stages (estimated)')).toHaveCount(0);
+    await page.locator('button:has-text("More: sleep stages and bedtime calculator")').click();
+    await expect(page.locator('text=Sleep stages (estimated)')).toBeVisible();
+    await expect(page.locator('text=When should I go to bed?')).toBeVisible();
 
     // Fill in sleep session (22:30 to 06:30 = 8h 00m)
     console.log('[3/6] Logging sleep session: 22:30 -> 06:30, 5 stars quality...');
@@ -67,7 +71,7 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
 
     // Verify logged indicators
     await expect(page.locator('text=8h 0m').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=5.3').first()).toBeVisible();
+    await expect(page.locator('text=Sleep score').first()).toBeVisible();
 
     // Test Circadian Bedtime Planner
     const circadianWakeInput = page.locator('input[type="time"]').nth(2);
@@ -88,8 +92,7 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await sidebar.getByRole('button', { name: 'Dashboard' }).click();
     await page.waitForTimeout(600);
 
-    // Verify Sleep & Circadian card shows duration
-    await expect(page.locator('text=Sleep & Circadian').first()).toBeVisible({ timeout: 10000 });
+    // Verify the Sleep card shows the logged duration
     await expect(page.locator('text=8h 0m').first()).toBeVisible();
 
     // Verify Scale Weight tile exists on dashboard

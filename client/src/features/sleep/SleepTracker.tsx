@@ -14,11 +14,7 @@ import {
 import {
   Moon,
   Sun,
-  Clock,
   Sparkles,
-  BatteryCharging,
-  Award,
-  Zap,
   CheckCircle2,
   Trash2,
   ArrowRight,
@@ -48,9 +44,10 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
   // Local form state
   const [bedtime, setBedtime] = useState('23:00');
   const [wakeTime, setWakeTime] = useState('07:00');
-  const [quality, setQuality] = useState<number>(4);
+  const [quality, setQuality] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   // Circadian planner state
   const [plannedWakeTime, setPlannedWakeTime] = useState('07:00');
@@ -61,12 +58,12 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
     if (sleepLog) {
       setBedtime(sleepLog.bedtime || '23:00');
       setWakeTime(sleepLog.wakeTime || '07:00');
-      setQuality(sleepLog.quality || 4);
+      setQuality(sleepLog.quality || null);
       setNotes(sleepLog.notes || '');
     } else {
       setBedtime('23:00');
       setWakeTime('07:00');
-      setQuality(4);
+      setQuality(null);
       setNotes('');
     }
   }, [sleepLog, currentDate]);
@@ -82,7 +79,6 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
     return w >= b ? w - b : (24 * 60 - b) + w;
   }, [bedtime, wakeTime]);
 
-  const liveCycles = (liveDurationMinutes / 90).toFixed(1);
   const liveHours = Math.floor(liveDurationMinutes / 60);
   const liveMinutes = liveDurationMinutes % 60;
 
@@ -93,7 +89,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
         date: currentDate,
         bedtime,
         wakeTime,
-        quality,
+        quality: quality ?? undefined,
         notes
       });
       setSaveSuccess(true);
@@ -132,91 +128,62 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
   }, [sleepHistory]);
 
   if (isLogLoading || isHistoryLoading) {
-    return <LoadingState message="Loading circadian sleep analysis..." />;
+    return <LoadingState message="Loading your sleep..." />;
   }
 
-  const recoveryScore = sleepLog?.recoveryScore ?? Math.min(100, Math.round((liveDurationMinutes / 480) * 60 + (quality / 5) * 40));
+  const loggedMinutes = sleepLog?.durationMinutes ?? 0;
+  const sleepScore = sleepLog?.recoveryScore ?? 0;
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Top Banner / Headline Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        {/* Recovery Score */}
-        <Card className="relative overflow-hidden border-indigo-500/30 bg-gradient-to-br from-indigo-950/30 via-kaizen-surface to-kaizen-surface card-sheen shadow-subtle">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-semibold text-indigo-300 uppercase tracking-wider">Recovery Readiness</span>
-            <BatteryCharging className="w-4 h-4 text-indigo-400" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-bold font-mono text-white tracking-tight">{recoveryScore}</span>
-            <span className="text-xs font-mono text-indigo-300/70">/ 100</span>
-          </div>
-          <div className="mt-2 text-xs text-kaizen-muted flex items-center gap-1.5 font-sans">
-            {recoveryScore >= 85 ? (
-              <span className="text-emerald-400 font-medium">Optimal Neuro-Physical Reset</span>
-            ) : recoveryScore >= 70 ? (
-              <span className="text-cyan-400 font-medium">Good Restorative Window</span>
-            ) : (
-              <span className="text-amber-400 font-medium">Mild Sleep Debt Detected</span>
-            )}
-          </div>
-        </Card>
-
-        {/* Total Sleep Time */}
+      {/* Summary: only for a night that was actually logged */}
+      {sleepLog ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="card-sheen shadow-subtle">
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Sleep score</span>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold font-mono text-white tracking-tight">{sleepScore}</span>
+              <span className="text-xs font-mono text-kaizen-muted">/ 100</span>
+            </div>
+            <p className="mt-2 text-xs font-medium">
+              {sleepScore >= 85 ? (
+                <span className="text-emerald-400">Well rested</span>
+              ) : sleepScore >= 70 ? (
+                <span className="text-cyan-400">Good</span>
+              ) : (
+                <span className="text-amber-400">A bit short on sleep</span>
+              )}
+            </p>
+          </Card>
+          <Card className="card-sheen shadow-subtle">
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Hours slept</span>
+            <div className="mt-2 text-3xl font-bold font-mono text-white">
+              {Math.floor(loggedMinutes / 60)}h {loggedMinutes % 60}m
+            </div>
+            <p className="mt-2 text-xs font-mono text-kaizen-muted">Goal: about 8 hours</p>
+          </Card>
+          <Card className="card-sheen shadow-subtle">
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">How you rated it</span>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold font-mono text-emerald-400">{sleepLog.quality}</span>
+              <span className="text-xs font-mono text-kaizen-muted">/ 5</span>
+            </div>
+          </Card>
+        </div>
+      ) : (
         <Card className="card-sheen shadow-subtle">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Total Rest Window</span>
-            <Clock className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-mono text-white">
-              {sleepLog ? Math.floor(sleepLog.durationMinutes / 60) : liveHours}h{' '}
-              {sleepLog ? sleepLog.durationMinutes % 60 : liveMinutes}m
-            </span>
-          </div>
-          <p className="mt-2 text-xs font-mono text-kaizen-muted">Target: 8h 00m (480 min)</p>
+          <p className="text-sm text-kaizen-text">No sleep logged for {currentDate} yet.</p>
+          <p className="text-xs text-kaizen-muted mt-1">Add when you went to bed and when you woke up below.</p>
         </Card>
-
-        {/* 90-Min Cycles */}
-        <Card className="card-sheen shadow-subtle">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Ultradian Cycles</span>
-            <Zap className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-bold font-mono text-amber-400">
-              {sleepLog ? sleepLog.cyclesCount : liveCycles}
-            </span>
-            <span className="text-xs font-mono text-kaizen-muted">cycles (90m)</span>
-          </div>
-          <p className="mt-2 text-xs font-mono text-kaizen-muted">About 5 cycles (~7.5h) is a typical target; cycle length varies by person</p>
-        </Card>
-
-        {/* Sleep Quality */}
-        <Card className="card-sheen shadow-subtle">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Subjective Depth</span>
-            <Award className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-bold font-mono text-emerald-400">
-              {sleepLog ? sleepLog.quality : quality}
-            </span>
-            <span className="text-xs font-mono text-kaizen-muted">/ 5 rating</span>
-          </div>
-          <p className="mt-2 text-xs text-kaizen-muted font-sans">
-            {quality >= 4 ? 'Deep, restorative sleep' : quality === 3 ? 'Average recovery' : 'Restless or fragmented'}
-          </p>
-        </Card>
-      </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column (2 Cols): Logger Form & Architecture */}
         <div className="lg:col-span-2 space-y-6">
           {/* Daily Sleep Log Card */}
           <Card
-            title="Log Sleep Session"
-            subtitle={`Record bed and wake times for ${currentDate}`}
+            title="Log sleep"
+            subtitle={`Last night's sleep: when you went to bed and when you woke up on ${currentDate}`}
             action={
               sleepLog && (
                 <button
@@ -245,14 +212,14 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                     className="bg-kaizen-card border-kaizen-border text-white text-lg font-mono"
                     required
                   />
-                  <p className="text-[11px] text-kaizen-text-muted">Lights out / intention to sleep</p>
+                  <p className="text-[11px] text-kaizen-text-muted">When you went to bed</p>
                 </div>
 
                 {/* Wake Time */}
                 <div className="p-3.5 rounded-xl bg-kaizen-bg border border-kaizen-border space-y-2">
                   <div className="flex items-center gap-2 text-xs font-medium text-amber-300">
                     <Sun className="w-4 h-4 text-amber-400" />
-                    <span>Wake Time</span>
+                    <span>Wake-up time</span>
                   </div>
                   <Input
                     type="time"
@@ -261,14 +228,14 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                     className="bg-kaizen-card border-kaizen-border text-white text-lg font-mono"
                     required
                   />
-                  <p className="text-[11px] text-kaizen-text-muted">Final morning awaken time</p>
+                  <p className="text-[11px] text-kaizen-text-muted">When you woke up</p>
                 </div>
               </div>
 
               {/* Sleep Quality Selector */}
               <div>
                 <label className="block text-xs font-medium text-kaizen-text-secondary uppercase tracking-wider mb-2">
-                  Sleep Quality & Restfulness
+                  How well did you sleep? (optional)
                 </label>
                 <div className="grid grid-cols-5 gap-2">
                   {[1, 2, 3, 4, 5].map(star => (
@@ -294,12 +261,12 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
               {/* Notes */}
               <div>
                 <label htmlFor="sleep-notes" className="block text-xs font-medium text-kaizen-text-secondary uppercase tracking-wider mb-1.5">
-                  Sleep Environment & Factors (Optional)
+                  Notes (optional)
                 </label>
                 <Input
                   id="sleep-notes"
                   type="text"
-                  placeholder="Sleep environment, supplements, room temp..."
+                  placeholder="Anything that affected your sleep"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   className="bg-kaizen-bg border-kaizen-border text-xs text-white"
@@ -312,10 +279,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                   <Sparkles className="w-5 h-5 text-indigo-400" />
                   <div>
                     <div className="text-xs text-indigo-200 font-medium">
-                      Calculated Duration: <span className="font-mono text-white font-bold">{liveHours}h {liveMinutes}m</span>
-                    </div>
-                    <div className="text-[11px] text-kaizen-text-muted">
-                      Roughly <span className="font-mono text-indigo-300">{liveCycles}</span> cycles
+                      You will log: <span className="font-mono text-white font-bold">{liveHours}h {liveMinutes}m</span>
                     </div>
                   </div>
                 </div>
@@ -346,10 +310,18 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
             </form>
           </Card>
 
-          {/* 90-Minute Sleep Cycle Visualizer */}
+          <button
+            type="button"
+            onClick={() => setShowMore(!showMore)}
+            className="w-full text-xs font-mono text-kaizen-muted hover:text-white underline text-left"
+          >
+            {showMore ? 'Hide sleep stages and bedtime calculator' : 'More: sleep stages and bedtime calculator'}
+          </button>
+
+          {showMore && (
           <Card
-            title="Ultradian Sleep Cycle Architecture"
-            subtitle="Sleep typically moves through light, deep and REM stages in waves of roughly 90 minutes. Exact timing varies by person and night."
+            title="Sleep stages (estimated)"
+            subtitle="A rough picture of light, deep and dream (REM) sleep. These are estimates from your bed and wake times, not measurements."
           >
             <div className="space-y-4">
               {/* Cycle blocks */}
@@ -392,7 +364,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
               {sleepLog && (
                 <div className="pt-2 space-y-2">
                   <div className="flex justify-between text-xs text-kaizen-text-secondary">
-                    <span>Estimated Stages Breakdown</span>
+                    <span>Estimated stages</span>
                     <span className="font-mono">{sleepLog.durationMinutes} min total</span>
                   </div>
                   <div className="h-3 w-full bg-kaizen-bg rounded-full overflow-hidden flex border border-kaizen-border">
@@ -447,19 +419,20 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
               </div>
             </div>
           </Card>
+          )}
         </div>
 
         {/* Right Column (1 Col): Circadian Bedtime Calculator & History Trend */}
         <div className="space-y-6">
-          {/* Circadian Bedtime Planner */}
+          {showMore && (
           <Card
-            title="Circadian Bedtime Planner"
-            subtitle="Estimated bedtimes based on typical 90-minute cycles plus about 15 minutes to fall asleep. Real cycles vary."
+            title="When should I go to bed?"
+            subtitle="Pick the time you want to wake up and see good times to go to bed. These are estimates."
           >
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-kaizen-text-secondary uppercase tracking-wider mb-1.5">
-                  Desired Wake Up Time
+                  I want to wake up at
                 </label>
                 <div className="flex items-center gap-2">
                   <Input
@@ -502,7 +475,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                       }}
                       className="mt-2 text-[11px] text-indigo-400 hover:text-indigo-300 font-medium flex items-center gap-1"
                     >
-                      <span>Set as bedtime intention</span>
+                      <span>Use this bedtime</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
@@ -510,11 +483,12 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
               </div>
             </div>
           </Card>
+          )}
 
           {/* 7-Day Sleep Duration Trend */}
           <Card
-            title="7-Day Sleep Duration"
-            subtitle="Nightly duration vs 8h baseline target"
+            title="Last 7 days"
+            subtitle="Hours slept each night, against an 8 hour goal"
           >
             {chartData.length > 0 ? (
               <div className="h-48 w-full">

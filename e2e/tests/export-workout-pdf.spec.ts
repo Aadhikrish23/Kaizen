@@ -51,7 +51,7 @@ test.describe('Workout Plan PDF Export Verification', () => {
     console.log('[3/4] Navigating to Adaptive Planner...');
     await page.getByRole('button', { name: 'Workouts', exact: true }).click();
     await page.waitForTimeout(800);
-    await page.locator('button:has-text("Adaptive Planner")').first().click();
+    await page.locator('button:has-text("Weekly plan")').first().click();
 
     // Verify planner loaded
     await expect(page.getByRole('heading', { name: 'Adaptive Workout Planner' })).toBeVisible({ timeout: 15000 });

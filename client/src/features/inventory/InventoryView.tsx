@@ -22,6 +22,7 @@ import {
   useUpdateWorkingWeight,
 } from '../../services/inventoryService';
 import { EquipmentItem } from '../../types';
+import { generateWeights, heaviestAvailableKg, STEP_WEIGHT_TYPES } from './weights';
 
 const PRESETS: { id: string; name: string; description: string; items: EquipmentItem[] }[] = [
   {
@@ -147,6 +148,9 @@ export const InventoryView: React.FC = () => {
   const [newItemName, setNewItemName] = useState('');
   const [newItemType, setNewItemType] = useState<EquipmentItem['type']>('dumbbell');
   const [newItemWeights, setNewItemWeights] = useState('');
+  const [newHeaviest, setNewHeaviest] = useState('');
+  const [newStep, setNewStep] = useState('');
+  const [showExactWeights, setShowExactWeights] = useState(false);
   const [newItemNotes, setNewItemNotes] = useState('');
 
   // Equipment item editing state
@@ -243,10 +247,12 @@ export const InventoryView: React.FC = () => {
     e.preventDefault();
     if (!newItemName.trim()) return;
 
-    const weightsParsed = newItemWeights
+    const exactWeights = newItemWeights
       .split(',')
       .map((w) => parseFloat(w.trim()))
       .filter((w) => !isNaN(w) && w > 0);
+    // "Heaviest and step" is the easy way to say what you own; an exact list, when given, wins.
+    const weightsParsed = exactWeights.length > 0 ? exactWeights : generateWeights(parseFloat(newHeaviest), parseFloat(newStep));
 
     const newItem: EquipmentItem = {
       id: `custom-${Date.now()}`,
@@ -259,6 +265,9 @@ export const InventoryView: React.FC = () => {
     setEquipmentList([...equipmentList, newItem]);
     setNewItemName('');
     setNewItemWeights('');
+    setNewHeaviest('');
+    setNewStep('');
+    setShowExactWeights(false);
     setNewItemNotes('');
     setShowAddForm(false);
   };
@@ -282,10 +291,7 @@ export const InventoryView: React.FC = () => {
 
   const workingWeights = inventory?.workingWeights || [];
   const totalEquipmentCount = equipmentList.length;
-  const heaviestWorkingWeight = workingWeights.reduce(
-    (max, item) => Math.max(max, item.currentWeightKg),
-    0
-  );
+  const heaviestAvailable = heaviestAvailableKg(equipmentList);
 
   return (
     <div className="space-y-6">
@@ -298,10 +304,10 @@ export const InventoryView: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">
-                Hardware Arsenal & Inventory
+                My equipment
                 <span className="sr-only">Gym & Equipment Inventory</span>
               </h1>
-              <p className="text-xs text-kaizen-muted font-mono">Equipment catalog & baseline progressive overload telemetry</p>
+              <p className="text-xs text-kaizen-muted font-mono">What you can train with. The workout plan only uses equipment and weights from this list.</p>
             </div>
           </div>
         </div>
@@ -309,7 +315,7 @@ export const InventoryView: React.FC = () => {
         <div className="flex items-center gap-2">
           {saveSuccess && (
             <span className="text-xs font-mono text-emerald-400 flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded">
-              <Check className="w-3.5 h-3.5" /> Inventory Synchronized
+              <Check className="w-3.5 h-3.5" /> Saved
             </span>
           )}
           <Button
@@ -320,7 +326,7 @@ export const InventoryView: React.FC = () => {
             className="gap-1.5 font-semibold shadow-glow-emerald"
           >
             <Save className="w-4 h-4" />
-            {isUpdating ? 'Saving...' : 'Save Arsenal'}
+            {isUpdating ? 'Saving...' : 'Save'}
             <span className="sr-only">Save Inventory</span>
           </Button>
         </div>
@@ -330,7 +336,7 @@ export const InventoryView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Equipment Units</span>
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Equipment items</span>
             <span className="text-3xl font-bold font-mono text-amber-400 mt-0.5 block">{totalEquipmentCount}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 shadow-sm">
@@ -340,7 +346,7 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Calibrated Movements</span>
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Lifts with a saved weight</span>
             <span className="text-3xl font-bold font-mono text-emerald-400 mt-0.5 block">{workingWeights.length}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-glow-emerald">
@@ -350,8 +356,8 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Max Working Load</span>
-            <span className="text-3xl font-bold font-mono text-rose-400 mt-0.5 block">{heaviestWorkingWeight} <span className="text-xs text-kaizen-muted font-normal">kg</span></span>
+            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">Heaviest weight you can use</span>
+            <span className="text-3xl font-bold font-mono text-rose-400 mt-0.5 block">{heaviestAvailable > 0 ? heaviestAvailable : '-'} {heaviestAvailable > 0 && <span className="text-xs text-kaizen-muted font-normal">kg</span>}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-sm">
             <Dumbbell className="w-5 h-5" />
@@ -370,7 +376,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <Layers className="w-3.5 h-3.5 text-amber-400" />
-          Hardware Arsenal ({equipmentList.length})
+          Equipment ({equipmentList.length})
         </button>
         <button
           onClick={() => setActiveTab('working-weights')}
@@ -381,7 +387,7 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-          Working Weights & Baseline ({workingWeights.length})
+          Weights I've lifted ({workingWeights.length})
         </button>
       </div>
 
@@ -404,7 +410,7 @@ export const InventoryView: React.FC = () => {
               <span className="text-xs font-mono text-kaizen-muted uppercase tracking-wider flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5 text-amber-400" /> Quick Setup Presets
               </span>
-              <span className="text-[11px] text-kaizen-subtle">Replace or bootstrap equipment list</span>
+              <span className="text-[11px] text-kaizen-subtle">Pick one to fill your list quickly</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PRESETS.map((preset) => (
@@ -431,7 +437,7 @@ export const InventoryView: React.FC = () => {
 
           {/* Action Bar */}
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-kaizen-text">Configured Equipment Items</h3>
+            <h3 className="text-sm font-bold text-kaizen-text">Your equipment</h3>
             <Button
               variant="secondary"
               size="sm"
@@ -477,19 +483,44 @@ export const InventoryView: React.FC = () => {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-mono text-kaizen-muted block mb-1">
-                    Available Weights in kg (comma separated)
-                  </label>
-                  <Input
-                    value={newItemWeights}
-                    onChange={(e) => setNewItemWeights(e.target.value)}
-                    placeholder="e.g. 2.5, 5, 7.5, 10, 15, 20"
-                  />
-                </div>
+                {(STEP_WEIGHT_TYPES as readonly string[]).includes(newItemType) && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Heaviest weight per {newItemType === 'dumbbell' ? 'dumbbell' : 'bell'} (kg)</label>
+                        <Input type="number" min="0" step="any" value={newHeaviest} onChange={(e) => setNewHeaviest(e.target.value)} placeholder="e.g. 10" />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Weight steps (kg)</label>
+                        <Input type="number" min="0" step="any" value={newStep} onChange={(e) => setNewStep(e.target.value)} placeholder="e.g. 2" />
+                      </div>
+                    </div>
+                    {generateWeights(parseFloat(newHeaviest), parseFloat(newStep)).length > 0 && newItemWeights.trim() === '' && (
+                      <p className="text-[11px] text-emerald-400">
+                        You will be able to use: {generateWeights(parseFloat(newHeaviest), parseFloat(newStep)).join(', ')} kg
+                      </p>
+                    )}
+                    <button type="button" onClick={() => setShowExactWeights(!showExactWeights)} className="text-[11px] text-kaizen-muted underline">
+                      {showExactWeights ? 'Hide exact weights' : 'My weights are not evenly spaced: enter them one by one'}
+                    </button>
+                  </div>
+                )}
+
+                {(showExactWeights || !(STEP_WEIGHT_TYPES as readonly string[]).includes(newItemType)) && (
+                  <div>
+                    <label className="text-[11px] font-mono text-kaizen-muted block mb-1">
+                      Weights you can use, in kg (comma separated)
+                    </label>
+                    <Input
+                      value={newItemWeights}
+                      onChange={(e) => setNewItemWeights(e.target.value)}
+                      placeholder="e.g. 2.5, 5, 7.5, 10, 15, 20"
+                    />
+                  </div>
+                )}
 
                 <div>
-                  <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Notes / Description (optional)</label>
+                  <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Note (optional, just for you)</label>
                   <Input
                     value={newItemNotes}
                     onChange={(e) => setNewItemNotes(e.target.value)}
@@ -777,7 +808,7 @@ export const InventoryView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-mono text-kaizen-muted block mb-1">Perceived RPE (1-10)</label>
+                        <label className="text-[10px] font-mono text-kaizen-muted block mb-1">Effort (1-10)</label>
                         <Input
                           type="number"
                           step="0.5"

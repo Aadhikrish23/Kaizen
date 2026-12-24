@@ -77,8 +77,8 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-kaizen-border">
         <div>
-          <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Body Composition & Biometrics</h2>
-          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Scale telemetry and circumferential body metrics</p>
+          <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Body</h2>
+          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Your weight and body measurements</p>
         </div>
         <div className="flex bg-kaizen-surface p-1 rounded-control border border-kaizen-border shadow-subtle">
           <button
@@ -147,7 +147,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
             <Card className="p-5 card-sheen shadow-subtle">
               <div className="flex justify-between items-center mb-4">
-                <span className="text-xs font-mono font-semibold text-kaizen-subtle uppercase tracking-wider">Telemetry Delta</span>
+                <span className="text-xs font-mono font-semibold text-kaizen-subtle uppercase tracking-wider">Latest weight</span>
                 <TrendingUp className="w-4 h-4 text-violet-400" />
               </div>
               <div className="space-y-4">
@@ -180,7 +180,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
           </div>
 
           <div className="lg:col-span-8 flex flex-col gap-6">
-            <Card title="Weight Progression Curve" subtitle="Historical telemetry over time" className="flex-1 card-sheen shadow-subtle">
+            <Card title="Weight over time" subtitle="Your weigh-ins" className="flex-1 card-sheen shadow-subtle">
               <div className="h-72 mt-4">
                 {isLoading ? (
                   <LoadingState message="Loading chart..." />
@@ -199,7 +199,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-full flex items-center justify-center text-xs font-mono text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
-                    Record at least 2 weigh-in logs to render trend telemetry.
+                    Record at least 2 weigh-in logs to show your trend.
                   </div>
                 )}
               </div>

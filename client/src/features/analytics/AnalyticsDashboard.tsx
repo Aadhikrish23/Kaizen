@@ -29,7 +29,7 @@ export const AnalyticsDashboard: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-kaizen-border">
         <div>
-          <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Performance Telemetry & Analytics</h2>
+          <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Charts & trends</h2>
           <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Longitudinal metabolic, strength, and biometric trends</p>
         </div>
         <div className="flex items-center gap-2">

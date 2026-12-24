@@ -54,7 +54,7 @@ test.describe('Strict Inventory Equipment Matching & Exercise Swap Verification'
     // Navigate to Workouts -> Inventory sub-tab
     await page.getByRole('button', { name: 'Workouts', exact: true }).click();
     await page.waitForTimeout(1000);
-    await page.locator('button:has-text("Equipment & Inventory")').first().click();
+    await page.locator('button:has-text("My equipment")').first().click();
     await expect(page.getByRole('heading', { name: 'Gym & Equipment Inventory' })).toBeVisible({ timeout: 15000 });
 
     // New users start with no equipment: start from the Home Dumbbell Starter preset, then adjust it
@@ -94,6 +94,17 @@ test.describe('Strict Inventory Equipment Matching & Exercise Swap Verification'
     await page.locator('button[type="submit"]:has-text("Add Equipment")').click();
     await page.waitForTimeout(500);
 
+    // Dumbbells described the easy way: heaviest weight per dumbbell and the step between weights
+    await page.locator('button:has-text("Add Custom Equipment")').click();
+    await page.fill('input[placeholder="e.g. Iron Master Quick-Lock Dumbbells"]', 'Plate dumbbells');
+    await page.locator('select').first().selectOption('dumbbell');
+    await page.fill('input[placeholder="e.g. 10"]', '10');
+    await page.fill('input[placeholder="e.g. 2"]', '2');
+    await expect(page.locator('text=You will be able to use: 2, 4, 6, 8, 10 kg')).toBeVisible();
+    await page.locator('button[type="submit"]:has-text("Add Equipment")').click();
+    await page.waitForTimeout(500);
+    await expect(page.locator('text=Plate dumbbells')).toBeVisible();
+
     // Save equipment arsenal
     await page.locator('button:has-text("Save Inventory")').click();
     await page.waitForTimeout(1500);
@@ -106,7 +117,7 @@ test.describe('Strict Inventory Equipment Matching & Exercise Swap Verification'
 
     // 4. Navigate to Adaptive Planner and Re-generate Plan
     console.log('[4/5] Testing Adaptive Planner with strict inventory constraints...');
-    await page.locator('button:has-text("Adaptive Planner")').first().click();
+    await page.locator('button:has-text("Weekly plan")').first().click();
     await expect(page.getByRole('heading', { name: 'Adaptive Workout Planner' })).toBeVisible({ timeout: 20000 });
 
     // Open Preferences and generate Home Dumbbells split

@@ -48,7 +48,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
             <div className="flex items-center gap-2 mb-1.5">
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-[10px] font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
                 <Activity className="w-3 h-3 text-emerald-400" />
-                Live Telemetry
+                Today
               </span>
               <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">
                 {parseLocalDate(currentDate).toLocaleDateString('en-US', { weekday: 'long' })}
@@ -73,7 +73,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
               onClick={() => onNavigateTab('analytics')}
               className="font-mono text-xs hidden sm:flex items-center gap-1.5"
             >
-              Analytics Hub
+              See charts
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -188,7 +188,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
         {/* Pillar 4: Sleep Cycle & Circadian Reset */}
         <Card
-          title="Sleep & Circadian"
+          title="Sleep"
           subtitle={sleep?.logged ? `${Math.floor(sleep.durationMinutes / 60)}h ${sleep.durationMinutes % 60}m recorded` : 'No sleep logged yet'}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('sleep')} className="text-indigo-400 hover:text-indigo-300">
@@ -208,7 +208,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                 <span>
                   {sleep?.logged
                     ? `${sleep.cyclesCount} cycles • Score: ${sleep.recoveryScore}`
-                    : 'Goal: 5 full cycles (7.5h)'}
+                    : 'Goal: about 8 hours'}
                 </span>
               </p>
             </div>
@@ -250,7 +250,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 6: Kaizen Health Score */}
         <Card
           title="Kaizen Readiness"
-          subtitle="Holistic adherence index"
+          subtitle="How today is going"
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('analytics')} className="text-emerald-400 hover:text-emerald-300">
               Review <ArrowRight className="w-3.5 h-3.5 ml-1" />
