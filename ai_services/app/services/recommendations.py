@@ -90,8 +90,8 @@ EVERYDAY: Dict[str, "tuple[str, float, str]"] = {
     "chickpeas": ("pulses", 160, "1 cup cooked, 160 g"),
     "kidney beans": ("pulses", 180, "1 cup cooked, 180 g"),
     "tofu": ("soy", 100, "100 g"),
-    "milk": ("dairy", 244, "1 cup, 244 g"),
-    "greek yogurt": ("dairy", 200, "1 bowl, 200 g"),
+    "milk": ("milk", 244, "1 cup, 244 g"),
+    "greek yogurt": ("yogurt", 200, "1 bowl, 200 g"),
     "peanuts": ("nuts", 28, "1 handful, 28 g"),
     "peanut butter": ("nuts", 32, "2 tablespoons, 32 g"),
     "oatmeal": ("grains", 250, "1 bowl cooked, 250 g"),
@@ -99,7 +99,9 @@ EVERYDAY: Dict[str, "tuple[str, float, str]"] = {
     "brown rice": ("grains", 150, "1 cup cooked, 150 g"),
     "banana": ("fruit", 118, "1 banana, 118 g"),
 }
-EVERYDAY_PICKS = 3
+EVERYDAY_PICKS = 5
+# The cheapest and easiest to get come first, whatever fits best: protein alone would never suggest a banana
+STAPLES = ("pulses", "eggs", "milk", "fruit")
 
 
 def _everyday(food: Dict[str, Any]) -> "Optional[tuple[str, float, str]]":
@@ -120,13 +122,14 @@ def everyday_candidate(food: Dict[str, Any]) -> Optional[Candidate]:
 
 
 def rank_everyday(foods: List[Dict[str, Any]], remaining: Remaining, limit: int) -> List[Candidate]:
-    """The best fitting everyday foods, one of each kind, so that it is not lentils, chickpeas and beans every time."""
+    """Everyday foods that fit, one of each kind (so that it is not lentils, chickpeas and beans every time), the staples first."""
     kinds = {str(f.get("_id")): entry[0] for f in foods if (entry := _everyday(f))}
     ranked = rank_meals([c for c in map(everyday_candidate, foods) if c], remaining, len(foods))
     picks: Dict[str, Candidate] = {}
     for c in ranked:
         picks.setdefault(kinds[c["id"]], c)
-    return list(picks.values())[:limit]
+    staples = [picks[k] for k in STAPLES if k in picks]
+    return [*staples, *(c for k, c in picks.items() if k not in STAPLES)][:limit]
 
 
 def recipe_to_candidate(recipe: Dict[str, Any]) -> Optional[Candidate]:
@@ -151,7 +154,7 @@ def _stable(rows: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
     return sorted(rows, key=lambda r: (_name_key(str(r.get("name", ""))), str(r.get("_id", ""))))[:limit]
 
 
-async def get_meal_recommendations(api: KaizenApi, timezone: Optional[str], date: Optional[str] = None, limit: int = 5) -> List[Candidate]:
+async def get_meal_recommendations(api: KaizenApi, timezone: Optional[str], date: Optional[str] = None, limit: int = 8) -> List[Candidate]:
     day = date or today_in_tz(timezone)
     summary = await api.get("/summary", params={"date": day})
     nutrition = summary["nutrition"]
@@ -162,7 +165,7 @@ async def get_meal_recommendations(api: KaizenApi, timezone: Optional[str], date
     foods = _stable(await api.get("/foods/search", params={"limit": FOOD_POOL}) or [], FOOD_POOL)
     recipes = await api.get("/recipes") or []
     candidates = [c for c in [*map(food_to_candidate, foods), *map(recipe_to_candidate, _stable(recipes, RECIPE_POOL))] if c]
-    everyday = rank_everyday(foods, remaining, min(EVERYDAY_PICKS, (limit + 1) // 2))
+    everyday = rank_everyday(foods, remaining, min(EVERYDAY_PICKS, (limit * 2 + 1) // 3))
     shown = {c["id"] for c in everyday}
     others = [c for c in rank_meals(candidates, remaining, limit + len(shown)) if c["id"] not in shown]
     return [*everyday, *others][:limit]

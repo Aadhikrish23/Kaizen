@@ -190,6 +190,7 @@ export const createOrUpdateWorkout = async (data: any) => {
   if (data.userId) {
     const rule = ruleFromNotes(savedWorkout?.notes);
     for (const ex of exercises) {
+      if (ex.eased) continue; // a lighter weight taken on purpose is not the working weight
       if (Array.isArray(ex.sets) && ex.sets.length > 0) {
         const completedSetsWithWeight = ex.sets.filter((s: any) => s.completed && typeof s.weightKg === 'number' && s.weightKg > 0 && Number(s.reps ?? 1) > 0);
         if (completedSetsWithWeight.length > 0) {

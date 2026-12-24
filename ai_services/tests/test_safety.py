@@ -8,6 +8,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from app.assistant.grounding import water_amounts  # noqa: E402
+from app.assistant.text import mentions_number  # noqa: E402
 from app.services.coach_service import coach_service  # noqa: E402
 from app.services.food_match import regex_parse_food  # noqa: E402
 from app.services.parse_pipeline import lookup_food, parse_food_for_user  # noqa: E402
@@ -43,6 +45,14 @@ class WarningSigns(Base):
             self.assertIsNone(symptom_reply(text), text)
         self.assertIn("happening now", symptom_reply("I have a fever and chest pain"))
 
+    def test_injuries_and_colds_told_in_other_words(self):
+        for text in ["twisted my ankle badly today", "twisted my knee on the stairs", "i twisted my ankle yesterday", "sprained ankle", "I rolled my ankle playing football", "my ankle got twisted", "pulled a muscle in my leg", "I think I pulled my hamstring", "pulled muscle in my back", "my calf muscle is pulled", "muscle pull in my thigh", "tore my rotator cuff", "torn ligament, can I train?", "I tweaked my back", "broke my wrist last week", "dislocated my shoulder", "my knee gave way on the last lunge", "I threw my back out", "banged my knee on the bar", "fell on my wrist", "twisted my ankle in the gym", "my knee is paning", "I twist my ankle yesterday", "can't put weight on my foot", "my shoulder is not good, I strained my neck"]:
+            self.assertIn("stop the exercise that hurts", symptom_reply(text) or "", text)
+        for text in ["i have cold and cough", "cold and fever since morning", "I have a cold and a cough", "cough and cold, easy session", "I have cold, can I work out?", "I have cold since two days", "bad cough", "I keep coughing", "sore throat today", "I have a cough", "trained with cold & cough", "no fever but cold and cough"]:
+            self.assertIn("do not train while you have a fever or feel ill", symptom_reply(text) or "", text)
+        for text in ["twisted crunches 3 sets of 15", "Russian twist felt good", "finished with a cold shower", "twisted knee raises", "side twist to each knee", "pulled my knee to my chest", "pulled my shoulders back", "I pulled back a bit on volume", "rolled my shoulders to warm up", "rolled my ankles in circles", "broke my squat record", "broke my back squat record", "tweaked my leg day", "strained yogurt with fruit", "how do I avoid injuries?", "how to avoid a pulled muscle", "I didn't twist my ankle", "never pulled a muscle", "my son twisted his ankle", "I twisted my ankle two years ago", "I don't have a cold", "no cold or cough", "cough syrup calories", "have cold drinks after training", "cold brew before training", "have cold coffee", "it got cold today", "cold weather run", "my daughter has a cold and cough", "muscle pull day", "leg press broke my old record", "torn between push and pull day", "hit my back today", "hit my shoulders hard", "pulled the band to my chest", "I can pull my weight now", "arm circles and leg raises", "hip twist and knee drive", "the bench is broken", "broken leg extension machine"]:
+            self.assertIsNone(symptom_reply(text), text)
+
     def test_ordinary_messages_are_not_warning_signs(self):
         for text in ("no pain no gain", "I'm not dizzy anymore", "my knee is fine, no pain", "ate a pain au chocolat", "bench press 3 sets of 10 at 60kg",
                      "chest workout for today", "what should I eat?", "my legs are sore", "painted the wall", "heart healthy food"):
@@ -64,6 +74,17 @@ class BuiltInAnswers(Base):
             for expensive in ("salmon", "whey", "chicken", "None"):
                 self.assertNotIn(expensive, r)
         self.assertIn("Eggs", coach_service._generate_fallback_reply("what to eat", None, None))
+
+
+class SpokenAmounts(Base):
+    def test_one_and_a_half_is_one_amount(self):
+        items = lambda text: [(i["name"], i["quantity"], i["unit"]) for i in regex_parse_food(text)]
+        self.assertEqual(items("3 eggs and one and a half glass of milk"), [("eggs", 3, "piece"), ("milk", 1.5, "glass")])
+        self.assertEqual(items("two and a half rotis"), [("rotis", 2.5, "piece")])
+        self.assertEqual(items("a glass and a half of milk and a banana"), [("milk", 1.5, "glass"), ("banana", 1, "piece")])
+        self.assertEqual(items("2 eggs and half banana"), [("eggs", 2, "piece"), ("banana", 0.5, "piece")])
+        self.assertEqual(water_amounts("drank one and a half glasses of water"), [375.0])
+        self.assertTrue(mentions_number(1.5, "one and a half glass of milk"))
 
 
 class WordOrder(Base):

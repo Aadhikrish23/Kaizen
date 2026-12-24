@@ -105,9 +105,26 @@ const undoEntry = (schedule: IPlannedDay[], undo: IAdaptationUndo) => {
 
 /** What to say instead of a harder target when the note of that session mentions pain or feeling unwell. */
 const carefulReason = (name: string, kind: NoteRule['kind'], bodyweight: boolean): string => {
-  if (kind === 'unwell') return 'You noted that you were not well, so nothing gets harder. Rest first, and start again with an easy session once you are well.';
+  if (kind === 'unwell') return 'You noted that you were not well, so nothing gets harder. Rest first, and start again with an easy session once you are well: the next one is loaded with about half of everything.';
   const easier = bodyweight ? neighbour(name, -1) : undefined;
-  return `You noted pain in this session, so this does not get harder. Leave it out until the pain is gone, then start again with ${easier ? `an easier version (${easier})` : bodyweight ? 'fewer repetitions' : 'less weight and fewer repetitions'}.`;
+  return `You noted pain in this session, so this does not get harder. Leave it out until the pain is gone, then start again with ${easier ? `an easier version (${easier})` : bodyweight ? 'fewer repetitions' : 'less weight and fewer repetitions'}. The next session is loaded that way.`;
+};
+
+/** Kept with an exercise that was loaded easier (easedSession.ts): which planned one it stands for, and what was asked instead. */
+export interface EasedLoad { from: string; sets: number; reps: number; note: string }
+
+/** An eased exercise went well when all that was asked was done; a normal one when at least one set was. */
+export const wentWell = ({ eased, sets = [] }: { eased?: EasedLoad; sets?: Array<{ reps?: number; completed?: boolean }> }): boolean =>
+  sets.filter((s) => s.completed && Number(s.reps) >= Math.max(1, eased?.reps ?? 1)).length >= (eased?.sets ?? 1);
+
+/** After an eased session: the normal target comes back when it went well, otherwise the next one stays easy. */
+const afterEased = (planned: IPlannedExercise, eased: EasedLoad, sets: LoggedSet[]): NextTarget | null => {
+  if (!sets.some((s) => s.completed && Number(s.reps) > 0)) return null;
+  const { exerciseName, targetSets, targetReps } = planned;
+  const reason = wentWell({ eased, sets })
+    ? `The easier session went well. Next time the normal one is back: ${targetSets} x ${targetReps}${planned.repUnit === 'seconds' ? ' s' : ''} ${exerciseName}. Stop if anything hurts.`
+    : 'Not every set of the easier session was done, so the next one stays easy too.';
+  return { direction: 'hold', exerciseName, targetSets, targetReps, reason };
 };
 
 export interface ProgressResult { schedule: IPlannedDay[]; adaptations: IDailyAdaptation[]; judged: number }
@@ -119,7 +136,7 @@ export interface ProgressResult { schedule: IPlannedDay[]; adaptations: IDailyAd
  */
 export const progressFromSession = (
   plan: { schedule: IPlannedDay[]; dailyAdaptations: IDailyAdaptation[] },
-  log: { date: string; exercises: Array<{ exerciseName: string; sets?: LoggedSet[] }> },
+  log: { date: string; exercises: Array<{ exerciseName: string; sets?: LoggedSet[]; eased?: EasedLoad }> },
   { apply, rule = null }: { apply: boolean; rule?: NoteRule | null }
 ): ProgressResult => {
   const schedule: IPlannedDay[] = plan.schedule.map((d) => ({ ...d, exercises: [...d.exercises] }));
@@ -135,14 +152,15 @@ export const progressFromSession = (
   const seen = new Set<string>();
 
   for (const logged of log.exercises) {
-    const key = logged.exerciseName.trim().toLowerCase();
+    const key = (logged.eased?.from ?? logged.exerciseName).trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     const planned = daysInOrder.flatMap((d) => d.exercises).find((e) => same(e.exerciseName, key));
     const careful = !!planned && !!rule?.affects(planned) && !!logged.sets?.some((s) => s.completed);
-    if (!planned || (!isBodyweight(planned) && !careful)) continue;
+    if (!planned || (!isBodyweight(planned) && !careful && !logged.eased)) continue;
     if (kept.some((e) => e.auto && e.date > log.date && (same(e.exerciseName ?? '', key) || same(e.auto.after.exerciseName, key)))) continue;
-    let next = isBodyweight(planned) ? nextBodyweightTarget(planned, logged.sets ?? []) : null;
+    // An eased session says nothing about the normal target
+    let next = logged.eased ? afterEased(planned, logged.eased, logged.sets ?? []) : isBodyweight(planned) ? nextBodyweightTarget(planned, logged.sets ?? []) : null;
     if (careful) {
       const reason = carefulReason(planned.exerciseName, rule!.kind, isBodyweight(planned));
       next = next?.direction === 'down'

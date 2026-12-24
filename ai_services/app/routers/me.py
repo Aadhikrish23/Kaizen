@@ -61,7 +61,7 @@ async def parse_food(body: ParseFoodBody, api: KaizenApi = Depends(get_api)):
 @router.get("/recommendations")
 async def recommendations(
     date: Optional[str] = Query(default=None, pattern=DATE_PATTERN),
-    limit: int = Query(default=5, ge=1, le=10),
+    limit: int = Query(default=8, ge=1, le=10),
     api: KaizenApi = Depends(get_api),
 ):
     try:

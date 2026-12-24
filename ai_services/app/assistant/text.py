@@ -2,6 +2,8 @@
 import re
 from typing import List, Optional, Set
 
+from ..services.food_match import spoken_fractions
+
 _NUMBER_WORDS = {
     "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
     "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "half": 0.5,
@@ -19,6 +21,9 @@ HELP_RE = re.compile(r"^\s*(?:help|what can you do|what do you do|commands|how d
 def numbers_in(message: str) -> Set[float]:
     """Every number the user wrote, as digits ("2", "1.5", "1,5", "1/2") or words ("two", "half")."""
     found: Set[float] = set()
+    spoken = spoken_fractions(message)
+    if spoken != message:
+        message = f"{message} {spoken}"  # "one and a half" is 1.5 as well
     for m in _DIGITS_RE.finditer(message):
         raw = m.group(1) or m.group(2)
         try:
