@@ -482,168 +482,49 @@ without changing runtime.
 
 # ADR-005: Database
 
-# MongoDB Atlas
+# PostgreSQL 16
 
 ## Status
 
-Approved
-
----
+Approved (replaced MongoDB Atlas in December 2026)
 
 ## Decision
 
-Use MongoDB Atlas as the primary database.
-
----
+Use PostgreSQL as the primary database, in a schema named `kaizen`.
 
 ## Why It Was Selected
 
-Health tracking generates highly flexible and evolving data structures.
-
-MongoDB handles:
-
-* Activity logs
-* Nutrition records
-* Goal tracking
-* AI-generated content
-
-efficiently.
-
----
+* Every Hina module shares one Postgres per install, separated by schema
+* The data is relational, and unique constraints and foreign keys enforce it
+* Account deletion, imports and other multi-row changes need real transactions
+* JSONB covers the parts that are naturally documents
 
 ## Alternatives Considered
 
-### PostgreSQL
-
-Pros:
-
-* Strong consistency
-* Relational modeling
-
-Cons:
-
-* Higher schema rigidity
-
----
-
-### MySQL
-
-Pros:
-
-* Mature ecosystem
-
-Cons:
-
-* Less suitable for evolving structures
-
----
-
-### DynamoDB
-
-Pros:
-
-* Infinite scalability
-
-Cons:
-
-* Vendor lock-in
-
----
-
-## Advantages
-
-* Flexible schema
-* Rapid iteration
-* Excellent scaling
-
----
-
-## Disadvantages
-
-* Data consistency requires discipline
-* Complex aggregations can become expensive
-
----
-
-## Tradeoffs
-
-| Benefit          | Cost                           |
-| ---------------- | ------------------------------ |
-| Flexibility      | Reduced schema enforcement     |
-| Fast development | More validation responsibility |
-
----
-
-## Future Migration Considerations
-
-Future architecture may include:
-
-```text
-MongoDB
-    ↓
-MongoDB + Data Warehouse
-```
-
-for advanced analytics.
+MongoDB Atlas was the original choice. It left integrity rules in application code and needed a separate engine per app.
 
 ---
 
 # ADR-006: Database ORM Layer
 
-# Mongoose
+# Prisma 6
 
 ## Status
 
-Approved
-
----
+Approved (replaced Mongoose in December 2026)
 
 ## Decision
 
-Use Mongoose for data modeling.
-
----
+Use Prisma for data access, with migrations as SQL files in git.
 
 ## Why It Was Selected
 
-Provides:
+* Typed queries generated from the schema
+* Versioned migrations applied the same way locally, in CI and in production
 
-* Schema validation
-* Middleware support
-* Query abstraction
+## Tradeoffs
 
----
-
-## Alternatives Considered
-
-### Native Mongo Driver
-
-Pros:
-
-* Maximum performance
-
-Cons:
-
-* More boilerplate
-
----
-
-## Advantages
-
-* Developer productivity
-* Strong ecosystem
-
----
-
-## Disadvantages
-
-* Additional abstraction layer
-
----
-
-## Future Migration Considerations
-
-Can migrate to native driver for performance-critical workloads.
+A code generation step is required, and some operations (row locks, atomic JSONB updates) use raw SQL.
 
 ---
 
@@ -988,7 +869,7 @@ OAuth + JWT Hybrid
 
 # ADR-011: Hosting Platform
 
-# Vercel + Render + MongoDB Atlas
+# Vercel + Render + managed PostgreSQL
 
 ## Status
 
@@ -1004,7 +885,7 @@ Deploy using:
 | ------- | ------------ |
 | Vercel  | Frontend     |
 | Render  | Backend & AI |
-| Atlas   | Database     |
+| Managed PostgreSQL | Database |
 
 ---
 
@@ -1276,8 +1157,8 @@ Enterprise Observability Platform
 | Mobile           | React Native + Expo            |
 | Desktop          | Electron                       |
 | Backend          | Node.js + Express + TypeScript |
-| Database         | MongoDB Atlas                  |
-| ODM              | Mongoose                       |
+| Database         | PostgreSQL 16                  |
+| ORM              | Prisma 6                       |
 | AI Platform      | FastAPI + Python + OpenAI      |
 | State Management | Zustand + React Query          |
 | Validation       | React Hook Form + Zod          |

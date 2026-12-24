@@ -1,6 +1,11 @@
 import { createIdempotent } from '../../utils/idempotency';
 import { recordActivity } from '../gamification/gamification.service';
-import SleepLog, { ISleepLog } from './SleepLog';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs } from '../../utils/doc';
+import { deleteOwned } from '../../utils/ownedOps';
+
+/** The sleep log document as the API returns it (row plus `_id`). */
+export type ISleepLog = any;
 
 /**
  * Calculates duration in minutes from HH:MM bedtime to HH:MM wakeTime,
@@ -140,8 +145,8 @@ export const upsertSleepLog = async (data: UpsertSleepData): Promise<ISleepLog> 
   // A replay of the same request returns the stored log instead of re-applying it (and awards nothing twice)
   const { doc: log, replayed } = await createIdempotent<ISleepLog>(
     data.clientRequestId,
-    () => SleepLog.findOne({ userId: data.userId, clientRequestId: data.clientRequestId }),
-    () => SleepLog.findOneAndUpdate({ userId: data.userId, date: data.date }, updateDoc, { new: true, upsert: true, runValidators: true }) as Promise<ISleepLog>
+    async () => toDoc(await prisma.sleepLog.findFirst({ where: { userId: data.userId, clientRequestId: data.clientRequestId } })),
+    async () => toDoc(await prisma.sleepLog.upsert({ where: { userId_date: { userId: data.userId, date: data.date } }, create: { userId: data.userId, date: data.date, ...updateDoc }, update: updateDoc }))
   );
 
   if (!replayed) recordActivity(data.userId, 'sleep', data.date, log?._id); // deduped per day
@@ -149,7 +154,7 @@ export const upsertSleepLog = async (data: UpsertSleepData): Promise<ISleepLog> 
 };
 
 export const getSleepLogByDate = async (userId: string, date: string): Promise<ISleepLog | null> => {
-  return await SleepLog.findOne({ userId, date });
+  return toDoc(await prisma.sleepLog.findFirst({ where: { userId, date } }));
 };
 
 export const getSleepLogs = async (
@@ -157,18 +162,17 @@ export const getSleepLogs = async (
   startDate?: string,
   endDate?: string
 ): Promise<ISleepLog[]> => {
-  const query: Record<string, any> = { userId };
+    const where: Record<string, any> = { userId };
   if (startDate && endDate) {
-    query.date = { $gte: startDate, $lte: endDate };
+    where.date = { gte: startDate, lte: endDate };
   } else if (startDate) {
-    query.date = { $gte: startDate };
+    where.date = { gte: startDate };
   } else if (endDate) {
-    query.date = { $lte: endDate };
+    where.date = { lte: endDate };
   }
-
-  return await SleepLog.find(query).sort({ date: -1 }).limit(30);
+  return toDocs(await prisma.sleepLog.findMany({ where, orderBy: { date: 'desc' }, take: 30 }));
 };
 
 export const deleteSleepLog = async (userId: string, id: string): Promise<ISleepLog | null> => {
-  return await SleepLog.findOneAndDelete({ _id: id, userId });
+  return deleteOwned(prisma.sleepLog, { id, userId });
 };

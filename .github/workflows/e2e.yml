@@ -18,14 +18,20 @@ jobs:
       matrix:
         browser: [ chromium, firefox, webkit ]
     services:
-      mongo:
-        image: mongo:7
-        ports: [ '27017:27017' ]
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kaizen_e2e
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       # CI-only values; NODE_ENV=test keeps the refresh cookie non-Secure so it works over plain http
       NODE_ENV: test
       PORT: 5000
-      MONGODB_URI: mongodb://localhost:27017/kaizen_e2e
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kaizen_e2e
       JWT_SECRET: ci-only-jwt-secret-0123456789
       JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789
       CORS_ORIGIN: http://localhost:5173
@@ -61,6 +67,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Apply database migrations
+        working-directory: server
+        run: npx prisma migrate deploy
       - name: Start server
         working-directory: server
         run: nohup npm start > ../server.log 2>&1 &

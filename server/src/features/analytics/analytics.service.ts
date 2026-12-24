@@ -1,8 +1,5 @@
-﻿import { todayInTz, addDaysTz, dateRange } from '../../utils/dates';
-import WaterLog from '../water/WaterLog';
-import MealLog from '../meals/MealLog';
-import WeightLog from '../weight/WeightLog';
-import WorkoutLog from '../workouts/WorkoutLog';
+import { todayInTz, addDaysTz, dateRange } from '../../utils/dates';
+import { prisma } from '../../config/prisma';
 
 export const getAnalyticsDashboard = async (userId: string, days: number = 30, timezone?: string) => {
   // Buckets are calendar days in the user's timezone (see docs/timezone.md).
@@ -11,10 +8,10 @@ export const getAnalyticsDashboard = async (userId: string, days: number = 30, t
 
   // Fetch all logs in the date range
   const [waterLogs, meals, weightLogs, workoutLogs] = await Promise.all([
-    WaterLog.find({ userId, date: { $gte: startDateStr, $lte: endDateStr } }),
-    MealLog.find({ userId, date: { $gte: startDateStr, $lte: endDateStr } }),
-    WeightLog.find({ userId, date: { $gte: startDateStr, $lte: endDateStr } }).sort({ date: 1 }),
-    WorkoutLog.find({ userId, date: { $gte: startDateStr, $lte: endDateStr } }).sort({ date: 1 })
+        prisma.waterLog.findMany({ where: { userId, date: { gte: startDateStr, lte: endDateStr } } }),
+    prisma.mealLog.findMany({ where: { userId, date: { gte: startDateStr, lte: endDateStr } } }),
+    prisma.weightLog.findMany({ where: { userId, date: { gte: startDateStr, lte: endDateStr } }, orderBy: { date: 'asc' } }),
+    prisma.workoutLog.findMany({ where: { userId, date: { gte: startDateStr, lte: endDateStr } }, orderBy: { date: 'asc' } })
   ]);
 
   // Aggregate by Date

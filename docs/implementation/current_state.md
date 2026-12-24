@@ -13,7 +13,7 @@ The earlier version of this file listed stubs and security gaps. They were worke
 - **Security and hardening (sprint 1, #1 to #7):** fail-fast JWT secrets, Mongo env fix, analytics window cap, refresh tokens hashed and
   single-use (#3), strict AI chat input and AI-service CORS without `*` (#5), env-based API URL, React error boundary and a confirm
   before replacing a completed workout (#6), health endpoint, compose health checks, AI service in compose, `.env.example`, CI that
-  runs server tests (#7), post-merge smoke test against MongoDB 7, built server serves Swagger (#4).
+  runs server tests (#7), post-merge smoke test (MongoDB 7 at the time, PostgreSQL 16 since the database migration), built server serves Swagger (#4).
 - **Data and planner correctness (sprint 2, #8 to #10):** one timezone rule ([../timezone.md](../timezone.md)); Open Food Facts values
   on an explicit per-100 g or per-serving basis with scaled logging, no fabricated per-ingredient recipe macros, honest "not enough
   data" readiness score, estimate wording in the sleep UI (#9); no assumed equipment for new users, adaptation uses the requested
@@ -34,9 +34,9 @@ The earlier version of this file listed stubs and security gaps. They were worke
 
 - `ci.yml`: server and client build, server `npm test` (unit tests, no database) on every PR and push to main; a `docker` job (added in
   #24) builds both images and checks the client image's nginx config, SPA fallback and security headers.
-- `e2e.yml`: Playwright specs on chromium, firefox and webkit against a real MongoDB 7 service, the built server and `vite preview`
+- `e2e.yml`: Playwright specs on chromium, firefox and webkit against a real PostgreSQL 16 service, the built server and `vite preview`
   (not the nginx image) on every PR and push to main.
-- `smoke.yml`: after merging to main, a smoke run against real MongoDB 7 (`scripts/smoke.sh` plus `scripts/smoke.d/*.sh`: auth, validation,
+- `smoke.yml`: after merging to main, a smoke run against real PostgreSQL 16 (`scripts/smoke.sh` plus `scripts/smoke.d/*.sh`: auth, validation,
   inventory, recipes, timezone, gamification, reminders, reports/goals, ownership, recipe privacy, search, admin, idempotency, insight,
   refresh-token replay).
 - Planner engine and adversarial suites (11 + 15) are run by hand with `ts-node`; AI service tests with `python -m unittest`.
@@ -69,7 +69,7 @@ NVIDIA NIM is the default AI provider (Ollama as a fallback chain). The AI featu
 **Security and operations (see the production checklist for the status of each item)**
 - No `trust proxy` setting: behind a reverse proxy all users share one IP rate-limit bucket.
 - Password reset is a mock (logs a link); no email delivery, verification or 2FA.
-- Compose runs MongoDB without authentication; no backup, monitoring or alerting automation; logs are plain console output.
+- Compose runs PostgreSQL with a password and no published port; no backup, monitoring or alerting automation; logs are plain console output.
 - No account export/deletion endpoints.
 - Databases that ever ran the old `migrateData.ts` may contain an `admin@kaizen.com` admin with a publicly known password: run
   `node dist/scripts/checkDefaultAdmin.js` and remove or demote it (see [../admin.md](../admin.md)).

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../../config/prisma';
 
 // Only this hash is persisted; the raw refresh token never touches the database.
 export const hashToken = (token: string): string =>
@@ -35,3 +36,16 @@ export const consumeRefreshToken = async (
 // (same hash) and a replay of the old token would succeed.
 export const signRefreshToken = (userId: string, secret: string): string =>
   jwt.sign({ id: userId }, secret, { expiresIn: '7d', jwtid: crypto.randomUUID() });
+
+/**
+ * PostgreSQL store for consumeRefreshToken: one DELETE ... RETURNING statement, so of any number of concurrent or
+ * replayed requests exactly one gets the row back.
+ */
+export const refreshTokenStore: RefreshTokenStore = {
+  async findOneAndDelete({ tokenHash }) {
+    const rows = await prisma.$queryRaw<Array<{ user_id: string; expires_at: Date; revoked_at: Date | null }>>`
+      DELETE FROM kaizen.refresh_tokens WHERE token_hash = ${tokenHash} RETURNING user_id, expires_at, revoked_at`;
+    const row = rows[0];
+    return row ? { user: row.user_id, expiresAt: row.expires_at, revokedAt: row.revoked_at } : null;
+  },
+};

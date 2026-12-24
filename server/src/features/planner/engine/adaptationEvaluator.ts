@@ -1,4 +1,4 @@
-import type { IPlannedDay, IPlannedExercise } from '../../workouts/UserWorkoutPlan';
+import type { IPlannedDay, IPlannedExercise } from '../../workouts/plan.store';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from './exerciseCatalog';
 import { UserEquipmentProfile } from './inventoryEvaluator';
 import { evaluateDoubleProgression, AdaptationRecommendation, PerformanceSetData } from './progressiveOverloadEngine';

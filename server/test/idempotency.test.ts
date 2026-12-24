@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createIdempotent, clientRequestIdPattern, isDuplicateKeyError } from '../src/utils/idempotency';
-import MealLog from '../src/features/meals/MealLog';
-import WaterLog from '../src/features/water/WaterLog';
-import WeightLog from '../src/features/weight/WeightLog';
-import SleepLog from '../src/features/sleep/SleepLog';
+import { Prisma } from '@prisma/client';
 import { createMealLogSchema, MEAL_CREATE_KEYS } from '../src/features/meals/meal.schema';
 import { createWaterLogSchema, WATER_CREATE_KEYS } from '../src/features/water/water.schema';
 import { upsertWeightSchema } from '../src/features/weight/weight.schema';
@@ -50,7 +47,7 @@ test('a concurrent replay that loses the race (duplicate key) returns the winner
   const r = await createIdempotent(
     ID,
     async () => (finds++ === 0 ? null : winner), // first look: nothing; after the duplicate error: the winner
-    async () => { throw { code: 11000 }; }
+    async () => { throw { code: 'P2002' }; }
   );
   assert.deepEqual([r.replayed, r.doc], [true, winner]);
   assert.equal(finds, 2);
@@ -58,8 +55,8 @@ test('a concurrent replay that loses the race (duplicate key) returns the winner
 
 test('other errors, and a duplicate error without a winner, are rethrown', async () => {
   await assert.rejects(createIdempotent(ID, async () => null, async () => { throw new Error('db down'); }), /db down/);
-  await assert.rejects(createIdempotent(ID, async () => null, async () => { throw { code: 11000 }; }));
-  assert.equal(isDuplicateKeyError({ code: 11000 }), true);
+  await assert.rejects(createIdempotent(ID, async () => null, async () => { throw { code: 'P2002' }; }));
+  assert.equal(isDuplicateKeyError({ code: 'P2002' }), true);
   assert.equal(isDuplicateKeyError({ code: 1 }), false);
   assert.equal(isDuplicateKeyError(null), false);
 });
@@ -85,13 +82,13 @@ test('create endpoints accept clientRequestId (deliberately added to the strict 
   assert.deepEqual(pickAllowed({ ...meal, clientRequestId: ID, userId: 'x', _id: 'y' }, MEAL_CREATE_KEYS), { ...meal, clientRequestId: ID });
 });
 
-test('every log model has a unique partial index on (userId, clientRequestId) so replays cannot duplicate', () => {
-  for (const [name, model] of [['MealLog', MealLog], ['WaterLog', WaterLog], ['WeightLog', WeightLog], ['SleepLog', SleepLog]] as const) {
-    const idx = (model as any).schema.indexes().find(([keys]: any[]) => keys.clientRequestId === 1 && keys.userId === 1);
-    assert.ok(idx, `${name} has the index`);
-    assert.equal(idx[1].unique, true);
-    // partial (not sparse): a compound sparse index would still index documents without the field and collide on null
-    assert.deepEqual(idx[1].partialFilterExpression, { clientRequestId: { $type: 'string' } });
-    assert.ok((model as any).schema.path('clientRequestId'), `${name} stores clientRequestId`);
+test('every log model has a unique constraint on (userId, clientRequestId) so replays cannot duplicate', () => {
+  // PostgreSQL treats NULLs as distinct, so rows without a clientRequestId never collide (the old partial index did this by hand)
+  const models = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name, m]));
+  for (const name of ['MealLog', 'WaterLog', 'WeightLog', 'SleepLog']) {
+    const model = models.get(name)!;
+    const unique = model.uniqueFields.find((f) => f.length === 2 && f.includes('userId') && f.includes('clientRequestId'));
+    assert.ok(unique, `${name} has the unique constraint`);
+    assert.ok(model.fields.some((f) => f.name === 'clientRequestId' && !f.isRequired), `${name} stores an optional clientRequestId`);
   }
 });

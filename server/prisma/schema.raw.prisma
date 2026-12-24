@@ -1,0 +1,425 @@
+generator client {
+  provider        = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["kaizen"]
+}
+
+// Ids are 24-char hex strings generated in the app (same shape as the old Mongo ObjectIds), so API JSON is unchanged
+// and imported rows keep their original ids. A user's personal workspace id equals the user id.
+
+model Workspace {
+  id        String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  name      String
+  ownerId   String   @db.VarChar(24)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@map("workspaces")
+  @@schema("kaizen")
+}
+
+model User {
+  id                  String    @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  email               String    @unique
+  passwordHash        String
+  name                String
+  role                String    @default("user")
+  isActive            Boolean   @default(true)
+  dob                 DateTime? @db.Timestamptz(3)
+  gender              String?
+  heightCm            Float?
+  currentWeightKg     Float?
+  activityLevel       String?
+  goal                String?
+  targetWeightKg      Float?
+  targetDate          DateTime? @db.Timestamptz(3)
+  calorieDailyTarget  Float?    @default(2000)
+  proteinDailyTargetG Float?    @default(150)
+  waterDailyTargetMl  Float?    @default(2500)
+  isPrivateProfile    Boolean   @default(true)
+  units               String?   @default("metric")
+  timezone            String?   @default("UTC")
+  onboardingComplete  Boolean?  @default(false)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  refreshTokens       RefreshToken[]
+  userProgresss UserProgress[]
+  xpEvents XpEvent[]
+  goalHistorys GoalHistory[]
+  userInventorys UserInventory[]
+  mealLogs MealLog[]
+  measurementLogs MeasurementLog[]
+  recipes Recipe[]
+  reminderPrefss ReminderPrefs[]
+  workoutRoutines WorkoutRoutine[]
+  sleepLogs SleepLog[]
+  waterLogs WaterLog[]
+  weightLogs WeightLog[]
+  workoutLogs WorkoutLog[]
+  userWorkoutPlans UserWorkoutPlan[]
+  exercises Exercise[]
+  foodItems FoodItem[]
+  @@map("users")
+  @@schema("kaizen")
+}
+
+model RefreshToken {
+  id              String    @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  tokenHash       String
+  userId          String    @db.VarChar(24)
+  workspaceId     String    @default(dbgenerated("''")) @db.VarChar(24)
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  replacedByToken String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([tokenHash])
+  @@index([userId])
+  @@map("refresh_tokens")
+  @@schema("kaizen")
+}
+
+model AdminAuditLog {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  adminId     String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
+  action      String
+  targetType  String
+  targetId    String
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  @@index([adminId])
+  @@index([createdAt(sort: Desc)])
+  @@map("admin_audit_logs")
+  @@schema("kaizen")
+}
+
+model Exercise {
+  id                      String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId                  String?  @db.VarChar(24)
+  workspaceId             String?  @db.VarChar(24)
+  name                    String
+  targetMuscle            String
+  secondaryMuscles        String[]
+  equipment               String   @default("dumbbell")
+  instructions            String?
+  gifUrl                  String?
+  imageUrl                String?
+  videoUrl                String?
+  formTips                String[]
+  difficulty              String?  @default("intermediate")
+  movementPattern         String?
+  movementSubtype         String?
+  mechanic                String?
+  laterality              String?
+  axialLoading            String?
+  stabilityDemand         String?
+  fatigueCost             Float?   @default(2)
+  recoveryDemandHours     Float?   @default(36)
+  isTimeBased             Boolean? @default(false)
+  defaultTimeSeconds      Float?
+  benchRequired           Boolean? @default(false)
+  pullupBarRequired       Boolean? @default(false)
+  pushupHandlesCompatible Boolean? @default(false)
+  progressionMethod       String?
+  regressions             String[]
+  progressions            String[]
+  createdAt               DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @db.Timestamptz(3)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([name])
+  @@index([name, userId])
+  @@map("exercises")
+  @@schema("kaizen")
+}
+
+model FoodItem {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String?  @db.VarChar(24)
+  workspaceId String?  @db.VarChar(24)
+  name        String
+  brand       String?
+  servingSize String
+  calories    Float
+  protein     Float
+  carbs       Float
+  fat         Float
+  isCustom    Boolean  @default(false)
+  imageUrl    String?
+  externalId  String?
+  basis       String?
+  servingQty  Float?
+  servingUnit String?
+  source      String?  @default("local")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([name])
+  @@index([userId])
+  @@map("food_items")
+  @@schema("kaizen")
+}
+
+model UserProgress {
+  id             String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId         String   @unique @db.VarChar(24)
+  workspaceId    String   @default(dbgenerated("''")) @db.VarChar(24)
+  xp             Float    @default(0)
+  level          Float    @default(1)
+  currentStreak  Float    @default(0)
+  longestStreak  Float    @default(0)
+  lastActiveDate String?
+  achievements   Json     @default("[]")
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("user_progress")
+  @@schema("kaizen")
+}
+
+model XpEvent {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
+  type        String
+  date        String
+  dedupeKey   String
+  xp          Float
+  refId       String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, dedupeKey])
+  @@index([userId, type])
+  @@map("xp_events")
+  @@schema("kaizen")
+}
+
+model GoalHistory {
+  id            String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId        String   @db.VarChar(24)
+  workspaceId   String   @default(dbgenerated("''")) @db.VarChar(24)
+  goal          String?
+  targetWeightKg Float?
+  targetDate    String?
+  startWeightKg Float?
+  changed       String[]
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("goal_history")
+  @@schema("kaizen")
+}
+
+model UserInventory {
+  id           String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId       String   @unique @db.VarChar(24)
+  workspaceId  String   @default(dbgenerated("''")) @db.VarChar(24)
+  equipment    Json     @default("[]")
+  workingWeights Json   @default("[]")
+  confirmed    Boolean?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("user_inventories")
+  @@schema("kaizen")
+}
+
+model MealLog {
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId          String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
+  name            String
+  calories        Float
+  protein         Float?   @default(0)
+  carbs           Float?   @default(0)
+  fat             Float?   @default(0)
+  mealType        String
+  time            String
+  date            String
+  clientRequestId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, clientRequestId])
+  @@index([date])
+  @@index([userId, date])
+  @@map("meal_logs")
+  @@schema("kaizen")
+}
+
+model MeasurementLog {
+  id                String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId            String   @db.VarChar(24)
+  workspaceId       String   @default(dbgenerated("''")) @db.VarChar(24)
+  date              String
+  weight            Float?
+  bodyFatPercentage Float?
+  chestCm           Float?
+  waistCm           Float?
+  hipsCm            Float?
+  armsCm            Float?
+  legsCm            Float?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, date])
+  @@map("measurement_logs")
+  @@schema("kaizen")
+}
+
+model Recipe {
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId          String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
+  name            String
+  description     String?
+  ingredients     Json     @default("[]")
+  totalCalories   Float
+  totalProtein    Float?   @default(0)
+  totalCarbs      Float?   @default(0)
+  totalFat        Float?   @default(0)
+  imageUrl        String?
+  sourceUrl       String?
+  instructions    String[]
+  prepTimeMinutes Float?
+  cookTimeMinutes Float?
+  servings        Float?   @default(1)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("recipes")
+  @@schema("kaizen")
+}
+
+model ReminderPrefs {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String   @unique @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
+  reminders   Json     @default("[]")
+  quietHours  Json     @default("{\"enabled\":false,\"start\":\"22:30\",\"end\":\"07:00\"}")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("reminder_prefs")
+  @@schema("kaizen")
+}
+
+model WorkoutRoutine {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String   @db.VarChar(24)
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24)
+  name        String
+  description String?
+  exercises   Json     @default("[]")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("workout_routines")
+  @@schema("kaizen")
+}
+
+model SleepLog {
+  id               String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId           String   @db.VarChar(24)
+  workspaceId      String   @default(dbgenerated("''")) @db.VarChar(24)
+  date             String
+  clientRequestId  String?
+  bedtime          String
+  wakeTime         String
+  durationMinutes  Float
+  quality          Float    @default(3)
+  cyclesCount      Float    @default(0)
+  deepSleepMinutes Float?   @default(0)
+  remSleepMinutes  Float?   @default(0)
+  lightSleepMinutes Float?  @default(0)
+  awakeMinutes     Float?   @default(0)
+  recoveryScore    Float?   @default(70)
+  notes            String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, date])
+  @@unique([userId, clientRequestId])
+  @@map("sleep_logs")
+  @@schema("kaizen")
+}
+
+model WaterLog {
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId          String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
+  amount          Float
+  time            String
+  date            String
+  clientRequestId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, clientRequestId])
+  @@index([date])
+  @@index([userId, date])
+  @@map("water_logs")
+  @@schema("kaizen")
+}
+
+model WeightLog {
+  id              String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId          String   @db.VarChar(24)
+  workspaceId     String   @default(dbgenerated("''")) @db.VarChar(24)
+  weight          Float
+  date            String
+  clientRequestId String?
+  notes           String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, date])
+  @@unique([userId, clientRequestId])
+  @@map("weight_logs")
+  @@schema("kaizen")
+}
+
+model WorkoutLog {
+  id             String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId         String   @db.VarChar(24)
+  workspaceId    String   @default(dbgenerated("''")) @db.VarChar(24)
+  date           String
+  splitName      String   @default("Custom Training")
+  muscleGroups   String[]
+  exercises      Json     @default("[]")
+  durationMinutes Float?
+  notes          String?
+  totalVolumeKg  Float    @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([date])
+  @@index([userId, date])
+  @@map("workout_logs")
+  @@schema("kaizen")
+}
+
+model UserWorkoutPlan {
+  id               String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId           String   @unique @db.VarChar(24)
+  workspaceId      String   @default(dbgenerated("''")) @db.VarChar(24)
+  programName      String?  @default("Custom Split")
+  isCustomPlan     Boolean? @default(false)
+  preferences      Json
+  schedule         Json     @default("[]")
+  dailyAdaptations Json     @default("[]")
+  adherenceRate    Float    @default(100)
+  lastEvaluatedDate String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("user_workout_plans")
+  @@schema("kaizen")
+}

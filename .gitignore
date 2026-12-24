@@ -54,3 +54,10 @@ e2e/screenshots/*.pdf
 
 # Playwright MCP browser tool scratch output
 .playwright-mcp/
+.superpowers/
+
+# Local dev PostgreSQL data
+server/.pgdata/
+.pgdata/
+.superpowers/
+server/.pg.log

@@ -1,6 +1,6 @@
 /**
  * Mass-assignment guard. `validateRequest` only validates: it does NOT replace req.body with the parsed value, and zod
- * objects only strip unknown keys when parsed. So anything that reaches a Mongoose write must be copied through an
+ * objects only strip unknown keys when parsed. So anything that reaches a database write must be copied through an
  * explicit whitelist like this one. Keys are derived from the zod schemas (see `bodyKeys`) so they cannot drift.
  */
 export const pickAllowed = (data: unknown, keys: readonly string[]): Record<string, unknown> => {

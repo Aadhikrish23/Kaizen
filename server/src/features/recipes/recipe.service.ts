@@ -1,5 +1,7 @@
-﻿import { AppError } from '../../middleware/errorHandler';
-import Recipe from './Recipe';
+import { AppError } from '../../middleware/errorHandler';
+import { prisma } from '../../config/prisma';
+import { toDoc, toDocs, withSubIds } from '../../utils/doc';
+import { deleteOwned, updateOwned } from '../../utils/ownedOps';
 import { pickAllowed } from '../../utils/pickAllowed';
 import { RECIPE_CREATE_KEYS, RECIPE_UPDATE_KEYS } from './recipe.schema';
 
@@ -18,7 +20,7 @@ export const calculateTotals = (ingredients: any[]) => {
 };
 
 export const getRecipes = async (userId: string) => {
-  return Recipe.find({ userId }).sort({ name: 1 });
+  return toDocs(await prisma.recipe.findMany({ where: { userId }, orderBy: { name: 'asc' } }));
 };
 
 /** The document written on create: whitelisted client fields first, then the server-owned ones (userId, totals). */
@@ -31,7 +33,10 @@ export const buildRecipeDoc = (userId: string, data: any) => {
   return { ...pickAllowed(data, RECIPE_CREATE_KEYS), userId, ...totals };
 };
 
-export const createRecipe = async (userId: string, data: any) => Recipe.create(buildRecipeDoc(userId, data));
+const withIngredientIds = (doc: Record<string, any>) => (Array.isArray(doc.ingredients) ? { ...doc, ingredients: withSubIds(doc.ingredients) } : doc);
+
+export const createRecipe = async (userId: string, data: any) =>
+  toDoc(await prisma.recipe.create({ data: withIngredientIds(buildRecipeDoc(userId, data)) as any }));
 
 /** The $set written on update: whitelisted fields, plus recomputed totals when every ingredient has macros. */
 export const buildRecipeUpdate = (data: any): Record<string, unknown> => {
@@ -44,19 +49,19 @@ export const buildRecipeUpdate = (data: any): Record<string, unknown> => {
 };
 
 export const getRecipeById = async (userId: string, recipeId: string) => {
-  const recipe = await Recipe.findOne({ _id: recipeId, userId });
+  const recipe = toDoc(await prisma.recipe.findFirst({ where: { id: recipeId, userId } }));
   if (!recipe) throw new Error('Recipe not found');
   return recipe;
 };
 
 export const updateRecipe = async (userId: string, recipeId: string, data: any) => {
-  const recipe = await Recipe.findOneAndUpdate({ _id: recipeId, userId }, buildRecipeUpdate(data), { new: true });
+  const recipe = await updateOwned(prisma.recipe, { id: recipeId, userId }, withIngredientIds(buildRecipeUpdate(data)));
   if (!recipe) throw new Error('Recipe not found');
   return recipe;
 };
 
 export const deleteRecipe = async (userId: string, recipeId: string) => {
-  const recipe = await Recipe.findOneAndDelete({ _id: recipeId, userId });
+  const recipe = await deleteOwned(prisma.recipe, { id: recipeId, userId });
   if (!recipe) throw new Error('Recipe not found');
   return recipe;
 };

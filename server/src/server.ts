@@ -1,12 +1,11 @@
 import express, { Request, Response } from 'express';
-import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
-import mongoSanitize from 'express-mongo-sanitize';
-import { connectDB } from './config/db';
+import { queryGuard } from './middleware/queryGuard';
+import { connectDB, isDbUp } from './config/db';
 import { assertSecretsConfigured } from './config/secrets';
 import { apiRateLimitMax } from './middleware/globalRateLimit';
 import { isInternalRequest } from './middleware/internalAuth';
@@ -18,20 +17,20 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// 3. Validate secrets, then connect to MongoDB
+// 3. Validate secrets, then connect to PostgreSQL
 assertSecretsConfigured();
 connectDB();
 
 // 4. Middlewares
 app.use(helmet());
 app.use(compression());
-app.use(mongoSanitize());
+app.use(queryGuard);
 
 // Public health check: mounted before the rate limiter and auth so probes are never blocked.
-app.get('/api/v1/health', (req: Request, res: Response) => {
+app.get('/api/v1/health', async (req: Request, res: Response) => {
   res.json({
     success: true,
-    data: { status: 'ok', db: mongoose.connection.readyState === 1 ? 'up' : 'down' }
+    data: { status: 'ok', db: (await isDbUp()) ? 'up' : 'down' }
   });
 });
 

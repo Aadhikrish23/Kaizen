@@ -13,7 +13,7 @@ const OTHER = '64b000000000000000000001';
 test('recipe fallback filter is always scoped to the caller and never built without a user', () => {
   const f: any = ownRecipeFallbackFilter('me', 'pie');
   assert.equal(f.userId, 'me');
-  assert.ok(f.name instanceof RegExp);
+    assert.deepEqual(f.name, { contains: 'pie', mode: 'insensitive' });
   assert.ok(!JSON.stringify(f).includes(OTHER));
   assert.equal(ownRecipeFallbackFilter(undefined, 'pie'), null);
   assert.equal(ownRecipeFallbackFilter('', 'pie'), null);
@@ -24,23 +24,21 @@ test('recipe fallback filter is always scoped to the caller and never built with
 });
 
 test('queries are matched literally: regex operators cannot widen the match, and length is capped', () => {
-  assert.equal(literalMatcher('.*')!.test('chicken soup'), false);
-  assert.ok(literalMatcher('.*')!.test('a.*b'));
-  assert.equal(literalMatcher('^c')!.test('chicken'), false);
-  assert.equal(literalMatcher('(a+)+$')!.test('aaaa'), false);
-  assert.ok(literalMatcher('Chicken')!.test('grilled chicken'));
+    // the matcher is the literal text; it is searched as a substring (never a pattern), see likeMatch.test.ts
+  assert.equal(literalMatcher('.*'), '.*');
+  assert.equal(literalMatcher('  Chicken '), 'Chicken');
   const long = literalMatcher('a'.repeat(500))!;
-  assert.equal(long.source.length, MAX_QUERY_LENGTH);
+  assert.equal(long.length, MAX_QUERY_LENGTH);
   assert.equal(literalMatcher(undefined), null);
 });
 
 test('local food filter: global foods plus the caller\'s own custom foods only, requires a user', () => {
   const f: any = localFoodFilter('me', 'oats');
-  assert.deepEqual(f.$and[0], { $or: [{ isCustom: false }, { userId: 'me', isCustom: true }] });
-  assert.equal(f.$and[1].$or.length, 2);
+    assert.deepEqual(f.AND[0], { OR: [{ isCustom: false }, { userId: 'me', isCustom: true }] });
+  assert.equal(f.AND[1].OR.length, 2);
   assert.ok(!JSON.stringify(f).includes(OTHER));
   assert.equal(localFoodFilter(undefined, 'oats'), null); // the old code returned everyone's foods without a user
-  assert.equal(localFoodFilter('me', '.*')!.$and[1].$or[0].name.test('oats'), false);
+    assert.deepEqual(localFoodFilter('me', '.*')!.AND[1].OR[0].name, { contains: '.*', mode: 'insensitive' });
 });
 
 test('external search query validation: plain strings, bounded', () => {

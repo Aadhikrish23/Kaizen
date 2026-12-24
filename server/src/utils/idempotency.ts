@@ -3,7 +3,7 @@
  * it (after a flaky network or an offline queue flush) returns the document created the first time instead of a
  * duplicate. A unique partial index on (userId, clientRequestId) backs this up against concurrent replays.
  */
-export const isDuplicateKeyError = (err: unknown): boolean => (err as { code?: number } | null)?.code === 11000;
+export const isDuplicateKeyError = (err: unknown): boolean => (err as { code?: string } | null)?.code === 'P2002';
 
 export const clientRequestIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -35,8 +35,4 @@ export const createIdempotent = async <T>(
   }
 };
 
-/** Mongoose index definition shared by the models that accept a clientRequestId. */
-export const clientRequestIdIndex = [
-  { userId: 1, clientRequestId: 1 },
-  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } },
-] as const;
+/* The (user_id, client_request_id) unique constraint lives in the Prisma schema; PostgreSQL allows many NULLs, so rows without a key never clash. */

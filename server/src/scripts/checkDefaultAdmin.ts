@@ -4,18 +4,16 @@
  *   node dist/scripts/checkDefaultAdmin.js (production image)
  * Exit code 0 = none found, 3 = found (act on it, see docs/admin.md). Writes nothing and prints no secrets.
  */
-import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import User from '../features/auth/User';
+import { prisma } from '../config/prisma';
 import { defaultAdminWarning, LEGACY_DEFAULT_ADMIN_EMAIL } from '../features/admin/admin.logic';
 
 dotenv.config();
 
 const main = async () => {
-  await mongoose.connect(process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/kaizen_db');
-  const users = await User.find({ email: LEGACY_DEFAULT_ADMIN_EMAIL }).select('email role isActive').lean();
+    const users = await prisma.user.findMany({ where: { email: LEGACY_DEFAULT_ADMIN_EMAIL }, select: { email: true, role: true, isActive: true } });
   const warning = defaultAdminWarning(users as any);
-  await mongoose.disconnect();
+    await prisma.$disconnect();
   if (warning) {
     console.error(warning);
     process.exit(3);

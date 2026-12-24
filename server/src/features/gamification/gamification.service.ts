@@ -1,8 +1,6 @@
-import mongoose from 'mongoose';
-import UserProgress from './UserProgress';
-import XpEvent from './XpEvent';
-import User from '../auth/User';
-import WaterLog from '../water/WaterLog';
+import { prisma, isUniqueViolation } from '../../config/prisma';
+import { toDoc } from '../../utils/doc';
+
 import { addDaysTz, todayInTz } from '../../utils/dates';
 import { getUserTimezone } from '../../utils/userTimezone';
 import {
@@ -10,7 +8,7 @@ import {
   levelForXp, levelProgress, newlyUnlocked, ProgressStats,
 } from './gamification.logic';
 
-const isDuplicateKey = (err: any) => err?.code === 11000;
+const isDuplicateKey = (err: any) => isUniqueViolation(err);
 
 interface Ledger {
   xp: number;
@@ -20,15 +18,15 @@ interface Ledger {
 
 /** Everything progress is derived from: one pass over the user's XP ledger. */
 const readLedger = async (userId: any): Promise<Ledger> => {
-  const uid = new mongoose.Types.ObjectId(String(userId));
-  const [rows, dates]: [Array<{ _id: string; n: number; xp: number }>, string[]] = await Promise.all([
-    XpEvent.aggregate([{ $match: { userId: uid } }, { $group: { _id: '$type', n: { $sum: 1 }, xp: { $sum: '$xp' } } }]),
-    XpEvent.distinct('date', { userId: uid }),
+    const uid = String(userId);
+  const [rows, dateRows] = await Promise.all([
+    prisma.xpEvent.groupBy({ by: ['type'], where: { userId: uid }, _count: { _all: true }, _sum: { xp: true } }),
+    prisma.xpEvent.findMany({ where: { userId: uid }, distinct: ['date'], select: { date: true } }),
   ]);
   return {
-    xp: rows.reduce((s, r) => s + r.xp, 0),
-    counts: Object.fromEntries(rows.map((r) => [r._id, r.n])),
-    dates,
+    xp: rows.reduce((s, r) => s + (r._sum.xp ?? 0), 0),
+    counts: Object.fromEntries(rows.map((r) => [r.type, r._count._all])),
+    dates: dateRows.map((r) => r.date),
   };
 };
 
@@ -54,17 +52,19 @@ export const recomputeProgress = async (userId: string) => {
 
   // No $setOnInsert on the unique key: with an equality filter on it the server can retry a racing upsert itself;
   // we also retry once on E11000 for drivers/servers that do not.
-  const progress = await retryOnceOnDuplicate(
-    () => UserProgress.findOneAndUpdate({ userId }, { $set: { xp: ledger.xp, level, ...streak } }, { upsert: true, new: true }),
+    const progress = await retryOnceOnDuplicate(
+    () => prisma.userProgress.upsert({ where: { userId }, create: { userId, xp: ledger.xp, level, ...streak }, update: { xp: ledger.xp, level, ...streak } }),
     isDuplicateKey
   );
 
-  const fresh = newlyUnlocked(statsFrom(ledger, streak.longestStreak, level), progress.achievements.map((a) => a.key));
+  const fresh = newlyUnlocked(statsFrom(ledger, streak.longestStreak, level), (progress.achievements as Array<{ key: string }>).map((a) => a.key));
   if (fresh.length) {
-    await UserProgress.updateOne(
-      { userId, 'achievements.key': { $nin: fresh } },
-      { $push: { achievements: { $each: fresh.map((key) => ({ key, unlockedAt: new Date() })) } } }
-    );
+        // One atomic statement: append only if none of these keys is already there (a concurrent recompute cannot double-unlock)
+    const entries = JSON.stringify(fresh.map((key) => ({ key, unlockedAt: new Date().toISOString() })));
+    await prisma.$executeRaw`
+      UPDATE kaizen.user_progress SET achievements = achievements || ${entries}::jsonb
+      WHERE user_id = ${userId}
+        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(achievements) a WHERE a->>'key' = ANY(${fresh}::text[]))`;
   }
   return { ledger, streak, level };
 };
@@ -81,7 +81,7 @@ export const awardActivity = async (userId: string, type: ActivityType, date: st
   let granted = false;
   for (const dedupeKey of dedupeKeys(type, date)) {
     try {
-      await XpEvent.create({ userId, type, date, dedupeKey, xp: XP_VALUES[type], refId });
+      await prisma.xpEvent.create({ data: { userId, type, date, dedupeKey, xp: XP_VALUES[type], refId } });
       granted = true;
       break;
     } catch (err) {
@@ -105,7 +105,7 @@ export const recordActivity = (userId: unknown, type: ActivityType, date: string
     void (async () => {
       if (type === 'water_goal') {
         // Only reaching the daily goal is rewarded
-        const [logs, user] = await Promise.all([WaterLog.find({ userId: id, date }).lean(), User.findById(id).select('waterDailyTargetMl').lean()]);
+        const [logs, user] = await Promise.all([prisma.waterLog.findMany({ where: { userId: id, date } }), prisma.user.findUnique({ where: { id }, select: { waterDailyTargetMl: true } })]);
         const total = logs.reduce((s: number, l: any) => s + (l.amount || 0), 0);
         const goal = (user as any)?.waterDailyTargetMl || 2500;
         if (total < goal) return;
@@ -122,11 +122,11 @@ export const getGamification = async (userId: string) => {
   const today = todayInTz(tz);
 
   const ledger = await readLedger(userId);
-  let progress = await UserProgress.findOne({ userId }).lean();
+  let progress = toDoc(await prisma.userProgress.findUnique({ where: { userId } }), ['lastActiveDate']);
   // Self-heal: if progress is missing or out of sync with the ledger (e.g. a failed write), rebuild it from the ledger
   if (ledger.xp > 0 && (!progress || progress.xp !== ledger.xp)) {
     await recomputeProgress(userId);
-    progress = await UserProgress.findOne({ userId }).lean();
+    progress = toDoc(await prisma.userProgress.findUnique({ where: { userId } }), ['lastActiveDate']);
   }
   const base = progress ?? { xp: 0, level: 1, currentStreak: 0, longestStreak: 0, lastActiveDate: null, achievements: [] as any[] };
 
