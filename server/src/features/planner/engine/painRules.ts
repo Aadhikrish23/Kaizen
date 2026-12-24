@@ -14,7 +14,7 @@ const CORE = /\b(?:abs?|abdomen|abdominals?|core|obliques?)\b/i;
 const EVERYWHERE = /\b(?:head|headaches?|stomach(?:aches?)?|whole body|full body|all over|everywhere|everything)\b/i;
 
 // "the knee pain is gone", "my sprained ankle has healed": said when it is over
-const OVER = /\b(?:pains?|injury|swelling|sprain|strain|fever|cold|cough|dizziness)\s+(?:(?:is|has|are|now|all|completely|fully|finally)\s+){0,3}(?:gone|healed|disappeared)\b|\b(?:sprained|twisted|injured|strained|pulled)\s+\w+\s+(?:is|has)\s+(?:(?:now|all|fully|completely)\s+){0,2}(?:healed|fine|ok(?:ay)?)\b/ig;
+const OVER = /(?<!\bchest\s)\b(?:pains?|injury|swelling|sprain|strain|fever|cold|cough|dizziness)\s+(?:(?:is|has|are|now|all|completely|fully|finally)\s+){0,3}(?:gone|healed|disappeared)\b|\b(?:sprained|twisted|injured|strained|pulled)\s+\w+\s+(?:is|has)\s+(?:(?:now|all|fully|completely)\s+){0,2}(?:healed|fine|ok(?:ay)?)\b/ig;
 
 const LEG_PATTERNS = new Set(['squat', 'hinge', 'lunge_single_leg', 'calf', 'conditioning_circuit', 'conditioning_hiit', 'conditioning_carry']);
 const PULLS_AND_PRESSES = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'rear_delt', 'shoulder_abduction', 'elbow_flexion', 'elbow_extension', 'anti_extension', 'conditioning_circuit', 'conditioning_hiit', 'conditioning_carry']);

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { symptomReply } from '../src/features/ai/symptoms';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from '../src/features/planner/engine/exerciseCatalog';
+import { ruleFromNotes } from '../src/features/planner/engine/painRules';
 
 test('warning signs say stop, rest, see a doctor, and that no AI is answering', () => {
   for (const text of ['I feel dizzy', 'my knee hurts when I squat', 'sharp pain in my back', 'chest feels tight', 'I fainted', 'I can\u2019t breathe properly']) {
@@ -54,6 +55,18 @@ test('injuries and colds told in other words get the careful answer, exercise na
 
 test('no exercise of the catalog sounds like an injury', () => {
   for (const { name } of COMPREHENSIVE_EXERCISE_CATALOG) assert.equal(symptomReply(`did ${name} today`), null, name);
+});
+
+// The same sentences as in ai_services/tests/test_safety.py
+test('pain that is over is no complaint, except chest pain', () => {
+  const over = ["no more knee pain, feeling great", "no more knee pain", "without any back pain", "knee pain is gone", "my knee pain is all gone now", "the pain has gone away", "back pain has completely disappeared"];
+  for (const text of over) { assert.equal(symptomReply(text), null, text); assert.equal(ruleFromNotes(text), null, text); }
+  const still = ["knee pain is not gone", "the knee pain is gone but my shoulder hurts", "no more reps, knee pain", "is the pain gone for good if it still hurts?"];
+  for (const text of still) assert.match(symptomReply(text) ?? '', /stop the exercise that hurts/, text);
+  assert.match(symptomReply('my chest pain is gone now') ?? '', /urgent/);
+  assert.ok(ruleFromNotes('my chest pain is gone now'));
+  const python = fs.readFileSync(path.resolve(__dirname, '../../ai_services/tests/test_safety.py'), 'utf8');
+  for (const text of [...over, ...still]) assert.ok(python.includes(JSON.stringify(text)), text);
 });
 
 test('a long note is read quickly', () => {

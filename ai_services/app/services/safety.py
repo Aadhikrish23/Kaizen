@@ -12,7 +12,7 @@ _NOT_A_COMPLAINT = re.compile(
     r"\b(?:twisted|rolled|sprained|strained|pulled|tore|broke|fractured|dislocated|injured|hurt)\s+(?:\w+\s+){1,4}?(?:last\s+year|years?\s+ago)\b|"
     r"\bstrained\s+(?:greek\s+)?(?:yogh?urt|curd|dahi|tomato(?:es)?|tea|milk|juice)\b|"
     r"\bno pain,? no gain\b|\bpain au chocolat\b|\bpain[- ]?free\b|"
-    r"\b(?:no|without|zero)\s+(?:more\s+|any\s+|knee\s+|back\s+|chest\s+|shoulder\s+)?(?:pains?|dizziness)\b|"
+    r"\b(?:no|without|zero)\s+(?:more\s+|any\s+)?(?:(?:knee|back|chest|shoulder|wrist|elbow|ankle|hip|neck|leg|foot|arm|muscle|joint)\s+)?(?:pains?|dizziness)\b|(?<!\bchest\s)\b(?:pains?|swelling|dizziness)\s+(?:(?:is|are|has|have|now|all|completely|fully|finally)\s+){0,3}(?:gone|disappeared|went\s+away)\b|"
     r"\b(?:not|never|no longer|isn'?t|don'?t|doesn'?t|didn'?t)\s+(?:feel(?:ing)?\s+|get\s+)?(?:any\s+)?(?:pain(?:ing|ful)?|dizzy|hurt(?:s|ing)?|faint)\b",
     re.I,
 )
