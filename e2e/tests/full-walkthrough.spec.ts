@@ -31,7 +31,7 @@ test.describe('Kaizen Full Feature Verification', () => {
     // --- 2. ONBOARDING WIZARD ---
     console.log('[2/9] Navigating through 5-Step Onboarding...');
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
-    await expect(page.locator('text=About you')).toBeVisible();
+    await expect(page.locator('text=The basics')).toBeVisible();
 
     // Step 1: Personal
     await page.fill('input[placeholder="Your name"]', 'Kaizen Tester');

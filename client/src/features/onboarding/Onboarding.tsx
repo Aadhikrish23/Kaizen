@@ -255,7 +255,7 @@ export const Onboarding: React.FC = () => {
           {/* Step 1 — Personal */}
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-sm font-mono uppercase tracking-wider text-emerald-400 font-semibold">About you</h2>
+              <h2 className="text-sm font-mono uppercase tracking-wider text-emerald-400 font-semibold">The basics</h2>
               <Input
                 label="Full Name"
                 type="text"
