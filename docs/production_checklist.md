@@ -12,19 +12,19 @@ named here; nothing below has been verified on a real production environment.
 | Generate strong, distinct `JWT_SECRET` / `JWT_REFRESH_SECRET` | Operator | `openssl rand -hex 32`; compose also refuses to start without them |
 | Refresh tokens hashed at rest, single use, rotation atomic | Done in code | SHA-256 hash, a single `DELETE ... RETURNING`; concurrency covered by the integration tests, replay check in the smoke script (both run in CI against PostgreSQL) |
 | Cookies: `httpOnly`, `SameSite=Strict`, `Secure` in production | Done in code | requires HTTPS to work in production |
-| Always set `NODE_ENV=production` outside compose | Operator | an unset `NODE_ENV` is treated as development: insecure fallback JWT secrets (public in the source), non-`Secure` cookie, 5000 rate limit. Compose sets it for the server |
+| Always set `NODE_ENV=production` outside compose | Operator | an unset `NODE_ENV` starts with secrets made up at that start, a non-`Secure` cookie and a 5000 rate limit. Compose and the server image set it |
 | Serve everything over HTTPS (TLS termination) | Operator | no TLS proxy in compose; add HSTS at the proxy |
 | `CORS_ORIGIN` set to the real client origin | Operator | single exact origin |
 | Request validation (zod) and strict whitelists on write bodies | Done in code | profile, routines, recipes, measurements and creates; mass-assignment audit done; ownership checks covered by unit tests and smoke |
 | Per-user data scoping on every query | Done in code | audited in the recipe-privacy PR (table in PR #19); no automated guard against new unscoped queries |
-| Rate limiting (global, AI, reminders, admin) | Done in code | global limit is per IP; admin limit per admin (`ADMIN_RATE_LIMIT_PER_15MIN`, default 300) |
-| Express `trust proxy` for deployments behind a reverse proxy | **Open** | not set; behind a proxy all users share one IP bucket. Needs a configurable setting before putting the API behind a proxy |
+| Rate limiting (global, AI, reminders, admin) | Done in code | global limit is per IP, with a separate budget per signed-in user (`USER_RATE_LIMIT_MAX`, default 1500); failed sign-ins are limited per account; admin limit per admin (`ADMIN_RATE_LIMIT_PER_15MIN`, default 300) |
+| Express `trust proxy` for deployments behind a reverse proxy | Operator | set `TRUST_PROXY` to the number of proxies (usually `1`); without it all users behind a proxy share one IP bucket |
 | Security headers | Done in code | API: `helmet` defaults. Client image (nginx): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` (checked by the CI docker job). No CSP anywhere (not tested; could break the app); HSTS belongs on the TLS proxy |
 | Secrets in `.env` only, never committed | Operator | `.env.example` documents names only |
 | Dependency audit (`npm audit`, `pip audit`) | Operator | not part of CI |
 | Admin accounts | Done in code | no API can grant admin; operators run `node dist/scripts/makeAdmin.js <email>` (the `npm run make-admin` form needs ts-node, which the production image does not have). Admin routes: authenticated, role-checked, rate limited, audited; the last active admin cannot be demoted or deactivated (small race between two admins acting at the same instant, no transaction) |
 | **Upgrade: legacy default admin** | Operator | older `migrateData.ts` created `admin@kaizen.com` with a publicly known password. Run `node dist/scripts/checkDefaultAdmin.js` (exit 3 = found; the server also logs a `[Kaizen SECURITY]` line at startup). Delete or demote and deactivate that account and delete its refresh tokens **before enabling the admin panel**. See `docs/admin.md` |
-| Password reset | **Open** | forgot-password is a mock that logs a link; there is no email delivery |
+| Password reset | **Open** | no email delivery; the app says so. Signed-in people can change their password, and an operator can set one with `node dist/scripts/resetPassword.js <email>` |
 | Email verification, 2FA, account lockout | **Open** | not implemented |
 
 ## Data

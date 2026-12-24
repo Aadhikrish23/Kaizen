@@ -1,3 +1,4 @@
+import { COMPREHENSIVE_EXERCISE_CATALOG } from '../planner/engine/exerciseCatalog';
 import { prisma, isUniqueViolation } from '../../config/prisma';
 import { toDoc } from '../../utils/doc';
 import { AppError } from '../../middleware/errorHandler';
@@ -130,10 +131,27 @@ export const repairDayNames = (schedule: IPlannedDay[]): IPlannedDay[] =>
     return right && d.dayName !== right && DAY_NAMES.includes(d.dayName) ? { ...d, dayName: right } : d;
   });
 
+const HOW_TO = new Map(
+  COMPREHENSIVE_EXERCISE_CATALOG.filter((e) => e.equipment === 'bodyweight').map((e) => [e.name.toLowerCase(), [e.instructions, ...e.formTips]])
+);
+
+/** Bodyweight exercises of a generated plan always show the current how-to of the catalog: first what to do, then what to watch. */
+export const withCurrentSteps = (schedule: IPlannedDay[]): IPlannedDay[] =>
+  schedule.map((d) => ({
+    ...d,
+    exercises: (d.exercises ?? []).map((e) => {
+      const steps = HOW_TO.get(String(e.exerciseName).toLowerCase());
+      return steps ? { ...e, formTips: [...steps] } : e;
+    }),
+  }));
+
 /** The user's plan as a plain mutable document (or null). Change it in place, then call savePlan. */
 export const loadPlan = async (userId: string): Promise<IUserWorkoutPlan | null> => {
   const plan: IUserWorkoutPlan | null = toDoc(await prisma.userWorkoutPlan.findUnique({ where: { userId } }), PLAN_NULLS);
-  if (plan && Array.isArray(plan.schedule)) plan.schedule = repairDayNames(plan.schedule);
+  if (plan && Array.isArray(plan.schedule)) {
+    plan.schedule = repairDayNames(plan.schedule);
+    if (!plan.isCustomPlan) plan.schedule = withCurrentSteps(plan.schedule);
+  }
   return plan;
 };
 
