@@ -99,6 +99,8 @@ export interface GoalProgress {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+const NO_WEIGHT_LOSS = 'Kaizen does not plan weight loss while you are underweight or under 18. Please choose another goal and target in your profile.';
+
 export const computeGoalProgress = (i: GoalProgressInput): GoalProgress => {
   const blank: GoalProgress = {
     status: 'no_target', message: '', startWeightKg: null, currentWeightKg: null, targetWeightKg: i.targetWeightKg ?? null,
@@ -125,9 +127,13 @@ export const computeGoalProgress = (i: GoalProgressInput): GoalProgress => {
     ...blank, startWeightKg: round1(start), currentWeightKg: round1(current), remainingKg: round1(reached ? 0 : remaining), percentComplete: percent,
     warning: reached ? null : goalWarning({ currentWeightKg: current, targetWeightKg: target, targetDate: i.targetDate, today: i.today, heightCm: i.heightCm }),
   };
+  if (direction < 0 && i.mayLoseWeight === false && (reached || target < current)) {
+    // No "reached" and no share done either: for someone underweight, having lost that much is nothing to celebrate
+    return { ...base, status: 'not_enough_data', remainingKg: null, percentComplete: null, warning: null, message: NO_WEIGHT_LOSS };
+  }
   if (reached) return { ...base, status: 'reached', message: 'You have reached your target weight.', onTrack: true };
   if (target < current && i.mayLoseWeight === false) {
-    return { ...base, status: 'not_enough_data', warning: null, message: 'Kaizen does not plan weight loss while you are underweight or under 18. Please choose another target in your profile.' };
+    return { ...base, status: 'not_enough_data', warning: null, message: NO_WEIGHT_LOSS };
   }
 
   // Required pace to hit the target date
@@ -143,6 +149,13 @@ export const computeGoalProgress = (i: GoalProgressInput): GoalProgress => {
   const last = considered[considered.length - 1];
   const span = first && last ? daysBetween(first.date, last.date) : 0;
   if (considered.length < 2 || span < MIN_PACE_SPAN_DAYS) {
+    if (i.goalSetDate && considered.length < all.length) {
+      const next = first ? `weigh in on ${addDaysTz(first.date, MIN_PACE_SPAN_DAYS)} or later` : `weigh in now, and again at least ${MIN_PACE_SPAN_DAYS} days later`;
+      return {
+        ...base, status: 'not_enough_data', requiredWeeklyChangeKg: required,
+        message: `Your pace is counted since you set this goal (${i.goalSetDate}); earlier weigh-ins are not part of it. To see it, ${next}.`,
+      };
+    }
     return {
       ...base, status: 'not_enough_data', requiredWeeklyChangeKg: required,
       message: 'Not enough data to estimate your pace: needs at least 2 weigh-ins at least 7 days apart.',

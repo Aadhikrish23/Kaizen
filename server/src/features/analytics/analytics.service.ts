@@ -1,13 +1,14 @@
 import { todayInTz, addDaysTz, dateRange } from '../../utils/dates';
 import { prisma } from '../../config/prisma';
-import { isPerformedWorkout } from '../reports/aggregate';
+import { isPerformedWorkout, averageOfLoggedDays } from '../reports/aggregate';
+import { round1 } from '../../utils/numbers';
 import { summarizePerformed } from '../workouts/workout.volume';
 import { buildExerciseProgress } from './exerciseProgress';
 
 export const getAnalyticsDashboard = async (userId: string, days: number = 30, timezone?: string) => {
   // Buckets are calendar days in the user's timezone (see docs/timezone.md).
   const endDateStr = todayInTz(timezone);
-  const startDateStr = addDaysTz(endDateStr, -days);
+  const startDateStr = addDaysTz(endDateStr, -(days - 1)); // today included, the same window as the reports
 
   // Fetch all logs in the date range
   const [waterLogs, meals, weightLogs, workoutLogs] = await Promise.all([
@@ -68,23 +69,19 @@ export const getAnalyticsDashboard = async (userId: string, days: number = 30, t
     day.workoutSeconds += done.seconds;
   });
 
+  for (const day of Object.values(dateMap)) for (const key of ['calories', 'protein', 'carbs', 'fat', 'waterAmount', 'workoutVolume']) day[key] = round1(day[key]);
   const dailyStats = Object.values(dateMap).sort((a: any, b: any) => a.date.localeCompare(b.date));
 
-  // Averages
-  const activeCalorieDays = dailyStats.filter(d => d.calories > 0);
-  const avgCalories = activeCalorieDays.length > 0 
-    ? Math.round(activeCalorieDays.reduce((sum, d) => sum + d.calories, 0) / activeCalorieDays.length) 
-    : 0;
-    
-  const activeProteinDays = dailyStats.filter(d => d.protein > 0);
-  const avgProtein = activeProteinDays.length > 0 
-    ? Math.round(activeProteinDays.reduce((sum, d) => sum + d.protein, 0) / activeProteinDays.length) 
-    : 0;
+  // Averages over the days on which that value was logged (a day without a log is "no data", never zero)
+  const calories = averageOfLoggedDays(dailyStats.map((d) => d.calories));
+  const protein = averageOfLoggedDays(dailyStats.map((d) => d.protein));
 
   return {
     timeRange: `${days} days`,
-    avgCalories,
-    avgProtein,
+    avgCalories: calories.average ?? 0,
+    calorieDays: calories.days,
+    avgProtein: protein.average ?? 0,
+    proteinDays: protein.days,
     totalWorkouts: workoutLogs.filter((w) => isPerformedWorkout(w as any)).length, // a plan that was only loaded is not a workout
     exerciseProgress: buildExerciseProgress(workoutLogs),
     dailyStats

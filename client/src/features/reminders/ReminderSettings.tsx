@@ -95,14 +95,14 @@ export const ReminderSettings: React.FC = () => {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-mono text-kaizen-subtle mr-1">Days (none = every day):</span>
+                  <span className="text-xs font-mono text-kaizen-subtle mr-1">Days (none = every day):</span>
                   {DAY_LABELS.map((label, d) => (
                     <button
                       key={label}
                       type="button"
                       onClick={() => toggleDay(r, d)}
                       aria-pressed={(r.days ?? []).includes(d)}
-                      className={`px-1.5 py-0.5 rounded text-[11px] border ${(r.days ?? []).includes(d) ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'border-kaizen-border text-kaizen-muted'}`}
+                      className={`px-1.5 py-0.5 rounded text-xs border ${(r.days ?? []).includes(d) ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'border-kaizen-border text-kaizen-muted'}`}
                     >
                       {label}
                     </button>
@@ -132,9 +132,9 @@ export const ReminderSettings: React.FC = () => {
             <input type="checkbox" checked={notifOn} disabled={!browserNotificationsSupported()} onChange={(e) => handleNotifToggle(e.target.checked)} />
             Browser notifications (optional)
           </label>
-          <p className="text-[11px] text-kaizen-subtle">Your browser will ask for permission when you turn this on. Reminders appear in the app either way.</p>
-          {!browserNotificationsSupported() && <p className="text-[11px] font-mono text-amber-300">Not supported in this browser.</p>}
-          {notifNote && <p className="text-[11px] font-mono text-amber-300">{notifNote}</p>}
+          <p className="text-xs text-kaizen-subtle">Your browser will ask for permission when you turn this on. Reminders appear in the app either way.</p>
+          {!browserNotificationsSupported() && <p className="text-xs font-mono text-amber-300">Not supported in this browser.</p>}
+          {notifNote && <p className="text-xs font-mono text-amber-300">{notifNote}</p>}
         </div>
 
         <div className="flex items-center gap-3">

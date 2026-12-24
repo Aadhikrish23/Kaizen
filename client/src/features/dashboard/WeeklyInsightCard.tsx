@@ -18,7 +18,7 @@ export const WeeklyInsightCard: React.FC = () => {
           {data.highlights.length > 0 && (
             <ul className="space-y-1">
               {data.highlights.map((h) => (
-                <li key={h} className="text-[11px] font-mono text-kaizen-subtle">- {h}</li>
+                <li key={h} className="text-xs font-mono text-kaizen-subtle">- {h}</li>
               ))}
             </ul>
           )}

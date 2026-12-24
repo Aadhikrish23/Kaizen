@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { useParseFood } from '../../services/aiService';
 import { useAddMealLog } from '../../services/mealService';
 import { mealTypeAt } from '../../utils/clockTime';
-import { amountUnitLabel, FoodLike, scaleFood } from '../../utils/nutrition';
+import { amountUnitLabel, FoodLike, round1, scaleFood } from '../../utils/nutrition';
 
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -139,7 +139,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
 
       {rows.length > 0 && (
         <div className="mt-4 space-y-3">
-          <p className="text-[11px] font-mono text-kaizen-subtle">
+          <p className="text-xs font-mono text-kaizen-subtle">
             {parser === 'ai' ? 'Parsed by AI.' : 'Parsed by the basic parser (AI unavailable).'} Nutrition comes from the food database;
             items without a match need values from you.
           </p>
@@ -184,7 +184,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <p className="text-[11px] font-mono text-amber-300">No database match: enter the nutrition yourself.</p>
+                    <p className="text-xs font-mono text-amber-300">No database match: enter the nutrition yourself.</p>
                     <div className="grid grid-cols-4 gap-2">
                       {(['calories', 'protein', 'carbs', 'fat'] as const).map((k) => (
                         <input
@@ -203,8 +203,8 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
                   </div>
                 )}
 
-                <p className="text-[11px] font-mono text-kaizen-subtle">
-                  {m ? `${m.calories} kcal | P ${m.protein} g | C ${m.carbs} g | F ${m.fat} g` : r.food ? 'Enter an amount to see nutrition.' : 'Calories required.'}
+                <p className="text-xs font-mono text-kaizen-subtle">
+                  {m ? `${round1(m.calories)} kcal | P ${round1(m.protein)} g | C ${round1(m.carbs)} g | F ${round1(m.fat)} g` : r.food ? 'Enter an amount to see nutrition.' : 'Calories required.'}
                 </p>
               </div>
             );

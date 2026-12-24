@@ -31,7 +31,7 @@ test('averages cover only days that have data (missing days are not zeros)', () 
   assert.equal(a.avgProteinG, 125);
   assert.equal(a.avgWaterMl, 2500);
   assert.equal(a.avgSleepHours, 7.5);
-  assert.deepEqual(a.loggedDays, { nutrition: 2, water: 1, sleep: 2, weight: 0, workouts: 0 });
+  assert.deepEqual(a.loggedDays, { nutrition: 2, protein: 2, water: 1, sleep: 2, weight: 0, workouts: 0 });
   assert.equal(a.daysWithData, 3);
 });
 

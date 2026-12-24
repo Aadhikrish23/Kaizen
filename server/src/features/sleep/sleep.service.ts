@@ -32,6 +32,7 @@ export const calculateDurationFromTimes = (bedtime: string, wakeTime: string): n
 
 /**
  * Calculates recovery score (0 - 100) based on sleep duration and subjective quality (1-5).
+ * A night that was not rated (quality 0) is judged by its duration alone.
  */
 export const calculateRecoveryScore = (durationMinutes: number, quality: number): number => {
   // Duration score (max 60 points) - 7 to 9 hours is optimal (420 to 540 min)
@@ -46,7 +47,8 @@ export const calculateRecoveryScore = (durationMinutes: number, quality: number)
   }
 
   // Quality score (max 40 points)
-  const safeQuality = Math.min(Math.max(quality || 3, 1), 5);
+  if (!(quality > 0)) return Math.min(100, Math.round((durationScore / 60) * 100));
+  const safeQuality = Math.min(Math.max(quality, 1), 5);
   const qualityScore = Math.round((safeQuality / 5) * 40);
 
   return Math.min(100, Math.max(0, durationScore + qualityScore));
@@ -107,7 +109,8 @@ export const upsertSleepLog = async (data: UpsertSleepData): Promise<ISleepLog> 
     : calculateDurationFromTimes(data.bedtime, data.wakeTime);
 
   const cyclesCount = Number((duration / 90).toFixed(1));
-  const quality = data.quality || 3;
+  // Not rated stays "not rated" (0); correcting the times of a rated night keeps its rating
+  const quality = data.quality ?? (await prisma.sleepLog.findFirst({ where: { userId: data.userId, date: data.date }, select: { quality: true } }))?.quality ?? 0;
   const recoveryScore = calculateRecoveryScore(duration, quality);
 
   // Auto-estimate stages if not provided

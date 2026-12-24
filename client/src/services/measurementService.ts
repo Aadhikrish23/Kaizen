@@ -4,11 +4,12 @@ import { MeasurementLog } from '../types';
 
 export type MeasurementInput = { date: string } & Partial<Omit<MeasurementLog, '_id' | 'date'>>;
 
-export const useMeasurements = (date: string) => {
+/** Every day with measurements, newest first. */
+export const useMeasurements = () => {
   return useQuery({
-    queryKey: ['measurements', date],
+    queryKey: ['measurements'],
     queryFn: async () => {
-      return api.get<MeasurementLog[]>(`/measurements?date=${date}`);
+      return api.get<MeasurementLog[]>('/measurements');
     }
   });
 };
@@ -20,8 +21,8 @@ export const useUpsertMeasurement = () => {
     mutationFn: async (data: MeasurementInput) => {
       return api.post<MeasurementLog, MeasurementInput>('/measurements', data);
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['measurements', variables.date] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['measurements'] });
     }
   });
 };

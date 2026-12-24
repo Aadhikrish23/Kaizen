@@ -4,10 +4,12 @@ import { Save, RefreshCw, Scale } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
+import { PleaseCheck } from '../../components/ui/PleaseCheck';
+import { listInWords, missingForTargets } from '../../utils/generalTargets';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../api/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { bmiOf, dobProblem, goalWarning, lowestHealthyWeightKg, rangeProblem, UNDERWEIGHT_BMI, weightLossProblem } from '../../utils/bodyChecks';
+import { bmiOf, dobProblem, goalWarning, lowestHealthyWeightKg, rangeProblem, UNDERWEIGHT_BMI, unusualTargets, weightJumpQuestion, weightLossProblem } from '../../utils/bodyChecks';
 import { localDateString } from '../../utils/date';
 import { SecuritySettings } from './SecuritySettings';
 import { QuickWeighInModal } from '../weight/QuickWeighInModal';
@@ -36,6 +38,7 @@ export const ProfileSettings: React.FC = () => {
   const [error, setError] = useState('');
   const [tdee, setTdee] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<string[]>([]);
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState({
@@ -53,8 +56,10 @@ export const ProfileSettings: React.FC = () => {
     waterDailyTargetMl: user?.waterDailyTargetMl ? String(user.waterDailyTargetMl) : '2500',
   });
 
-  const set = (field: string, value: string) =>
+  const set = (field: string, value: string) => {
+    setQuestions([]);
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const computeTdee = async (suggestTargets: boolean) => {
     if (!form.dob || !form.gender || !form.heightCm || !form.currentWeightKg || !form.activityLevel) return;
@@ -97,13 +102,40 @@ export const ProfileSettings: React.FC = () => {
 
   const [weight, height, target] = [Number(form.currentWeightKg), Number(form.heightCm), Number(form.targetWeightKg)];
   const bmi = bmiOf(weight, height);
+  const missing = missingForTargets({ dob: form.dob, gender: form.gender, heightCm: height, currentWeightKg: weight });
   const targetHint = target
     ? goalWarning(weight, target, form.targetDate, localDateString(), height)
     : bmi !== null && bmi < UNDERWEIGHT_BMI && !weightLossProblem(0, 0, form.dob) && !rangeProblem('heightCm', form.heightCm)
       ? `A healthy first target for your height is ${lowestHealthyWeightKg(height)} kg.`
       : '';
 
-  const handleSave = async () => {
+  /** Asked once, only about what is being changed now: allowed values that are usually a typing mistake. */
+  const doubts = (): string[] => {
+    const changed = (field: 'currentWeightKg' | 'targetWeightKg' | 'calorieDailyTarget') => !!form[field] && Number(form[field]) !== user?.[field];
+    const dateChanged = form.targetDate !== (user?.targetDate?.substring(0, 10) ?? '');
+    const targetsChanged = changed('targetWeightKg') || dateChanged || changed('currentWeightKg');
+    const jump = changed('currentWeightKg') && user?.currentWeightKg ? weightJumpQuestion(weight, localDateString(), { weight: user.currentWeightKg }) : '';
+    return [
+      ...(jump ? [jump] : []),
+      ...unusualTargets({
+        currentWeightKg: weight,
+        heightCm: height,
+        targetWeightKg: targetsChanged ? target : 0,
+        targetDate: form.targetDate,
+        calorieDailyTarget: changed('calorieDailyTarget') ? Number(form.calorieDailyTarget) : 0,
+        tdee,
+      }, localDateString()),
+    ];
+  };
+
+  const handleSave = async (confirmed: boolean) => {
+    const open = confirmed ? [] : doubts();
+    setQuestions(open);
+    if (open.length > 0) {
+      setError('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setIsSaving(true);
     setError('');
     setSuccess(false);
@@ -180,12 +212,12 @@ export const ProfileSettings: React.FC = () => {
         <div className="flex items-center gap-2">
           {success && (
             <span className="text-xs font-mono text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-2.5 py-1 rounded border border-emerald-500/20">
-              Profile Calibrated
+              Profile saved
             </span>
           )}
           <Button
             variant="primary"
-            onClick={handleSave}
+            onClick={() => void handleSave(false)}
             disabled={isSaving}
             className="gap-2 font-semibold shadow-glow-emerald"
           >
@@ -198,6 +230,14 @@ export const ProfileSettings: React.FC = () => {
         <div role="alert" className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
           {error}
         </div>
+      )}
+
+      {questions.length > 0 && <PleaseCheck messages={questions} busy={isSaving} onConfirm={() => void handleSave(true)} onChange={() => setQuestions([])} />}
+
+      {missing.length > 0 && (
+        <p role="note" className="p-3.5 bg-sky-500/10 border border-sky-500/30 text-sky-100 text-sm rounded-control">
+          Fill in your {listInWords(missing)}, then choose your activity level and goal below: Kaizen works out calorie and protein targets for you. Until then they are general ones.
+        </p>
       )}
 
       {/* Personal Details */}
@@ -230,7 +270,7 @@ export const ProfileSettings: React.FC = () => {
       {/* Body Composition & Scale Weight */}
       <Card 
         title="Body Composition & Scale Weight"
-        subtitle="Anthropometric dimensions and target scale calibration"
+        subtitle="Your height, your weight now and the weight you want to reach"
         className="card-sheen shadow-subtle"
         action={
           <Button
@@ -257,7 +297,7 @@ export const ProfileSettings: React.FC = () => {
 
           {form.heightCm && form.currentWeightKg && !rangeProblem('heightCm', form.heightCm) && !rangeProblem('currentWeightKg', form.currentWeightKg) && (
             <div className="p-3.5 rounded-control bg-kaizen-bg border border-kaizen-border flex items-center justify-between text-xs">
-              <span className="font-mono text-kaizen-muted">Computed Body Mass Index (BMI):</span>
+              <span className="font-mono text-kaizen-muted">Body mass index (BMI, weight for your height):</span>
               <span className="font-mono font-bold text-white">
                 {(Number(form.currentWeightKg) / Math.pow(Number(form.heightCm) / 100, 2)).toFixed(1)}{' '}
                 <span className="text-kaizen-muted font-normal">
@@ -276,7 +316,7 @@ export const ProfileSettings: React.FC = () => {
       </Card>
 
       {/* Primary Goal */}
-      <Card title="Primary Fitness Directive" subtitle="Determines your surplus or deficit baseline" className="card-sheen shadow-subtle">
+      <Card title="Your main goal" subtitle="Decides whether you eat a little more or a little less than you burn" className="card-sheen shadow-subtle">
         <SelectRow options={GOALS} value={form.goal} field="goal" />
         {form.goal === 'lose_weight' && weightLossProblem(Number(form.currentWeightKg), Number(form.heightCm), form.dob) && (
           <p role="alert" className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">
@@ -299,7 +339,7 @@ export const ProfileSettings: React.FC = () => {
       </Card>
 
       {/* Daily Targets */}
-      <Card title="Daily Nutritional & Hydration Targets" subtitle="Overridable targets synced across dashboard pillars" className="card-sheen shadow-subtle">
+      <Card title="Daily food and water targets" subtitle="Worked out for you when your details are complete. You can change them." className="card-sheen shadow-subtle">
         {notice && <p className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{notice}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Input label="Calorie Target (kcal)" type="number" value={form.calorieDailyTarget} error={rangeProblem('calorieDailyTarget', form.calorieDailyTarget)} onChange={(e) => set('calorieDailyTarget', e.target.value)} />
@@ -313,7 +353,7 @@ export const ProfileSettings: React.FC = () => {
       <SecuritySettings />
 
       <div className="flex items-center justify-end gap-3 pt-2">
-        <Button variant="primary" onClick={handleSave} disabled={isSaving} className="gap-2 px-6 font-semibold shadow-glow-emerald">
+        <Button variant="primary" onClick={() => void handleSave(false)} disabled={isSaving} className="gap-2 px-6 font-semibold shadow-glow-emerald">
           <Save className="w-4 h-4" /> {isSaving ? 'Saving...' : 'Save Profile Changes'}
         </Button>
       </div>

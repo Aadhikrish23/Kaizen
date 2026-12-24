@@ -73,7 +73,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
           ) : (
             groups.filter((g) => g.rows.length > 0).map((g) => (
               <div key={g.key} className="py-1">
-                <p className="px-3 py-1 text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">{g.label}</p>
+                <p className="px-3 py-1 text-xs font-mono uppercase tracking-wider text-kaizen-subtle">{g.label}</p>
                 {g.rows.map((r) => (
                   <button
                     key={r.id}
@@ -82,7 +82,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
                     className="w-full text-left px-3 py-1.5 hover:bg-kaizen-surface-hover"
                   >
                     <span className="text-sm text-kaizen-text block">{r.title}</span>
-                    {r.sub && <span className="text-[11px] font-mono text-kaizen-muted">{r.sub}</span>}
+                    {r.sub && <span className="text-xs font-mono text-kaizen-muted">{r.sub}</span>}
                   </button>
                 ))}
               </div>

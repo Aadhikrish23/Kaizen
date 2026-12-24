@@ -1,3 +1,4 @@
+import { round1 } from '../../utils/numbers';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from '../planner/engine/exerciseCatalog';
 
 const TIMED_NAMES = new Set(COMPREHENSIVE_EXERCISE_CATALOG.filter((e) => e.isTimeBased).map((e) => e.name.toLowerCase()));
@@ -14,7 +15,7 @@ export const computeVolumeKg = (exercises: unknown): number => {
       }
     }
   }
-  return volume;
+  return round1(volume);
 };
 
 export interface PerformedTotals { exercises: number; sets: number; reps: number; seconds: number }

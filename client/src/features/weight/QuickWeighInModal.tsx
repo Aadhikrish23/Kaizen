@@ -1,4 +1,5 @@
-import { rangeProblem } from '../../utils/bodyChecks';
+import { PleaseCheck } from '../../components/ui/PleaseCheck';
+import { nearestWeighIn, rangeProblem, weightJumpQuestion } from '../../utils/bodyChecks';
 import { localDateString } from '../../utils/date';
 import React, { useState, useEffect } from 'react';
 import { useDialog } from '../../components/ui/useDialog';
@@ -33,12 +34,14 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
   const { data: history } = useWeightHistory();
   const existingLog = logsData && !Array.isArray(logsData) && logsData.date === date ? logsData : undefined;
   const [error, setError] = useState('');
+  const [question, setQuestion] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setDate(todayStr);
       setIsSaved(false);
       setError('');
+      setQuestion('');
       if (existingLog) {
         setWeight(existingLog.weight.toString());
         setNotes(existingLog.notes || '');
@@ -65,14 +68,18 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
     setWeight(String(updated));
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (confirmed: boolean) => {
     const problem = date > today ? 'A weigh-in cannot be in the future. Please check the date.' : numWeight ? rangeProblem('currentWeightKg', weight) : 'Please enter your weight';
     if (problem) {
       setError(problem);
       return;
     }
     setError('');
+    const past = (Array.isArray(history) ? history : []).filter((h) => h.date <= today);
+    const before = nearestWeighIn(past, date) ?? (user?.currentWeightKg && past.length === 0 ? { weight: user.currentWeightKg } : null);
+    const doubt = confirmed ? '' : weightJumpQuestion(numWeight, date, before);
+    setQuestion(doubt);
+    if (doubt) return;
 
     try {
       await addWeightLog({
@@ -121,7 +128,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
         </div>
 
         {/* noValidate: the step is for the arrows only, a weight such as 62.85 is fine; the range is checked on saving */}
-        <form onSubmit={handleSave} noValidate className="space-y-5">
+        <form onSubmit={(e) => { e.preventDefault(); void handleSave(false); }} noValidate className="space-y-5">
           {/* Date Selector */}
           <div>
             <label className="block text-xs font-medium text-kaizen-text-secondary mb-1.5 uppercase tracking-wider">
@@ -158,7 +165,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
                 min="20"
                 max="500"
                 value={weight}
-                onChange={e => setWeight(e.target.value)}
+                onChange={e => { setWeight(e.target.value); setQuestion(''); }}
                 placeholder="75.0"
                 required
                 className="text-2xl font-mono text-white bg-kaizen-bg border-kaizen-border h-14 pl-4 pr-12 font-semibold"
@@ -230,8 +237,10 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
 
           {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
 
+          {question && <PleaseCheck messages={[question]} busy={isPending} onConfirm={() => void handleSave(true)} onChange={() => setQuestion('')} />}
+
           {/* Actions */}
-          <div className="flex items-center gap-3 pt-2">
+          <div className={question ? 'hidden' : 'flex items-center gap-3 pt-2'}>
             <Button
               type="button"
               variant="secondary"

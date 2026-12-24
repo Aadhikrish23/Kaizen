@@ -369,3 +369,66 @@ test('a plan day takes at most 30 exercises and the history of a plan stays shor
   assert.deepEqual([plan.schedule[0].exercises.length, plan.dailyAdaptations.length], [29, 30]);
   assert.match(plan.dailyAdaptations[0].reason, /Removed/);
 });
+
+test('a workout note about pain: nothing for that part gets harder, neither the plan nor the weight to suggest', { skip }, async () => {
+  const u = await register('painnote');
+  const SQUAT = 'Dumbbell Goblet Squat', PRESS = 'Dumbbell Floor Press';
+  const day = '2026-03-02';
+  const planned = (exerciseName: string, targetMuscle: string): any => ({ exerciseName, targetMuscle, equipment: 'dumbbell', targetSets: 1, targetReps: 10, suggestedWeightKg: 10, restSeconds: 60 });
+  const plan = newPlan({ userId: u, preferences: planner.DEFAULT_PREFERENCES, dailyAdaptations: [], schedule: [{ dayNumber: 1, dayName: 'Monday', isRestDay: false, title: 'A', focus: '', targetMuscles: [], estimatedDurationMinutes: 30, exercises: [planned(SQUAT, 'legs'), planned(PRESS, 'chest')] }] } as any);
+  await savePlan(plan);
+  await prisma.userInventory.upsert({ where: { userId: u }, create: { userId: u, equipment: [{ type: 'dumbbell', name: 'Dumbbells', id: 'db1', availableWeightsKg: [10, 12, 14] }] as any, confirmed: true, workingWeights: [] }, update: {} });
+  const exercises = [SQUAT, PRESS].map((exerciseName) => ({ exerciseName, targetMuscle: 'x', sets: [{ setNumber: 1, weightKg: 12, reps: 20, rpe: 6, completed: true }] }));
+  await workouts.createOrUpdateWorkout({ userId: u, date: day, splitName: 'A', notes: 'knee pain in the last set', exercises });
+  const weights = (await prisma.userInventory.findUnique({ where: { userId: u } }))!.workingWeights as any[];
+  assert.deepEqual(weights.map((w) => w.exerciseName), [PRESS]);
+  const after = await planner.adaptPlanDaily(u, day, true);
+  const squat = after.schedule.flatMap((d) => d.exercises).find((e) => e.exerciseName === SQUAT)!;
+  assert.deepEqual([squat.suggestedWeightKg, squat.targetReps], [10, 10]);
+  assert.match(after.dailyAdaptations.find((a) => a.exerciseName === SQUAT)!.reason, /noted pain/);
+});
+
+test('sleep saved without a rating is "not rated", a rating is kept until it is changed or taken away', { skip }, async () => {
+  const u = await register('unrated');
+  const night = { date: TODAY, bedtime: '23:00', wakeTime: '07:00', userId: u };
+  const first: any = await sleep.upsertSleepLog(night);
+  assert.deepEqual([first.quality, first.recoveryScore], [0, 100]); // judged by its length alone
+  assert.equal((await sleep.upsertSleepLog({ ...night, quality: 2 })).quality, 2);
+  assert.equal((await sleep.upsertSleepLog({ ...night, bedtime: '22:30' })).quality, 2);
+  assert.equal((await sleep.upsertSleepLog({ ...night, quality: 0 })).quality, 0);
+});
+
+test('Analytics and Reports give the same averages for the same week', { skip }, async () => {
+  const u = await register('sameweek');
+  const plus = (n: number) => new Date(Date.parse(TODAY) + n * 86400000).toISOString().slice(0, 10);
+  const meal = (date: string, calories: number, protein?: number) => meals.createLog({ name: 'x', calories, protein, mealType: 'lunch', time: '01:00 PM', date, userId: u });
+  await meal(TODAY, 852.4, 72.2);
+  await meal(plus(-1), 300.3);
+  await meal(plus(-7), 5000, 500); // the day before the week began
+  const dash: any = await analytics.getAnalyticsDashboard(u, 7, 'UTC');
+  const user = await prisma.user.findUnique({ where: { id: u } });
+  const agg: any = await loadAggregate({ ...user, _id: u }, TODAY, 7);
+  assert.deepEqual([dash.avgProtein, dash.avgCalories, dash.proteinDays, dash.calorieDays], [72, 576, 1, 2]);
+  assert.deepEqual([agg.avgProteinG, agg.avgCalories, agg.loggedDays.protein, agg.loggedDays.nutrition], [72, 576, 1, 2]);
+  assert.equal(dash.dailyStats.length, 7);
+});
+
+test('deleting the only weigh-in takes its value back out of the profile', { skip }, async () => {
+  const current = async (u: string) => (await prisma.user.findUnique({ where: { id: u } }))!.currentWeightKg;
+  const a = await register('onlyweighin');
+  await profile.updateProfile(a, { currentWeightKg: 72, targetWeightKg: 68, heightCm: 175 });
+  const typo: any = await weight.upsertLog({ userId: a, date: TODAY, weight: 172 });
+  assert.equal(await current(a), 172);
+  assert.equal((await weight.deleteLog(typo._id, a)).currentWeightKg, 72); // what the profile said before
+  assert.equal(await current(a), 72);
+
+  const b = await register('onlyweighin2');
+  const only: any = await weight.upsertLog({ userId: b, date: TODAY, weight: 90 });
+  assert.equal((await weight.deleteLog(only._id, b)).currentWeightKg, null); // nothing else is known
+  assert.equal(await current(b), null);
+
+  const later: any = await weight.upsertLog({ userId: b, date: TODAY, weight: 90 });
+  await profile.updateProfile(b, { currentWeightKg: 80 }); // corrected by hand since: that stays
+  await weight.deleteLog(later._id, b);
+  assert.equal(await current(b), 80);
+});

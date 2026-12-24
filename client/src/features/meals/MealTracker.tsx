@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
+import { GeneralTargetsNote } from '../../components/ui/GeneralTargetsNote';
 import { useMealLogs, useAddMealLog, useDeleteMealLog, useUpdateMealLog } from '../../services/mealService';
 import { useCreateRecipe } from '../../services/recipeService';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,7 +15,7 @@ import { waitingFor, withWaitingMeals } from '../../offline/pending';
 import { mealTypeAt } from '../../utils/clockTime';
 import { Trash2, Plus, Utensils, Sparkles, Pencil } from 'lucide-react';
 import { FoodSearch } from '../../components/ui/FoodSearch';
-import { scaleFood, defaultAmount, amountUnitLabel, resolveBasis } from '../../utils/nutrition';
+import { scaleFood, defaultAmount, amountUnitLabel, resolveBasis, round1 } from '../../utils/nutrition';
 import { RecipeList } from './RecipeList';
 import { QuickAddByText } from './QuickAddByText';
 import { MealSuggestions } from './MealSuggestions';
@@ -26,7 +28,7 @@ interface MealTrackerProps {
 
 export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate }) => {
   const { user } = useAuth();
-  const { data: rawData, isLoading, error } = useMealLogs(currentDate);
+  const { data: rawData, isLoading, isFetching, error, refetch } = useMealLogs(currentDate);
   const { mutateAsync: addMealLog } = useAddMealLog();
   const { mutateAsync: deleteMealLog } = useDeleteMealLog(currentDate);
   const { mutateAsync: updateMealLog, isPending: isUpdating } = useUpdateMealLog(currentDate);
@@ -71,6 +73,9 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
     rawData || { date: currentDate, totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0, meals: [] },
     waitingFor(useQueueItems(), user?.id, 'meal', currentDate)
   );
+
+  // Without an answer from the server the day is unknown, not empty
+  const unknown = !rawData;
 
   // Form State
   const [name, setName] = useState('');
@@ -221,19 +226,19 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
             <Sparkles className="w-3.5 h-3.5" />
             Discover Recipes
           </Button>
-          <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-amber-400 font-semibold shadow-subtle">
-            {data.totalCalories > calorieGoal
-              ? `+${data.totalCalories - calorieGoal} kcal surplus`
-              : `${calorieGoal - data.totalCalories} kcal remaining`}
-          </div>
+          {!unknown && (
+            <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-amber-400 font-semibold shadow-subtle">
+              {data.totalCalories > calorieGoal
+                ? `+${round1(data.totalCalories - calorieGoal).toLocaleString()} kcal surplus`
+                : `${round1(calorieGoal - data.totalCalories).toLocaleString()} kcal remaining`}
+            </div>
+          )}
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
-          {(error as Error).message || 'Failed to load data'}
-        </div>
-      )}
+      {error && !unknown && <MayBeOutdated onRetry={() => void refetch()} />}
+
+      <GeneralTargetsNote about="Your calorie and protein goals are general ones" />
 
       {notice && (
         <div
@@ -245,17 +250,18 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
       )}
 
       {/* Overview Stat Bar */}
-      <div className="p-5 sm:p-6 bg-kaizen-surface border border-kaizen-border rounded-structural space-y-4 card-sheen shadow-subtle">
+      {unknown && (isLoading ? <LoadingState message="Loading meals..." /> : <LoadFailed what="Your meals of this day" error={error} onRetry={() => void refetch()} retrying={isFetching} />)}
+      {!unknown && <div className="p-5 sm:p-6 bg-kaizen-surface border border-kaizen-border rounded-structural space-y-4 card-sheen shadow-subtle">
         {/* Calories */}
         <div>
           <div className="flex justify-between items-baseline mb-2">
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-bold font-mono text-amber-400">
-                {data.totalCalories.toLocaleString()}
+                {round1(data.totalCalories).toLocaleString()}
               </span>
               <span className="text-xs font-mono text-kaizen-muted">/ {calorieGoal} kcal ({caloriePercent}%)</span>
             </div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">Calories</span>
+            <span className="text-xs font-mono uppercase tracking-wider text-kaizen-subtle">Calories</span>
           </div>
           <div className="w-full h-2.5 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div
@@ -273,7 +279,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               <span className="text-xl font-bold font-mono text-emerald-400">{data.totalProtein}g</span>
               <span className="text-xs font-mono text-kaizen-muted">/ {proteinGoal}g ({Math.min(100, Math.round((data.totalProtein / proteinGoal) * 100))}%)</span>
             </div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">Protein</span>
+            <span className="text-xs font-mono uppercase tracking-wider text-kaizen-subtle">Protein</span>
           </div>
           <div className="w-full h-2 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div
@@ -287,7 +293,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
           <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Carbohydrates: <strong className="text-white">{data.totalCarbs}g</strong></span>
           <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Dietary Fat: <strong className="text-white">{data.totalFat}g</strong></span>
         </div>
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Add Meal Form */}
@@ -327,7 +333,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                     value={amount}
                     onChange={(e) => handleAmountChange(e.target.value)}
                   />
-                  <p className="text-[11px] font-mono text-kaizen-subtle">
+                  <p className="text-xs font-mono text-kaizen-subtle">
                     {resolveBasis(selectedFood) === 'per_100g'
                       ? `Database values are per 100 ${selectedFood.servingUnit ?? 'g'}; macros below are scaled to this amount.`
                       : `Database values are per serving (${selectedFood.servingSize}); macros below are scaled to this many servings.`}
@@ -364,7 +370,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
 
               {/* Optional Macros */}
               <div className="pt-2 border-t border-kaizen-border/60">
-                <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block mb-2">
+                <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block mb-2">
                   Macros (Optional)
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -417,9 +423,11 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
 
         {/* Meal Logs List */}
         <div className="lg:col-span-7">
-          <Card title="Today's Meals" subtitle={`${data.meals.length} meal entries recorded`}>
+          <Card title="Today's Meals" subtitle={unknown ? undefined : `${data.meals.length} ${data.meals.length === 1 ? 'meal' : 'meals'} logged`}>
             {isLoading ? (
               <LoadingState message="Loading meals..." />
+            ) : unknown && data.meals.length === 0 ? (
+              <p className="py-6 text-center text-xs text-kaizen-muted">Not loaded. You can still add a meal.</p>
             ) : data.meals.length === 0 ? (
               <div className="py-8 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
                 <Utensils className="w-6 h-6 text-kaizen-subtle mx-auto mb-2 opacity-50" />
@@ -462,17 +470,17 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                         <span className="text-xs font-mono text-kaizen-subtle">{meal.time}</span>
                       </div>
                       {(meal.protein || meal.carbs || meal.fat) ? (
-                        <div className="text-[11px] font-mono text-kaizen-muted flex gap-2">
-                          {meal.protein ? <span>P: {meal.protein}g</span> : null}
-                          {meal.carbs ? <span>C: {meal.carbs}g</span> : null}
-                          {meal.fat ? <span>F: {meal.fat}g</span> : null}
+                        <div className="text-xs font-mono text-kaizen-muted flex gap-2">
+                          {meal.protein ? <span>P: {round1(meal.protein)}g</span> : null}
+                          {meal.carbs ? <span>C: {round1(meal.carbs)}g</span> : null}
+                          {meal.fat ? <span>F: {round1(meal.fat)}g</span> : null}
                         </div>
                       ) : null}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="font-mono font-bold text-sm text-kaizen-calories mr-1">
-                        {meal.calories} kcal
+                        {round1(meal.calories)} kcal
                       </span>
                       {meal.waiting ? (
                         <span className="text-xs text-amber-300">waiting to be sent</span>

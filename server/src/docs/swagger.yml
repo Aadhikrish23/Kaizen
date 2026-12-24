@@ -2626,9 +2626,8 @@ paths:
                   minimum: 0
                   maximum: 1440
                 quality:
-                  default: 3
                   type: number
-                  minimum: 1
+                  minimum: 0
                   maximum: 5
                 deepSleepMinutes:
                   type: number

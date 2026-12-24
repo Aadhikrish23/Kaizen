@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ProgressRing } from '../../components/ui/ProgressRing';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
+import { GeneralTargetsNote } from '../../components/ui/GeneralTargetsNote';
 import { useWaterLogs, useAddWaterLog, useDeleteWaterLog } from '../../services/waterService';
 import { useAuth } from '../../contexts/AuthContext';
 import { WaterLog } from '../../types';
@@ -24,11 +26,12 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
 
   const goal = user?.waterDailyTargetMl ?? 2500;
 
-  const { data, isLoading, error } = useWaterLogs(currentDate);
+  const { data, isLoading, isFetching, error, refetch } = useWaterLogs(currentDate);
   const { mutateAsync: addWaterLog } = useAddWaterLog();
   const { mutateAsync: deleteWaterLog } = useDeleteWaterLog(currentDate);
 
   const logs: WaterLog[] = (data as any)?.logs || [];
+  const unknown = !data; // no answer from the server: the day is unknown, not empty
   // Entries added offline count at once; they are marked until they have been sent
   const waiting = waitingFor(useQueueItems(), user?.id, 'water', currentDate);
   const totalAmount: number = ((data as any)?.totalAmount || 0) + waiting.reduce((sum, i) => sum + Number(i.body.amount ?? 0), 0);
@@ -79,16 +82,16 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
             </div>
           </div>
         </div>
-        <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-cyan-400 font-semibold shadow-subtle">
-          {totalAmount >= goal ? 'Goal reached' : `${goal - totalAmount} ml to go`}
-        </div>
+        {!unknown && (
+          <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-cyan-400 font-semibold shadow-subtle">
+            {totalAmount >= goal ? 'Goal reached' : `${Math.round(goal - totalAmount)} ml to go`}
+          </div>
+        )}
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
-          {(error as Error).message || 'Failed to load data'}
-        </div>
-      )}
+      {error && !unknown && <MayBeOutdated onRetry={() => void refetch()} />}
+
+      <GeneralTargetsNote about="Your water goal is a general one" />
 
       {notice && (
         <div
@@ -101,7 +104,12 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Visual Progress Meter */}
-        <div className="md:col-span-5 flex flex-col items-center justify-center p-6 sm:p-8 bg-kaizen-surface border border-kaizen-border rounded-structural card-sheen shadow-subtle">
+        {unknown && (
+          <div className="md:col-span-5">
+            {isLoading ? <LoadingState message="Loading your water..." /> : <LoadFailed what="Your water of this day" error={error} onRetry={() => void refetch()} retrying={isFetching} />}
+          </div>
+        )}
+        {!unknown && <div className="md:col-span-5 flex flex-col items-center justify-center p-6 sm:p-8 bg-kaizen-surface border border-kaizen-border rounded-structural card-sheen shadow-subtle">
           <ProgressRing
             value={totalAmount}
             max={goal}
@@ -116,11 +124,11 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               {totalAmount.toLocaleString()}
             </span>
             <span className="text-sm font-mono text-kaizen-muted"> / {goal.toLocaleString()} ml</span>
-            <span className="block text-[11px] font-mono text-cyan-400 mt-1 uppercase tracking-wider">
+            <span className="block text-xs font-mono text-cyan-400 mt-1 uppercase tracking-wider">
               {Math.round((totalAmount / goal) * 100)}% of your daily goal
             </span>
           </div>
-        </div>
+        </div>}
 
         {/* Quick Log Controls & Custom Input */}
         <div className="md:col-span-7 flex flex-col gap-5">
@@ -134,7 +142,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+250 ml</span>
-                <span className="text-[11px] font-mono text-kaizen-subtle uppercase">Standard Cup</span>
+                <span className="text-xs font-mono text-kaizen-subtle uppercase">Standard Cup</span>
               </Button>
 
               <Button
@@ -145,7 +153,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+500 ml</span>
-                <span className="text-[11px] font-mono text-kaizen-subtle uppercase">Sports Bottle</span>
+                <span className="text-xs font-mono text-kaizen-subtle uppercase">Sports Bottle</span>
               </Button>
 
               <Button
@@ -156,7 +164,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+750 ml</span>
-                <span className="text-[11px] font-mono text-kaizen-subtle uppercase">Hydration Flask</span>
+                <span className="text-xs font-mono text-kaizen-subtle uppercase">Hydration Flask</span>
               </Button>
             </div>
 
@@ -178,9 +186,11 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
           </Card>
 
           {/* Today's History Log */}
-          <Card title="Intake Timeline" subtitle={`${logs.length + waiting.length} logged entries recorded today`}>
+          <Card title="Intake Timeline" subtitle={unknown ? undefined : `${logs.length + waiting.length} logged entries recorded today`}>
             {isLoading ? (
               <LoadingState message="Loading logs..." />
+            ) : unknown && waiting.length === 0 ? (
+              <p className="py-6 text-center text-xs text-kaizen-muted">Not loaded. You can still log water.</p>
             ) : logs.length + waiting.length === 0 ? (
               <div className="py-8 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
                 No hydration intake logged for this date.

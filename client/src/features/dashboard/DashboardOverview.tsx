@@ -5,6 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { ProgressRing } from '../../components/ui/ProgressRing';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
+import { GeneralTargetsNote } from '../../components/ui/GeneralTargetsNote';
 import { useSummary } from '../../services/summaryService';
 import { DailySummary } from '../../types';
 import { Dumbbell, Utensils, Scale, Moon, ArrowRight, Activity, Zap } from 'lucide-react';
@@ -12,7 +14,6 @@ import { QuickWeighInModal } from '../weight/QuickWeighInModal';
 import { AICoach } from './AICoach';
 import { WeeklyInsightCard } from './WeeklyInsightCard';
 import { GamificationCard } from './GamificationCard';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQueueItems } from '../../offline/online';
 import { waitingFor, withWaitingMeals } from '../../offline/pending';
@@ -25,24 +26,27 @@ interface DashboardOverviewProps {
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDate, onNavigateTab }) => {
   const [isWeighInOpen, setIsWeighInOpen] = useState(false);
-  const { data, isLoading, error } = useSummary(currentDate);
+  const { data, isLoading, isFetching, error, refetch } = useSummary(currentDate);
   const summary = data as unknown as DailySummary;
 
   const { user } = useAuth();
   const queue = useQueueItems();
 
   if (isLoading && !summary) {
-    return <LoadingState message="Loading daily summary metrics..." />;
+    return <LoadingState message="Loading your day..." />;
+  }
+  if (!summary) {
+    // Also when the request is only waiting for a connection: zeros here would look like an empty day
+    return <LoadFailed what="Your day" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   }
 
   // What was added offline counts here too
-  const nutrition = summary?.nutrition && withWaitingMeals(summary.nutrition, waitingFor(queue, user?.id, 'meal', currentDate));
+  const nutrition = withWaitingMeals(summary.nutrition, waitingFor(queue, user?.id, 'meal', currentDate));
   const waitingWater = waitingFor(queue, user?.id, 'water', currentDate);
-  const hydration = summary?.hydration && {
+  const hydration = {
     ...summary.hydration,
     totalWater: summary.hydration.totalWater + waitingWater.reduce((sum, i) => sum + Number(i.body.amount ?? 0), 0),
   };
-  const targetsAreGeneral = !!user && !(user.dob && user.gender && user.heightCm && user.currentWeightKg);
   const bodyMetrics = summary?.bodyMetrics;
   const strength = summary?.strength;
   const sleep = summary?.sleep;
@@ -63,7 +67,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
     ].filter(Boolean).map((x) => `, ${x}`).join(''),
   };
 
-  const caloriePercent = nutrition ? Math.min(100, Math.round((nutrition.totalCalories / nutrition.calorieGoal) * 100)) : 0;
+  const caloriePercent = Math.min(100, Math.round((nutrition.totalCalories / nutrition.calorieGoal) * 100));
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -73,7 +77,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-[11px] font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-xs font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
                 <Activity className="w-3 h-3 text-emerald-400" />
                 Today
               </span>
@@ -107,22 +111,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
-          {(error as Error).message || 'Failed to load summary'}
-        </div>
-      )}
+      {error && <MayBeOutdated onRetry={() => void refetch()} />}
 
       {bodyMetrics?.notice && (
         <div role="note" className="p-3.5 bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm rounded-control">{bodyMetrics.notice}</div>
       )}
 
-      {targetsAreGeneral && (
-        <div role="note" className="p-3.5 bg-sky-500/10 border border-sky-500/30 text-sky-100 text-sm rounded-control">
-          Your daily targets are general ones, not made for you: Kaizen does not know your age and body details yet.{' '}
-          <Link to="/settings/profile" className="underline font-semibold">Add them in your profile</Link>
-        </div>
-      )}
+      <GeneralTargetsNote about="Your daily targets are general ones" />
 
       {/* 6 Core Pillars Dashboard Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -158,7 +153,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 2: Nutrition & Energy */}
         <Card
           title="Nutrition & Energy"
-          subtitle={`Daily Target: ${nutrition?.calorieGoal || 2200} kcal`}
+          subtitle={`Daily Target: ${nutrition.calorieGoal} kcal`}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('meals')} className="text-amber-400 hover:text-amber-300">
               Log <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -169,9 +164,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
             <div className="w-full mr-4">
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="text-3xl sm:text-4xl font-mono font-bold text-amber-400">
-                  {nutrition?.totalCalories.toLocaleString() || '0'}
+                  {nutrition.totalCalories.toLocaleString()}
                 </span>
-                <span className="text-xs font-mono text-kaizen-muted">/ {nutrition?.calorieGoal || 2200} kcal</span>
+                <span className="text-xs font-mono text-kaizen-muted">/ {nutrition.calorieGoal} kcal</span>
               </div>
               <div className="w-full h-2 bg-kaizen-bg rounded-full overflow-hidden mb-2.5 border border-kaizen-border">
                 <div
@@ -180,9 +175,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                 />
               </div>
               <div className="flex gap-3 text-xs font-mono text-kaizen-muted">
-                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">P: <strong className="text-white">{nutrition?.totalProtein || 0}g</strong></span>
-                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">C: <strong className="text-white">{nutrition?.totalCarbs || 0}g</strong></span>
-                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">F: <strong className="text-white">{nutrition?.totalFat || 0}g</strong></span>
+                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">P: <strong className="text-white">{nutrition.totalProtein}g</strong></span>
+                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">C: <strong className="text-white">{nutrition.totalCarbs}g</strong></span>
+                <span className="bg-kaizen-bg px-1.5 py-0.5 rounded border border-kaizen-border/80">F: <strong className="text-white">{nutrition.totalFat}g</strong></span>
               </div>
             </div>
             <div className="w-12 h-12 shrink-0 rounded-control bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shadow-sm">
@@ -194,7 +189,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 3: Hydration Intake */}
         <Card
           title="Hydration Level"
-          subtitle={`Hydration Target: ${hydration?.waterGoal || 2500} ml`}
+          subtitle={`Hydration Target: ${hydration.waterGoal} ml`}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('water')} className="text-cyan-400 hover:text-cyan-300">
               Add <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -205,18 +200,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-mono font-bold text-cyan-400">
-                  {hydration?.totalWater.toLocaleString() || '0'}
+                  {hydration.totalWater.toLocaleString()}
                 </span>
-                <span className="text-xs font-mono text-kaizen-muted">/ {hydration?.waterGoal || 2500} ml</span>
+                <span className="text-xs font-mono text-kaizen-muted">/ {hydration.waterGoal} ml</span>
               </div>
               <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                 <span className="w-1 h-1 rounded-full bg-cyan-400 inline-block"></span>
-                {(hydration?.logs.length || 0) + waitingWater.length} logs recorded today
+                {hydration.logs.length + waitingWater.length} logs recorded today
               </p>
             </div>
             <ProgressRing
-              value={hydration?.totalWater || 0}
-              max={hydration?.waterGoal || 2500}
+              value={hydration.totalWater}
+              max={hydration.waterGoal}
               size={68}
               strokeWidth={6}
               colorClass="text-cyan-400"
@@ -245,7 +240,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                 <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>
                   {sleep?.logged
-                    ? `${sleep.cyclesCount} cycles • Score: ${sleep.recoveryScore}`
+                    ? `Sleep score ${sleep.recoveryScore} of 100`
                     : 'Goal: about 8 hours'}
                 </span>
               </p>
@@ -305,10 +300,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                   </div>
                   <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-                    {readiness.label} • Tier {readiness.tier}
+                    {readiness.label} 
                   </p>
+                  <p className="text-xs text-kaizen-subtle mt-1">How close today is to your goals for food, water, training and sleep.</p>
                   {readiness.missing.length > 0 && (
-                    <p className="text-[11px] text-kaizen-subtle mt-1 font-mono">
+                    <p className="text-xs text-kaizen-subtle mt-1 font-mono">
                       Based on {readiness.used.length} of 4 inputs. Missing: {readiness.missing.map(c => READINESS_LABELS[c]).join(', ')}.
                     </p>
                   )}

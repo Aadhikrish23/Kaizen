@@ -2,6 +2,7 @@ import { parseLocalDate } from '../../utils/date';
 import React, { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed } from '../../components/ui/LoadFailed';
 import { useAnalytics } from '../../services/analyticsService';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend, LineChart, Line } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,14 +11,15 @@ import { Activity, Droplets, Dumbbell, Utensils } from 'lucide-react';
 
 export const AnalyticsDashboard: React.FC = () => {
   const [days, setDays] = useState(30);
-  const { data, isLoading, error } = useAnalytics(days);
+  const { data, isLoading, isFetching, error, refetch } = useAnalytics(days);
   const { user } = useAuth();
   const waterGoal = user?.waterDailyTargetMl ?? 2500;
 
   if (isLoading) return <LoadingState message="Loading insights..." />;
-  if (error || !data) return <div className="text-rose-400 p-4">Failed to load analytics</div>;
+  if (!data) return <LoadFailed what="Your charts" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
-  const { dailyStats, avgCalories, avgProtein, totalWorkouts } = data;
+  const { dailyStats, avgCalories, avgProtein, totalWorkouts, calorieDays, proteinDays } = data;
+  const over = (n: number, what: string) => (n > 0 ? `average of ${n} day${n === 1 ? '' : 's'} with ${what} logged` : `no ${what} logged`);
 
   // Format date for charts
   const chartData = dailyStats.map((d: any) => {
@@ -60,9 +62,10 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
               <Utensils className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Calories</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">Avg Calories</span>
           </div>
-          <span className="text-3xl font-bold font-mono text-amber-400">{avgCalories} <span className="text-xs text-kaizen-muted font-normal">kcal</span></span>
+          <span className="text-3xl font-bold font-mono text-amber-400">{calorieDays > 0 ? avgCalories.toLocaleString() : '--'} <span className="text-xs text-kaizen-muted font-normal">kcal</span></span>
+          <span className="text-xs text-kaizen-muted mt-1">{over(calorieDays, 'food')}</span>
         </Card>
 
         <Card className="p-4 flex flex-col justify-center card-sheen shadow-subtle">
@@ -70,9 +73,10 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
               <Activity className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Protein</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">Avg Protein</span>
           </div>
-          <span className="text-3xl font-bold font-mono text-emerald-400">{avgProtein}<span className="text-xs font-normal">g</span></span>
+          <span className="text-3xl font-bold font-mono text-emerald-400">{proteinDays > 0 ? avgProtein : '--'} <span className="text-xs text-kaizen-muted font-normal">g</span></span>
+          <span className="text-xs text-kaizen-muted mt-1">{over(proteinDays, 'protein')}</span>
         </Card>
 
         <Card className="p-4 flex flex-col justify-center card-sheen shadow-subtle">
@@ -80,7 +84,7 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
               <Dumbbell className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Total Sessions</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">Total Sessions</span>
           </div>
           <span className="text-3xl font-bold font-mono text-rose-400">{totalWorkouts}</span>
         </Card>
@@ -90,10 +94,10 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
               <Droplets className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Hydration Adherence</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">Water goal reached</span>
           </div>
           <span className="text-3xl font-bold font-mono text-cyan-400">
-            {chartData.filter((d: any) => d.waterAmount >= waterGoal).length} <span className="text-xs text-kaizen-muted font-normal">days target</span>
+            {chartData.filter((d: any) => d.waterAmount >= waterGoal).length} <span className="text-xs text-kaizen-muted font-normal">of {chartData.length} days</span>
           </span>
         </Card>
       </div>
@@ -126,7 +130,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Weight Trend */}
-        <Card title="Body Composition Trend" subtitle="Scale fluctuations and fluid variance" className="card-sheen shadow-subtle">
+        <Card title="Body Composition Trend" subtitle="Your weigh-ins in kg. A kilo up or down from day to day is normal (water, food)." className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -144,7 +148,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Workout Volume */}
-        <Card title="Training Volume Load" subtitle="Kilograms moved per day (weight x reps). Exercises without weights are shown above." className="card-sheen shadow-subtle">
+        <Card title="Training Volume Load" subtitle="Weight times repetitions, added up per day (kg). Exercises without weights are shown above." className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -162,20 +166,20 @@ export const AnalyticsDashboard: React.FC = () => {
           </div>
         </Card>
 
-        {/* Macros Breakdown */}
-        <Card title="Macronutrient Balance Ratio" subtitle="Stacked ratio: Protein (Emerald), Carbs (Cyan), Fat (Amber)" className="card-sheen shadow-subtle">
+        {/* Macros per day: bars, because an area needs two days in a row and shows nothing for a single one */}
+        <Card title="Macronutrient Balance Ratio" subtitle="Grams of protein (green), carbs (blue) and fat (yellow) you logged per day" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#222A3C" vertical={false} />
                 <XAxis dataKey="displayDate" stroke="#717E93" fontSize={11} tickLine={false} axisLine={false} font-family="JetBrains Mono" />
                 <YAxis stroke="#717E93" fontSize={11} tickLine={false} axisLine={false} font-family="JetBrains Mono" />
                 <Tooltip contentStyle={{ backgroundColor: '#131722', borderColor: '#222A3C', borderRadius: '8px', color: '#F1F3F7' }} />
                 <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'JetBrains Mono', paddingTop: '10px' }} />
-                <Area type="monotone" dataKey="protein" name="Protein (g)" stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} />
-                <Area type="monotone" dataKey="carbs" name="Carbs (g)" stackId="1" stroke="#06B6D4" fill="#06B6D4" fillOpacity={0.6} />
-                <Area type="monotone" dataKey="fat" name="Fat (g)" stackId="1" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.6} />
-              </AreaChart>
+                <Bar dataKey="protein" name="Protein (g)" stackId="1" fill="#10B981" />
+                <Bar dataKey="carbs" name="Carbs (g)" stackId="1" fill="#06B6D4" />
+                <Bar dataKey="fat" name="Fat (g)" stackId="1" fill="#F59E0B" />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
