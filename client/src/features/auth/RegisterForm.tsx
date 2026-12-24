@@ -88,8 +88,11 @@ export const RegisterForm: React.FC = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Create a password"
+              autoComplete="new-password"
+              minLength={8}
               required
             />
+            <p className="text-xs text-kaizen-muted">At least 8 characters.</p>
             <Button
               type="submit"
               variant="primary"

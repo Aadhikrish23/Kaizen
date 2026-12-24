@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -32,7 +32,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
       alert(`${recipe.name} logged successfully!`);
     } catch (err) {
       console.error(err);
-      alert('Failed to log recipe.');
+      alert(`${recipe.name} was not added: ${(err as Error).message || 'please try again'}`);
     }
   };
 
@@ -48,9 +48,9 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
       ) : (
         <div className="divide-y divide-kaizen-border/60 max-h-60 overflow-y-auto pr-2">
           {recipes.map((recipe: any) => (
-            <div key={recipe._id} className="py-3 flex items-center justify-between group">
-              <div>
-                <p className="text-sm font-medium text-kaizen-text">{recipe.name}</p>
+            <div key={recipe._id} className="py-3 flex items-center justify-between gap-2 group">
+              <div className="min-w-0">
+                <p className="[overflow-wrap:anywhere] text-sm font-medium text-kaizen-text">{recipe.name}</p>
                 <div className="flex gap-2 mt-1 text-[11px] font-mono text-kaizen-muted">
                   <span className="text-kaizen-calories">{recipe.totalCalories} kcal</span>
                   <span>P: {recipe.totalProtein}g</span>
@@ -63,8 +63,9 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
                   <Plus className="w-3.5 h-3.5" /> Log
                 </Button>
                 <button
-                  onClick={() => deleteRecipe(recipe._id)}
-                  className="text-kaizen-subtle hover:text-rose-400 p-1 transition-colors"
+                  onClick={() => { if (window.confirm(`Delete the recipe ${recipe.name}?`)) deleteRecipe(recipe._id).catch((err: Error) => alert(`The recipe was not deleted: ${err.message}`)); }}
+                  aria-label={`Delete recipe ${recipe.name}`}
+                  className="text-kaizen-subtle hover:text-rose-400 p-2.5 transition-colors"
                   title="Delete recipe"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

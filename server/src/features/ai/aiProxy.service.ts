@@ -3,6 +3,7 @@ import { Request } from 'express';
 import { AppError } from '../../middleware/errorHandler';
 import { INTERNAL_HEADER } from '../../middleware/internalAuth';
 import { getSummaryByDate } from '../summary/summary.service';
+import { symptomReply } from './symptoms';
 import { todayInTz } from '../../utils/dates';
 
 /**
@@ -72,10 +73,13 @@ export const chatWithAssistant = async (req: Request, message: string, history: 
   } catch (err) {
     if (!isUnavailable(err)) throw err;
     console.warn('[AI proxy] AI service unreachable or timed out; using the canned coach reply.');
+    const offline = { status: 'FAILED', source: 'fallback', modelUsed: 'heuristic-fallback', contextApplied: true, changed: [], actions: [], undoAvailable: false, confirmationRequired: false };
+    const warning = symptomReply(message);
+    if (warning) return { ...offline, source: 'safety', reply: warning };
     const left = await remainingToday((req as any).user, date);
     return {
-      reply: `The AI coach is offline right now, so I can't log or change anything. Today you have ${left.calories} kcal and ${left.protein}g protein left: focus on lean protein, steady hydration and quality rest.`,
-      status: 'FAILED', source: 'fallback', modelUsed: 'heuristic-fallback', contextApplied: true, changed: [], actions: [], undoAvailable: false, confirmationRequired: false,
+      ...offline,
+      reply: `The AI coach is offline right now, so no AI is answering and I can't log or change anything here. You can still log everything on the other pages. Today you have ${left.calories} kcal and ${left.protein} g protein left.`,
     };
   }
 };
@@ -88,8 +92,8 @@ export const dailyInsight = async (req: Request, date?: string) => {
     const left = await remainingToday((req as any).user, date);
     return {
       insight: left.calories > 0
-        ? `You have ${left.calories} kcal and ${left.protein}g protein left today -- stay consistent and fuel recovery.`
-        : 'Calorie target reached! Prioritize hydration and 7-8 hours of sleep for optimal recovery.',
+        ? `You have ${left.calories} kcal and ${left.protein}g protein left today.`
+        : 'You have reached your calorie target for today. Water and 7-8 hours of sleep help you recover.',
       category: 'daily',
       modelUsed: 'heuristic-fallback',
     };

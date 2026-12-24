@@ -22,7 +22,23 @@ export const prismaErrorToResponse = (err: any): { status: number; code: string;
   return null;
 };
 
+/** Requests the framework itself could not read (broken JSON, a body that is too large, a malformed address): the sender's mistake, not a 500. */
+export const clientErrorToResponse = (err: any): { status: number; code: string; message: string } | null => {
+  if (err instanceof AppError) return null;
+  if (err?.type === 'entity.parse.failed') return { status: 400, code: 'INVALID_JSON', message: 'The request body is not valid JSON' };
+  if (err?.type === 'entity.too.large') return { status: 413, code: 'TOO_LARGE', message: 'The request is too large' };
+  if (err instanceof URIError) return { status: 400, code: 'BAD_REQUEST', message: 'The address contains invalid characters' };
+  const status = err?.status ?? err?.statusCode;
+  if (err?.expose === true && status >= 400 && status < 500) return { status, code: 'BAD_REQUEST', message: 'The request could not be read' };
+  return null;
+};
+
 export const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
+  const clientError = clientErrorToResponse(err);
+  if (clientError) {
+    const response: ErrorResponse = { success: false, error: { code: clientError.code, message: clientError.message } };
+    return res.status(clientError.status).json(response);
+  }
   console.error('[Error]', err);
 
   if (err instanceof AppError) {

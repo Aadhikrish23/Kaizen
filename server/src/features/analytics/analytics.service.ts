@@ -1,5 +1,8 @@
 import { todayInTz, addDaysTz, dateRange } from '../../utils/dates';
 import { prisma } from '../../config/prisma';
+import { isPerformedWorkout } from '../reports/aggregate';
+import { summarizePerformed } from '../workouts/workout.volume';
+import { buildExerciseProgress } from './exerciseProgress';
 
 export const getAnalyticsDashboard = async (userId: string, days: number = 30, timezone?: string) => {
   // Buckets are calendar days in the user's timezone (see docs/timezone.md).
@@ -27,7 +30,10 @@ export const getAnalyticsDashboard = async (userId: string, days: number = 30, t
       carbs: 0,
       fat: 0,
       weight: null,
-      workoutVolume: 0
+      workoutVolume: 0,
+      workoutSets: 0,
+      workoutReps: 0,
+      workoutSeconds: 0
     };
   }
 
@@ -53,7 +59,13 @@ export const getAnalyticsDashboard = async (userId: string, days: number = 30, t
 
   // Populate Workout Volume
   workoutLogs.forEach(log => {
-    if (dateMap[log.date]) dateMap[log.date].workoutVolume = log.totalVolumeKg;
+    const day = dateMap[log.date];
+    if (!day) return;
+    const done = summarizePerformed(log.exercises);
+    day.workoutVolume += log.totalVolumeKg;
+    day.workoutSets += done.sets;
+    day.workoutReps += done.reps;
+    day.workoutSeconds += done.seconds;
   });
 
   const dailyStats = Object.values(dateMap).sort((a: any, b: any) => a.date.localeCompare(b.date));
@@ -73,7 +85,8 @@ export const getAnalyticsDashboard = async (userId: string, days: number = 30, t
     timeRange: `${days} days`,
     avgCalories,
     avgProtein,
-    totalWorkouts: workoutLogs.length,
+    totalWorkouts: workoutLogs.filter((w) => isPerformedWorkout(w as any)).length, // a plan that was only loaded is not a workout
+    exerciseProgress: buildExerciseProgress(workoutLogs),
     dailyStats
   };
 };

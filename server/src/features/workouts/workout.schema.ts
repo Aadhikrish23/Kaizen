@@ -1,36 +1,40 @@
 import { z } from 'zod';
+import { LIMITS, amount, calendarDate, note, text } from '../../utils/limits';
 
-export const getWorkoutScheduleSchema = z.object({});
+export const getWorkoutScheduleSchema = z.object({ query: z.object({ date: calendarDate().optional() }) });
 
 export const getWorkoutsSchema = z.object({
   query: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional()
+    date: calendarDate().optional()
   })
 });
 
 const workoutSetSchema = z.object({
-  setNumber: z.number().min(1),
-  weightKg: z.number().min(0),
-  reps: z.number().min(0),
+  setNumber: z.number().int().min(1).max(LIMITS.setsPerExercise, `An exercise can have at most ${LIMITS.setsPerExercise} sets`),
+  weightKg: amount('Weight', LIMITS.liftKg, 'kg'),
+  reps: amount('Reps', LIMITS.reps),
   rpe: z.number().min(1).max(10).optional(),
   completed: z.boolean().optional()
 });
 
 const workoutExerciseSchema = z.object({
   exerciseId: z.string().optional(),
-  exerciseName: z.string().min(1, 'Exercise name is required'),
-  targetMuscle: z.string().min(1, 'Target muscle is required'),
-  sets: z.array(workoutSetSchema)
+  exerciseName: text('Exercise name', 200),
+  targetMuscle: text('Target muscle', 100),
+  repUnit: z.enum(['reps', 'seconds']).optional(), // timed exercises keep their seconds in `reps`
+  sets: z.array(workoutSetSchema).max(LIMITS.setsPerExercise, `An exercise can have at most ${LIMITS.setsPerExercise} sets`)
 });
 
 export const createWorkoutSchema = z.object({
   body: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
-    splitName: z.string().min(1, 'Split name is required'),
-    muscleGroups: z.array(z.string()).optional(),
-    exercises: z.array(workoutExerciseSchema),
-    durationMinutes: z.number().min(0).optional(),
-    notes: z.string().optional()
+    date: calendarDate(),
+    splitName: text('Workout name', 200),
+    muscleGroups: z.array(z.string().max(100)).max(50).optional(),
+    exercises: z.array(workoutExerciseSchema).max(LIMITS.exercisesPerWorkout, `A workout can have at most ${LIMITS.exercisesPerWorkout} exercises`),
+    durationMinutes: amount('Duration', LIMITS.workoutMinutes, 'minutes').optional(),
+    notes: note('Notes').optional(),
+    // The `updatedAt` of the workout the client started from (null: there was none). When given, a newer save is not overwritten (409).
+    baseUpdatedAt: z.string().max(40).nullable().optional()
   })
 });
 

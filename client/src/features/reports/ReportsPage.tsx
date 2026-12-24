@@ -13,7 +13,7 @@ const PERIODS: { id: ReportPeriod; label: string }[] = [
 
 const Stat: React.FC<{ label: string; value: string; sub?: string }> = ({ label, value, sub }) => (
   <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg">
-    <p className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">{label}</p>
+    <p className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">{label}</p>
     <p className="text-xl font-mono font-bold text-kaizen-text mt-0.5">{value}</p>
     {sub && <p className="text-[11px] font-mono text-kaizen-muted mt-0.5">{sub}</p>}
   </div>

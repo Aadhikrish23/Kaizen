@@ -1,5 +1,5 @@
 import { parseLocalDate } from '../../utils/date';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -11,9 +11,12 @@ import { useExercises, useAddExercise } from '../../services/exerciseService';
 import { useInventory } from '../../services/inventoryService';
 import { useUserPlan, useActivatePlannedDay } from '../../services/plannerService';
 import { WorkoutLog, WorkoutSplitSchedule, Exercise, WorkoutExercise } from '../../types';
-import { Dumbbell, Plus, Trash2, CheckCircle2, Circle, Calendar, Flame, Clock, BookOpen, Play } from 'lucide-react';
+import { Dumbbell, Plus, Trash2, CheckCircle2, Circle, Calendar, Flame, Clock, BookOpen, Play, TrendingUp } from 'lucide-react';
 import { ExerciseCatalogModal } from './ExerciseCatalogModal';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
+import { isExerciseCompatibleWithEquipment } from '../planner/SwapExerciseModal';
+import { useAuth } from '../../contexts/AuthContext';
+import { describeTotals, isTimed, readDraft, removeDraft, sessionTotals, writeDraft } from './session';
 
 interface WorkoutTrackerProps {
   currentDate: string;
@@ -22,13 +25,15 @@ interface WorkoutTrackerProps {
 }
 
 export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onUpdate, onNavigateToPlanner }) => {
-  const { data: scheduleData, isLoading: loadingSchedule } = useSplitSchedule();
-  const { data: workoutData, isLoading: loadingWorkout } = useWorkoutLogs(currentDate);
+  const { data: scheduleData, isLoading: loadingSchedule } = useSplitSchedule(currentDate);
+  const { data: workoutData, isLoading: loadingWorkout, refetch: refetchWorkout } = useWorkoutLogs(currentDate);
   const { data: catalogData, isLoading: loadingCatalog } = useExercises();
   const { data: inventory } = useInventory();
   const { data: userPlan } = useUserPlan();
+  const { user } = useAuth();
+  const userId = user?.id ?? '';
 
-  const { mutateAsync: addWorkoutLog } = useAddWorkoutLog();
+  const { mutateAsync: addWorkoutLog, isPending: isSaving } = useAddWorkoutLog();
   const { mutateAsync: addExercise } = useAddExercise();
   const { mutateAsync: activatePlannedDay, isPending: isActivatingPlan } = useActivatePlannedDay();
   const { mutateAsync: deleteWorkoutLog, isPending: isDeletingWorkout } = useDeleteWorkoutLog(currentDate);
@@ -51,6 +56,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       setError(null);
       await activatePlannedDay(force ? { dayNumber, date: currentDate, force: true } : { dayNumber, date: currentDate });
       setPendingReplaceDay(null);
+      forgetUnsaved();
     } catch (err: any) {
       if (isCompletedSetsConflict(err)) {
         setPendingReplaceDay(dayNumber);
@@ -83,21 +89,84 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   const [error, setError] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  // --- unsaved work ---------------------------------------------------------------------------------------------------
+  // Everything typed is kept on this device until it is saved, so leaving the page, a reload or a lost connection loses nothing.
+  const [dirty, setDirtyState] = useState(false);
+  const dirtyNow = useRef(false); // the same, readable inside effects without waiting for a render
+  const setDirty = (value: boolean) => {
+    dirtyNow.current = value;
+    setDirtyState(value);
+  };
+  const [conflict, setConflict] = useState(false);
+  const [undo, setUndo] = useState<{ text: string; exercises: WorkoutExercise[] } | null>(null);
+  const [showAllExercises, setShowAllExercises] = useState(false);
+  const base = useRef<string | null>(null); // `updatedAt` of the saved workout these edits started from
+  const edits = useRef(0); // counts edits, so that one made while a save is running is not taken for saved
+  const shownDate = useRef<string | null>(null);
+
+  const showSaved = (workout: WorkoutLog | null) => {
+    base.current = workout?.updatedAt ?? null;
+    setSelectedSplitName(workout?.splitName ?? schedule?.today.splitName ?? '');
+    setActiveExercises(workout?.exercises ?? []);
+    setDuration(workout?.durationMinutes ? workout.durationMinutes.toString() : '45');
+    setNotes(workout?.notes || '');
+    setDirty(false);
+    setConflict(false);
+    setUndo(null);
+  };
+
+  const forgetUnsaved = () => {
+    removeDraft(localStorage, userId, currentDate);
+    setDirty(false);
+    setConflict(false);
+    setUndo(null);
+  };
+
+  const touched = () => {
+    edits.current += 1;
+    setDirty(true);
+    setSavedSuccess(false);
+  };
+  const editExercises = (next: WorkoutExercise[]) => {
+    setActiveExercises(next);
+    setUndo(null);
+    touched();
+  };
+
   useEffect(() => {
-    if (currentWorkout) {
-      setSelectedSplitName(currentWorkout.splitName);
-      setActiveExercises(currentWorkout.exercises);
-      setDuration(currentWorkout.durationMinutes ? currentWorkout.durationMinutes.toString() : '45');
-      setNotes(currentWorkout.notes || '');
-    } else if (schedule) {
-      setSelectedSplitName(schedule.today.splitName);
-      setActiveExercises([]); // Clear when switching to empty date
+    if (loadingWorkout) return;
+    const newDate = shownDate.current !== currentDate;
+    if (newDate) {
+      shownDate.current = currentDate;
+      setError(null);
+      setSavedSuccess(false);
+      const draft = readDraft<WorkoutExercise>(localStorage, userId, currentDate);
+      if (draft) {
+        showSaved(null);
+        base.current = draft.baseUpdatedAt;
+        setSelectedSplitName(draft.splitName);
+        setActiveExercises(draft.exercises);
+        setDuration(draft.duration);
+        setNotes(draft.notes);
+        setDirty(true);
+        return;
+      }
+    } else if (dirtyNow.current) {
+      return; // never replace what is being typed
     }
-  }, [currentWorkout, schedule]);
+    showSaved(currentWorkout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentWorkout, schedule, currentDate, loadingWorkout, dirty]);
+
+  useEffect(() => {
+    if (!dirty || shownDate.current !== currentDate) return;
+    writeDraft(localStorage, userId, currentDate, { splitName: selectedSplitName, exercises: activeExercises, duration, notes, baseUpdatedAt: base.current });
+  }, [dirty, activeExercises, selectedSplitName, duration, notes, currentDate, userId]);
 
   const isLoading = loadingSchedule || loadingWorkout || loadingCatalog;
 
-  if (isLoading && !currentWorkout && activeExercises.length === 0) {
+  // Never show (or save) one day's exercises under another day's date while that day is loading
+  if (loadingWorkout || (isLoading && !currentWorkout && activeExercises.length === 0)) {
     return <LoadingState message="Loading workout session..." />;
   }
 
@@ -120,17 +189,16 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       }
     }
 
+    // Nothing is ticked beforehand: only what was really done counts
+    const reps = isTimed({ exerciseName: exercise.name }) ? 20 : 10;
     const newEx: WorkoutExercise = {
       exerciseId: exercise._id,
       exerciseName: exercise.name,
       targetMuscle: exercise.targetMuscle,
-      sets: [
-        { setNumber: 1, weightKg: initialWeight, reps: 10, rpe: 8, completed: true },
-        { setNumber: 2, weightKg: initialWeight, reps: 10, rpe: 8, completed: true },
-        { setNumber: 3, weightKg: initialWeight, reps: 8, rpe: 9, completed: false }
-      ]
+      ...(isTimed({ exerciseName: exercise.name }) ? { repUnit: 'seconds' as const } : {}),
+      sets: [1, 2, 3].map((setNumber) => ({ setNumber, weightKg: initialWeight, reps, rpe: 8, completed: false }))
     };
-    setActiveExercises([...activeExercises, newEx]);
+    editExercises([...activeExercises, newEx]);
   };
 
   const handleOpenVideoForExercise = (exerciseName: string) => {
@@ -145,7 +213,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
         name: exerciseName,
         targetMuscle: 'chest',
         equipment: 'dumbbell',
-        instructions: 'Follow standard movement path with strict controlled form.',
+        instructions: '',
       });
     }
     setIsVideoModalOpen(true);
@@ -160,6 +228,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
       if (currentWorkout && (currentWorkout as any)._id) {
         await deleteWorkoutLog((currentWorkout as any)._id);
       }
+      forgetUnsaved();
+      base.current = null;
       setActiveExercises([]);
       setSelectedSplitName('');
       setDuration('45');
@@ -171,89 +241,78 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
     }
   };
 
-  const handleRemoveExerciseFromSession = async (index: number) => {
-    const updated = activeExercises.filter((_, i) => i !== index);
-    setActiveExercises(updated);
-    if (currentWorkout && (currentWorkout as any)._id) {
-      try {
-        if (updated.length === 0) {
-          await deleteWorkoutLog((currentWorkout as any)._id);
-          setSelectedSplitName('');
-        } else {
-          await addWorkoutLog({
-            date: currentDate,
-            splitName: selectedSplitName,
-            muscleGroups: Array.from(new Set(updated.map(e => e.targetMuscle))),
-            exercises: updated,
-            durationMinutes: duration ? parseInt(duration, 10) : 45,
-            notes,
-          });
-        }
-        if (onUpdate) onUpdate();
-      } catch (e) {
-        console.error('Failed to sync exercise removal', e);
-      }
-    }
+  const removeWithUndo = (text: string, next: WorkoutExercise[]) => {
+    const before = activeExercises;
+    editExercises(next);
+    setUndo({ text, exercises: before });
   };
 
-  const handleAddSet = (exerciseIndex: number) => {
-    const updated = [...activeExercises];
-    const prevSet = updated[exerciseIndex].sets[updated[exerciseIndex].sets.length - 1];
-    const newSetNumber = updated[exerciseIndex].sets.length + 1;
-    updated[exerciseIndex].sets.push({
-      setNumber: newSetNumber,
-      weightKg: prevSet ? prevSet.weightKg : 15,
-      reps: prevSet ? prevSet.reps : 10,
-      rpe: prevSet?.rpe || 8,
-      completed: false
-    });
-    setActiveExercises(updated);
-  };
+  const handleRemoveExerciseFromSession = (index: number) =>
+    removeWithUndo(`${activeExercises[index].exerciseName} removed.`, activeExercises.filter((_, i) => i !== index));
+
+  const changeSets = (exerciseIndex: number, change: (sets: WorkoutExercise['sets']) => WorkoutExercise['sets']) =>
+    activeExercises.map((ex, i) => (i === exerciseIndex ? { ...ex, sets: change(ex.sets).map((x, n) => ({ ...x, setNumber: n + 1 })) } : ex));
+
+  const handleAddSet = (exerciseIndex: number) =>
+    editExercises(changeSets(exerciseIndex, (sets) => {
+      const prevSet = sets[sets.length - 1];
+      return [...sets, { setNumber: 0, weightKg: prevSet?.weightKg ?? 0, reps: prevSet?.reps ?? 10, rpe: prevSet?.rpe || 8, completed: false }];
+    }));
 
   const handleSetChange = (
     exerciseIndex: number,
     setIndex: number,
     field: 'weightKg' | 'reps' | 'rpe' | 'completed',
-    value: any
-  ) => {
-    const updated = [...activeExercises];
-    updated[exerciseIndex].sets[setIndex] = {
-      ...updated[exerciseIndex].sets[setIndex],
-      [field]: value
-    };
-    setActiveExercises(updated);
-  };
+    value: number | boolean
+  ) => editExercises(changeSets(exerciseIndex, (sets) => sets.map((x, i) => (i === setIndex ? { ...x, [field]: value } : x))));
 
-  const handleRemoveSet = (exerciseIndex: number, setIndex: number) => {
-    const updated = [...activeExercises];
-    updated[exerciseIndex].sets = updated[exerciseIndex].sets.filter((_, i) => i !== setIndex);
-    // Re-index
-    updated[exerciseIndex].sets.forEach((s, i) => { s.setNumber = i + 1; });
-    setActiveExercises(updated);
-  };
+  const handleRemoveSet = (exerciseIndex: number, setIndex: number) =>
+    removeWithUndo(
+      `Set ${setIndex + 1} of ${activeExercises[exerciseIndex].exerciseName} removed.`,
+      changeSets(exerciseIndex, (sets) => sets.filter((_, i) => i !== setIndex))
+    );
 
-  const handleSaveWorkout = async () => {
+  const handleSaveWorkout = async (replaceNewer = false) => {
+    if (isSaving) return;
     if (activeExercises.length === 0) {
-      setError('Please add at least one exercise to save your workout session.');
+      setError(currentWorkout
+        ? 'There are no exercises left. Use "Clear Session" to delete the saved workout of this day, or add an exercise.'
+        : 'Please add at least one exercise to save your workout session.');
       return;
     }
 
+    const editsSent = edits.current;
     try {
       setError(null);
-      await addWorkoutLog({
+      const minutes = duration ? parseInt(duration, 10) : 45;
+      const saved = await addWorkoutLog({
         date: currentDate,
-        splitName: selectedSplitName,
+        splitName: selectedSplitName.trim() || 'Workout',
         muscleGroups: Array.from(new Set(activeExercises.map(e => e.targetMuscle))),
         exercises: activeExercises,
-        durationMinutes: duration ? parseInt(duration, 10) : 45,
-        notes
+        durationMinutes: Number.isFinite(minutes) ? minutes : 45,
+        notes,
+        ...(replaceNewer ? {} : { baseUpdatedAt: base.current }),
       });
+      base.current = saved?.updatedAt ?? null;
+      setConflict(false);
+      setUndo(null);
+      if (edits.current === editsSent) forgetUnsaved();
       setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
       if (onUpdate) onUpdate();
     } catch (err) {
+      if ((err as { code?: string }).code === 'WORKOUT_CHANGED') {
+        setConflict(true);
+        return;
+      }
       setError((err as Error).message);
     }
+  };
+
+  const handleLoadNewer = async () => {
+    const { data: latest } = await refetchWorkout();
+    removeDraft(localStorage, userId, currentDate);
+    showSaved((Array.isArray(latest) ? latest[0] : latest) ?? null);
   };
 
   const handleCreateCustomExercise = async (e: React.FormEvent) => {
@@ -275,12 +334,13 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
     }
   };
 
-  // Calculate live session volume load (Tonnage)
-  const currentVolume = activeExercises.reduce((total, ex) => {
-    return total + ex.sets.reduce((exTotal, s) => {
-      return s.completed ? exTotal + (s.weightKg * s.reps) : exTotal;
-    }, 0);
-  }, 0);
+  // What is ticked so far, and what the plan says about next time after this day was saved
+  const totals = sessionTotals(activeExercises);
+  const nextTime = dirty ? [] : (userPlan?.dailyAdaptations ?? []).filter((a) => a.date === currentDate && a.auto);
+
+  const canDo = (ex: Exercise) => isExerciseCompatibleWithEquipment(ex, inventory?.equipment ?? []);
+  const directory = showAllExercises ? exercisesCatalog : exercisesCatalog.filter(canDo);
+  const isRestToday = (todayPlannedDay ? todayPlannedDay.isRestDay : schedule?.today.isRestDay) && activeExercises.length === 0;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -300,7 +360,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
         <div className="flex items-center gap-2 flex-wrap">
           <div className="px-3 py-1.5 rounded-control bg-kaizen-surface border border-kaizen-border text-xs font-mono text-kaizen-muted flex items-center gap-1.5 shadow-subtle">
             <Flame className="w-3.5 h-3.5 text-rose-400" />
-            <span>Volume:</span> <strong className="text-rose-400 font-bold">{currentVolume.toLocaleString()} kg</strong>
+            <span>Done:</span> <strong className="text-rose-400 font-bold">{describeTotals(totals)}</strong>
           </div>
           {onNavigateToPlanner && (
             <Button
@@ -325,8 +385,8 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
               {isDeletingWorkout ? 'Clearing...' : 'Clear Session'}
             </Button>
           )}
-          <Button variant="primary" size="sm" onClick={handleSaveWorkout} className="font-semibold shadow-glow-emerald">
-            {currentWorkout ? 'Update Session' : 'Save Session'}
+          <Button variant="primary" size="sm" onClick={() => handleSaveWorkout()} disabled={isSaving} className="font-semibold shadow-glow-emerald">
+            {isSaving ? 'Saving...' : currentWorkout ? 'Update Session' : 'Save Session'}
           </Button>
         </div>
       </div>
@@ -345,10 +405,41 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
         </div>
       )}
 
+      {dirty && !conflict && (
+        <div role="status" className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs rounded-control flex flex-wrap items-center justify-between gap-2">
+          <span>Not saved yet. Your entries are kept on this device until you press {currentWorkout ? 'Update Session' : 'Save Session'}.</span>
+          <button type="button" className="underline py-1" onClick={() => { if (window.confirm('Throw away the changes that are not saved?')) void handleLoadNewer(); }}>
+            Discard changes
+          </button>
+        </div>
+      )}
+
+      {conflict && (
+        <div role="alertdialog" aria-label="This workout was changed somewhere else" className="p-4 rounded-control bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-3">
+          <p className="text-sm font-semibold">This workout was changed somewhere else</p>
+          <p className="text-xs">Another tab or device saved this day after you opened it here. Nothing was overwritten. Which one do you want to keep?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => void handleLoadNewer()}>Show the other one</Button>
+            <Button variant="danger" size="sm" disabled={isSaving} onClick={() => handleSaveWorkout(true)}>Keep mine and replace it</Button>
+          </div>
+        </div>
+      )}
+
       {savedSuccess && (
         <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs rounded-control font-mono flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           Workout session recorded successfully!
+        </div>
+      )}
+
+      {nextTime.length > 0 && (
+        <div className="p-4 bg-kaizen-surface border border-emerald-500/30 rounded-structural space-y-2">
+          <h3 className="text-sm font-semibold text-white flex items-center gap-2"><TrendingUp className="w-4 h-4 text-emerald-400" /> For next time</h3>
+          <ul className="space-y-1.5 text-xs text-kaizen-text">
+            {nextTime.map((a, i) => (
+              <li key={i}><strong className="text-emerald-300">{a.exerciseName}:</strong> {a.reason}</li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -360,35 +451,37 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             <div className="flex items-center gap-2 mb-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>
               <span className="text-[11px] font-mono text-kaizen-muted uppercase tracking-wider">Today's Focus</span>
-              <Badge variant={schedule?.today.isRestDay && activeExercises.length === 0 ? 'neutral' : 'rose'} size="sm">
-                {schedule?.today.isRestDay && activeExercises.length === 0 ? 'Rest' : 'Active'}
+              <Badge variant={isRestToday ? 'neutral' : 'rose'} size="sm">
+                {isRestToday ? 'Rest' : activeExercises.length === 0 ? 'Planned' : 'Active'}
               </Badge>
             </div>
             <h3 className="font-display font-bold text-lg text-white">
               {activeExercises.length > 0
                 ? (selectedSplitName || schedule?.today.splitName || 'Active Workout')
-                : (schedule?.today.splitName || 'Rest & Recovery')}
+                : (todayPlannedDay?.title || schedule?.today.splitName || 'Rest & Recovery')}
             </h3>
             <div className="flex gap-1.5 mt-2 flex-wrap">
               {schedule?.today.targetMuscles && schedule.today.targetMuscles.length > 0 ? (
                 schedule.today.targetMuscles.map((m: string) => (
-                  <span key={m} className="text-[10px] font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded text-kaizen-muted uppercase">
+                  <span key={m} className="text-[11px] font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded text-kaizen-muted uppercase">
                     {m}
                   </span>
                 ))
               ) : (
-                <span className="text-[10px] font-mono text-kaizen-subtle">
-                  {schedule?.today.isRestDay && activeExercises.length === 0 ? 'Recovery / Rest Day' : 'Custom Session'}
+                <span className="text-[11px] font-mono text-kaizen-subtle">
+                  {isRestToday ? 'Recovery / Rest Day' : 'Custom Session'}
                 </span>
               )}
             </div>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase">Split Name:</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase">Split Name:</span>
             <input
               type="text"
               value={selectedSplitName}
-              onChange={(e) => setSelectedSplitName(e.target.value)}
+              onChange={(e) => { setSelectedSplitName(e.target.value); touched(); }}
+              maxLength={200}
+              aria-label="Workout name"
               className="text-xs font-mono bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-1.5 text-white w-40 focus:border-rose-500 outline-none"
               placeholder="e.g. Push Day"
               title="Edit today's split name"
@@ -412,12 +505,12 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             <div className="flex gap-1.5 mt-2 flex-wrap">
               {schedule?.tomorrow.targetMuscles && schedule.tomorrow.targetMuscles.length > 0 ? (
                 schedule.tomorrow.targetMuscles.map((m: string) => (
-                  <span key={m} className="text-[10px] font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded-sm text-kaizen-muted uppercase">
+                  <span key={m} className="text-[11px] font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded-sm text-kaizen-muted uppercase">
                     {m}
                   </span>
                 ))
               ) : (
-                <span className="text-[10px] font-mono text-kaizen-subtle">
+                <span className="text-[11px] font-mono text-kaizen-subtle">
                   Recovery / Rest Day
                 </span>
               )}
@@ -487,10 +580,10 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             </div>
           ) : (
             activeExercises.map((ex, exIndex) => (
-              <div key={exIndex} className="p-5 bg-kaizen-surface border border-kaizen-border rounded-structural space-y-4">
+              <div key={exIndex} className="p-3 sm:p-5 bg-kaizen-surface border border-kaizen-border rounded-structural space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-kaizen-border/60">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-sm text-kaizen-text">{ex.exerciseName}</h4>
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <h4 className="font-bold text-sm text-kaizen-text break-words min-w-0">{ex.exerciseName}</h4>
                     <Badge variant="rose" size="sm">{ex.targetMuscle}</Badge>
                     <button
                       type="button"
@@ -503,8 +596,9 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                   </div>
                   <button
                     onClick={() => handleRemoveExerciseFromSession(exIndex)}
-                    className="text-kaizen-subtle hover:text-rose-400 p-1 transition-colors"
+                    className="text-kaizen-subtle hover:text-rose-400 p-2.5 transition-colors shrink-0"
                     title="Remove exercise"
+                    aria-label={`Remove ${ex.exerciseName}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -521,38 +615,46 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                   <table className="w-full text-left font-mono text-xs">
                     <thead>
                       <tr className="text-kaizen-subtle border-b border-kaizen-border/40 pb-1">
-                        <th className="py-1 px-2 w-12">SET</th>
-                        <th className="py-1 px-2">WEIGHT (KG)</th>
-                        <th className="py-1 px-2">REPS</th>
-                        <th className="py-1 px-2 w-20">Effort (1-10)</th>
-                        <th className="py-1 px-2 w-16 text-center">DONE</th>
-                        <th className="py-1 px-2 w-8"></th>
+                        <th className="py-1 px-1 sm:px-2">SET</th>
+                        <th className="py-1 px-1 sm:px-2">KG</th>
+                        <th className="py-1 px-1 sm:px-2">{isTimed(ex) ? 'SECONDS' : 'REPS'}</th>
+                        <th className="py-1 px-1 sm:px-2" title="How hard it was, from 1 (very easy) to 10 (nothing left)">EFFORT<span className="hidden sm:inline"> (1-10)</span></th>
+                        <th className="py-1 px-1 sm:px-2 text-center">DONE</th>
+                        <th className="py-1 px-1"><span className="sr-only">Delete</span></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-kaizen-border/40">
                       {ex.sets.map((set, setIndex) => (
                         <tr key={setIndex} className={`hover:bg-kaizen-surface-hover/50 ${set.completed ? 'opacity-90' : ''}`}>
-                          <td className="py-2 px-2 font-bold text-kaizen-muted">
+                          <td className="py-1.5 px-1 sm:px-2 font-bold text-kaizen-muted">
                             {set.setNumber}
                           </td>
-                          <td className="py-2 px-2">
+                          <td className="py-1.5 px-1 sm:px-2">
                             <input
                               type="number"
                               step="0.5"
                               value={set.weightKg}
                               onChange={(e) => handleSetChange(exIndex, setIndex, 'weightKg', parseFloat(e.target.value) || 0)}
-                              className="w-20 bg-kaizen-bg border border-kaizen-border rounded px-2 py-1 text-kaizen-text focus:border-kaizen-primary outline-none"
+                              min="0"
+                              max="1000"
+                              inputMode="decimal"
+                              aria-label={`Weight in kg, set ${set.setNumber} of ${ex.exerciseName}`}
+                              className="w-14 sm:w-20 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
                           </td>
-                          <td className="py-2 px-2">
+                          <td className="py-1.5 px-1 sm:px-2">
                             <input
                               type="number"
                               value={set.reps}
                               onChange={(e) => handleSetChange(exIndex, setIndex, 'reps', parseInt(e.target.value, 10) || 0)}
-                              className="w-16 bg-kaizen-bg border border-kaizen-border rounded px-2 py-1 text-kaizen-text focus:border-kaizen-primary outline-none"
+                              min="0"
+                              max="1000"
+                              inputMode="numeric"
+                              aria-label={`${isTimed(ex) ? 'Seconds' : 'Repetitions'}, set ${set.setNumber} of ${ex.exerciseName}`}
+                              className="w-14 sm:w-16 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
                           </td>
-                          <td className="py-2 px-2">
+                          <td className="py-1.5 px-1 sm:px-2">
                             <input
                               type="number"
                               min="1"
@@ -560,29 +662,33 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                               step="0.5"
                               value={set.rpe || 8}
                               onChange={(e) => handleSetChange(exIndex, setIndex, 'rpe', parseFloat(e.target.value) || 8)}
-                              className="w-14 bg-kaizen-bg border border-kaizen-border rounded px-2 py-1 text-kaizen-text focus:border-kaizen-primary outline-none"
+                              aria-label={`Effort from 1 to 10, set ${set.setNumber} of ${ex.exerciseName}`}
+                              className="w-11 sm:w-14 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
                           </td>
-                          <td className="py-2 px-2 text-center">
+                          <td className="py-1.5 px-0 sm:px-2 text-center">
                             <button
                               type="button"
                               onClick={() => handleSetChange(exIndex, setIndex, 'completed', !set.completed)}
-                              className="transition-colors"
+                              aria-pressed={set.completed}
+                              aria-label={`Set ${set.setNumber} of ${ex.exerciseName} done`}
+                              className="w-11 h-11 inline-flex items-center justify-center rounded-control hover:bg-kaizen-surface-hover transition-colors"
                             >
                               {set.completed ? (
-                                <CheckCircle2 className="w-5 h-5 text-kaizen-primary inline" />
+                                <CheckCircle2 className="w-6 h-6 text-kaizen-primary" />
                               ) : (
-                                <Circle className="w-5 h-5 text-kaizen-subtle hover:text-kaizen-muted inline" />
+                                <Circle className="w-6 h-6 text-kaizen-subtle" />
                               )}
                             </button>
                           </td>
-                          <td className="py-2 px-1 text-right">
+                          <td className="py-1.5 pl-2 pr-0 text-right">
                             <button
                               onClick={() => handleRemoveSet(exIndex, setIndex)}
-                              className="text-kaizen-subtle hover:text-rose-400 p-1"
+                              className="w-10 h-11 inline-flex items-center justify-center text-kaizen-subtle hover:text-rose-400"
                               title="Delete set"
+                              aria-label={`Delete set ${set.setNumber} of ${ex.exerciseName}`}
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </td>
                         </tr>
@@ -594,16 +700,23 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                 <div className="pt-2 flex justify-between items-center text-xs font-mono">
                   <button
                     onClick={() => handleAddSet(exIndex)}
-                    className="text-kaizen-primary hover:text-emerald-300 font-semibold inline-flex items-center gap-1"
+                    className="text-kaizen-primary hover:text-emerald-300 font-semibold inline-flex items-center gap-1 py-2 pr-3"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Set
                   </button>
                   <span className="text-kaizen-muted text-[11px]">
-                    Volume: {ex.sets.filter(s => s.completed).reduce((sum, s) => sum + (s.weightKg * s.reps), 0)} kg
+                    {describeTotals(sessionTotals([ex]))}
                   </span>
                 </div>
               </div>
             ))
+          )}
+
+          {undo && (
+            <div role="status" className="p-3 bg-kaizen-surface-elevated border border-kaizen-border rounded-control text-sm text-white flex items-center justify-between gap-3 sticky bottom-20 md:bottom-4 z-20 shadow-2xl">
+              <span className="min-w-0 break-words">{undo.text}</span>
+              <button type="button" className="font-semibold text-emerald-400 underline px-2 py-2 shrink-0" onClick={() => editExercises(undo.exercises)}>Undo</button>
+            </div>
           )}
 
           {/* Session Notes & Duration */}
@@ -612,16 +725,24 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
               label="Session Duration (Minutes)"
               type="number"
               value={duration}
-              onChange={(e) => setDuration(e.target.value)}
+              min="0"
+              max="1440"
+              onChange={(e) => { setDuration(e.target.value); touched(); }}
               suffix="min"
             />
             <Input
               label="Session Notes / Performance Feeling"
               placeholder="e.g. Good pump, increased weight on dumbbell press"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              maxLength={2000}
+              onChange={(e) => { setNotes(e.target.value); touched(); }}
             />
           </div>
+          {activeExercises.length > 0 && (
+            <Button variant="primary" onClick={() => handleSaveWorkout()} disabled={isSaving} className="w-full font-semibold">
+              {isSaving ? 'Saving...' : 'Save workout'}
+            </Button>
+          )}
         </div>
 
         {/* Exercise Directory & Add Custom Exercise */}
@@ -661,7 +782,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-mono text-kaizen-muted uppercase">Target Muscle</label>
+                    <label className="text-[11px] font-mono text-kaizen-muted uppercase">Target Muscle</label>
                     <select
                       value={newExMuscle}
                       onChange={(e) => setNewExMuscle(e.target.value as any)}
@@ -677,7 +798,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-mono text-kaizen-muted uppercase">Equipment</label>
+                    <label className="text-[11px] font-mono text-kaizen-muted uppercase">Equipment</label>
                     <select
                       value={newExEquipment}
                       onChange={(e) => setNewExEquipment(e.target.value as any)}
@@ -704,17 +825,21 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             )}
 
             {/* List of Available Exercises */}
+            <label className="flex items-center gap-2 mb-3 text-xs text-kaizen-muted cursor-pointer">
+              <input type="checkbox" checked={!showAllExercises} onChange={(e) => setShowAllExercises(!e.target.checked)} />
+              Only what I can do with my equipment
+            </label>
             <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1 divide-y divide-kaizen-border/30">
-              {exercisesCatalog.length === 0 ? (
+              {directory.length === 0 ? (
                 <div className="py-6 text-center text-xs text-kaizen-muted font-mono">
-                  No exercises in directory yet. Click "+ New" to add one.
+                  {exercisesCatalog.length === 0 ? 'No exercises in directory yet. Click "+ New" to add one.' : 'Nothing fits your equipment list. Untick the box above to see all exercises.'}
                 </div>
               ) : (
-                exercisesCatalog.map((ex) => (
+                directory.map((ex) => (
                   <div key={ex._id} className="pt-2 flex items-center justify-between group">
                     <div>
                       <span className="text-xs font-medium text-kaizen-text block">{ex.name}</span>
-                      <span className="text-[10px] font-mono text-kaizen-subtle uppercase">{ex.targetMuscle} • {ex.equipment}</span>
+                      <span className="text-[11px] font-mono text-kaizen-subtle uppercase">{ex.targetMuscle} • {ex.equipment}</span>
                     </div>
                     <Button
                       variant="secondary"

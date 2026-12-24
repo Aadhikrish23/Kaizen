@@ -1,6 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
-import { deleteOwned } from '../../utils/ownedOps';
+import { deleteOwned, updateOwned } from '../../utils/ownedOps';
 import { createIdempotent } from '../../utils/idempotency';
 import { recordActivity } from '../gamification/gamification.service';
 
@@ -38,4 +38,8 @@ export const createLog = async (data: {
 
 export const deleteLog = async (id: string, userId: string) => {
   return deleteOwned(prisma.mealLog, { id, userId });
+};
+
+export const updateLog = async (id: string, userId: string, data: Record<string, unknown>) => {
+  return updateOwned(prisma.mealLog, { id, userId }, data);
 };

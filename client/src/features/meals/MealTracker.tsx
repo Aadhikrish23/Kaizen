@@ -4,11 +4,11 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { useMealLogs, useAddMealLog, useDeleteMealLog } from '../../services/mealService';
+import { useMealLogs, useAddMealLog, useDeleteMealLog, useUpdateMealLog } from '../../services/mealService';
 import { useCreateRecipe } from '../../services/recipeService';
 import { useAuth } from '../../contexts/AuthContext';
 import { MealLog, FoodItem } from '../../types';
-import { Trash2, Plus, Utensils, Sparkles } from 'lucide-react';
+import { Trash2, Plus, Utensils, Sparkles, Pencil } from 'lucide-react';
 import { FoodSearch } from '../../components/ui/FoodSearch';
 import { scaleFood, defaultAmount, amountUnitLabel, resolveBasis } from '../../utils/nutrition';
 import { RecipeList } from './RecipeList';
@@ -26,7 +26,15 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
   const { data: rawData, isLoading, error } = useMealLogs(currentDate);
   const { mutateAsync: addMealLog } = useAddMealLog();
   const { mutateAsync: deleteMealLog } = useDeleteMealLog(currentDate);
+  const { mutateAsync: updateMealLog, isPending: isUpdating } = useUpdateMealLog(currentDate);
   const { mutateAsync: createRecipe } = useCreateRecipe();
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; calories: string; protein: string; carbs: string; fat: string; mealType: MealLog['mealType'] } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const failed = (err: unknown) => setNotice({ ok: false, text: `That was not saved: ${(err as Error).message || 'please try again'}` });
+  const added = (what: string, result: unknown) =>
+    setNotice({ ok: true, text: (result as { queued?: boolean })?.queued ? `${what} is kept on this device and will be sent when you are online again.` : `${what} added.` });
 
   const handleSaveRecipe = async () => {
     if (!name || !calories) {
@@ -83,7 +91,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
     try {
       const now = new Date();
       const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      await addMealLog({
+      const result = await addMealLog({
         name: meal.name,
         calories: meal.calories,
         protein: meal.protein,
@@ -93,9 +101,10 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         time,
         date: currentDate,
       });
+      added(meal.name, result);
       if (onUpdate) onUpdate();
     } catch (err) {
-      console.error(err);
+      failed(err);
     }
   };
 
@@ -120,8 +129,8 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
     try {
       const now = new Date();
       const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      await addMealLog({
-        name,
+      const result = await addMealLog({
+        name: name.trim(),
         calories: Number(calories),
         protein: protein ? Number(protein) : 0,
         carbs: carbs ? Number(carbs) : 0,
@@ -130,6 +139,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         time,
         date: currentDate
       });
+      added(name.trim(), result);
 
       // Reset Form
       setName('');
@@ -142,16 +152,45 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
 
       if (onUpdate) onUpdate();
     } catch (err) {
-      console.error(err);
+      failed(err);
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await deleteMealLog(id);
+      setDeletingId(null);
+      setNotice({ ok: true, text: 'Meal deleted.' });
       if (onUpdate) onUpdate();
     } catch (err) {
-      console.error(err);
+      setNotice({ ok: false, text: `Couldn't delete that: ${(err as Error).message || 'please try again'}` });
+    }
+  };
+
+  const startEditing = (meal: MealLog) => {
+    setNotice(null);
+    setDeletingId(null);
+    setEditing({ id: meal._id, name: meal.name, calories: String(meal.calories), protein: String(meal.protein ?? 0), carbs: String(meal.carbs ?? 0), fat: String(meal.fat ?? 0), mealType: meal.mealType });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing || isUpdating) return;
+    try {
+      await updateMealLog({
+        id: editing.id,
+        name: editing.name.trim(),
+        calories: Number(editing.calories),
+        protein: Number(editing.protein),
+        carbs: Number(editing.carbs),
+        fat: Number(editing.fat),
+        mealType: editing.mealType,
+      });
+      setEditing(null);
+      setNotice({ ok: true, text: 'Meal changed.' });
+      if (onUpdate) onUpdate();
+    } catch (err) {
+      failed(err);
     }
   };
 
@@ -196,6 +235,15 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         </div>
       )}
 
+      {notice && (
+        <div
+          role={notice.ok ? 'status' : 'alert'}
+          className={`p-3 text-xs font-mono rounded-control border break-words sticky top-16 md:top-2 z-20 bg-kaizen-surface ${notice.ok ? 'border-emerald-500/40 text-emerald-400' : 'border-rose-500/40 text-rose-400'}`}
+        >
+          {notice.text}
+        </div>
+      )}
+
       {/* Overview Stat Bar */}
       <div className="p-5 sm:p-6 bg-kaizen-surface border border-kaizen-border rounded-structural space-y-4 card-sheen shadow-subtle">
         {/* Calories */}
@@ -207,7 +255,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               </span>
               <span className="text-xs font-mono text-kaizen-muted">/ {calorieGoal} kcal ({caloriePercent}%)</span>
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Calories</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">Calories</span>
           </div>
           <div className="w-full h-2.5 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div
@@ -225,7 +273,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               <span className="text-xl font-bold font-mono text-emerald-400">{data.totalProtein}g</span>
               <span className="text-xs font-mono text-kaizen-muted">/ {proteinGoal}g ({Math.min(100, Math.round((data.totalProtein / proteinGoal) * 100))}%)</span>
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle">Protein</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">Protein</span>
           </div>
           <div className="w-full h-2 bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
             <div
@@ -263,6 +311,8 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                   placeholder="Or type manual meal name..."
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  maxLength={200}
+                  aria-label="Meal name"
                   required
                 />
               </div>
@@ -293,6 +343,8 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                   suffix="kcal"
                   value={calories}
                   onChange={(e) => setCalories(e.target.value)}
+                  min="0"
+                  max="10000"
                   required
                 />
                 <div className="flex flex-col gap-1.5">
@@ -322,6 +374,9 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                     type="number"
                     value={protein}
                     onChange={(e) => setProtein(e.target.value)}
+                    min="0"
+                    max="1000"
+                    aria-label="Protein in grams"
                   />
                   <Input
                     placeholder="Carb"
@@ -329,6 +384,9 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                     type="number"
                     value={carbs}
                     onChange={(e) => setCarbs(e.target.value)}
+                    min="0"
+                    max="1000"
+                    aria-label="Carbs in grams"
                   />
                   <Input
                     placeholder="Fat"
@@ -336,6 +394,9 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                     type="number"
                     value={fat}
                     onChange={(e) => setFat(e.target.value)}
+                    min="0"
+                    max="1000"
+                    aria-label="Fat in grams"
                   />
                 </div>
               </div>
@@ -366,11 +427,35 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               </div>
             ) : (
               <div className="divide-y divide-kaizen-border/60">
-                {data.meals.map((meal: MealLog) => (
-                  <div key={meal._id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm text-kaizen-text">{meal.name}</span>
+                {data.meals.map((meal: MealLog) => (editing?.id === meal._id ? (
+                  <form key={meal._id} onSubmit={handleSaveEdit} className="py-3 space-y-3">
+                    <Input label="Name" id={`edit-name-${meal._id}`} value={editing.name} maxLength={200} required onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {([['calories', 'Calories', '10000'], ['protein', 'Protein (g)', '1000'], ['carbs', 'Carbs (g)', '1000'], ['fat', 'Fat (g)', '1000']] as const).map(([field, label, max]) => (
+                        <Input key={field} id={`edit-${field}-${meal._id}`} label={label} type="number" min="0" max={max} required value={editing[field]} onChange={(e) => setEditing({ ...editing, [field]: e.target.value })} />
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={editing.mealType}
+                        onChange={(e) => setEditing({ ...editing, mealType: e.target.value as MealLog['mealType'] })}
+                        aria-label="Meal type"
+                        className="bg-kaizen-surface border border-kaizen-border rounded-control px-3 py-2 text-sm text-kaizen-text outline-none"
+                      >
+                        <option value="breakfast">Breakfast</option>
+                        <option value="lunch">Lunch</option>
+                        <option value="dinner">Dinner</option>
+                        <option value="snack">Snack</option>
+                      </select>
+                      <Button type="submit" variant="primary" size="sm" disabled={isUpdating}>{isUpdating ? 'Saving...' : 'Save changes'}</Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div key={meal._id} className="py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <div className="space-y-1 min-w-0 flex-1 basis-40">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-medium text-sm text-kaizen-text min-w-0 [overflow-wrap:anywhere]">{meal.name}</span>
                         <Badge variant="amber" size="sm">
                           {meal.mealType}
                         </Badge>
@@ -385,19 +470,40 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                       ) : null}
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-sm text-kaizen-calories">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-mono font-bold text-sm text-kaizen-calories mr-1">
                         {meal.calories} kcal
                       </span>
-                      <button
-                        onClick={() => handleDelete(meal._id)}
-                        className="text-kaizen-subtle hover:text-rose-400 p-1 transition-colors"
-                        title="Delete meal"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {deletingId === meal._id ? (
+                        <>
+                          <Button type="button" variant="danger" size="sm" onClick={() => handleDelete(meal._id)}>Delete</Button>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setDeletingId(null)}>Keep</Button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(meal)}
+                            className="w-10 h-10 inline-flex items-center justify-center text-kaizen-subtle hover:text-white transition-colors"
+                            title="Edit meal"
+                            aria-label={`Edit ${meal.name}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingId(meal._id)}
+                            className="w-10 h-10 inline-flex items-center justify-center text-kaizen-subtle hover:text-rose-400 transition-colors"
+                            title="Delete meal"
+                            aria-label={`Delete ${meal.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
+                )
                 ))}
               </div>
             )}

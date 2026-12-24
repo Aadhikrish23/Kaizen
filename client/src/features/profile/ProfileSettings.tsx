@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Save, RefreshCw, Scale } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -6,6 +6,9 @@ import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { dobProblem, rangeProblem, weightLossProblem } from '../../utils/bodyChecks';
+import { SecuritySettings } from './SecuritySettings';
 import { QuickWeighInModal } from '../weight/QuickWeighInModal';
 import { ReminderSettings } from '../reminders/ReminderSettings';
 
@@ -31,6 +34,8 @@ export const ProfileSettings: React.FC = () => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [tdee, setTdee] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState({
     name: user?.name || '',
@@ -50,7 +55,7 @@ export const ProfileSettings: React.FC = () => {
   const set = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const computeTdee = async () => {
+  const computeTdee = async (suggestTargets: boolean) => {
     if (!form.dob || !form.gender || !form.heightCm || !form.currentWeightKg || !form.activityLevel) return;
     setIsComputingTdee(true);
     try {
@@ -60,25 +65,32 @@ export const ProfileSettings: React.FC = () => {
         heightCm: Number(form.heightCm),
         currentWeightKg: Number(form.currentWeightKg),
         activityLevel: form.activityLevel,
-        goal: form.goal,
-      }) as { tdee: number; recommendedCalories: number; recommendedProteinG: number };
+        goal: form.goal || undefined,
+      }) as { tdee: number; recommendedCalories: number; recommendedProteinG: number; notice?: string | null };
       setTdee(result.tdee);
-      setForm((prev) => ({
+      setNotice(result.notice ?? null);
+      if (suggestTargets) setForm((prev) => ({
         ...prev,
         calorieDailyTarget: String(result.recommendedCalories),
         proteinDailyTargetG: String(result.recommendedProteinG),
       }));
-    } catch {
-      // ignore
+    } catch (err) {
+      setTdee(null); // no number is better than one for other answers
+      const e = err as { status?: number; message?: string };
+      if (e.status === 400 && e.message) setError(e.message);
     } finally {
       setIsComputingTdee(false);
     }
   };
 
+  // Suggest new targets when the goal or activity is changed here, not when the page opens: that would silently replace own targets
+  const firstRun = useRef(form.activityLevel + form.goal);
   useEffect(() => {
-    if (form.activityLevel) {
-      computeTdee();
-    }
+    setError('');
+    if (!form.activityLevel) return;
+    const opened = firstRun.current === form.activityLevel + form.goal;
+    if (!opened) firstRun.current = '';
+    void computeTdee(!opened);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.activityLevel, form.goal]);
 
@@ -103,10 +115,12 @@ export const ProfileSettings: React.FC = () => {
       };
       await apiClient.patch('/profile', payload);
       updateUser(payload as Parameters<typeof updateUser>[0]);
+      for (const key of ['summary', 'goalProgress', 'goalHistory', 'weightLogs', 'weightHistory']) queryClient.invalidateQueries({ queryKey: [key] });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch {
-      setError('Failed to save profile. Check that the target date is in the future and the target weight is realistic, then try again.');
+    } catch (err) {
+      setError((err as Error).message || 'Failed to save profile. Please try again.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setIsSaving(false);
     }
@@ -172,7 +186,7 @@ export const ProfileSettings: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
+        <div role="alert" className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
           {error}
         </div>
       )}
@@ -181,7 +195,7 @@ export const ProfileSettings: React.FC = () => {
       <Card title="Personal Details" subtitle="Your name and date of birth" className="card-sheen shadow-subtle">
         <div className="space-y-4">
           <Input label="Full Name" type="text" value={form.name} onChange={(e) => set('name', e.target.value)} />
-          <Input label="Date of Birth" type="date" value={form.dob} onChange={(e) => set('dob', e.target.value)} />
+          <Input label="Date of Birth" type="date" value={form.dob} error={dobProblem(form.dob)} onChange={(e) => set('dob', e.target.value)} />
           <div>
             <label className="block text-xs font-mono text-kaizen-subtle mb-2 uppercase tracking-wider">Gender</label>
             <div className="grid grid-cols-3 gap-2.5">
@@ -223,20 +237,20 @@ export const ProfileSettings: React.FC = () => {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input label="Height (cm)" type="number" value={form.heightCm} onChange={(e) => set('heightCm', e.target.value)} placeholder="175" />
-            <Input label="Current Weight (kg)" type="number" step="0.1" value={form.currentWeightKg} onChange={(e) => set('currentWeightKg', e.target.value)} placeholder="75.5" />
-            <Input label="Target Weight (kg)" type="number" step="0.1" value={form.targetWeightKg} onChange={(e) => set('targetWeightKg', e.target.value)} placeholder="70.0" />
+            <Input label="Height (cm)" type="number" value={form.heightCm} error={rangeProblem('heightCm', form.heightCm)} onChange={(e) => set('heightCm', e.target.value)} placeholder="175" />
+            <Input label="Current Weight (kg)" type="number" step="0.1" value={form.currentWeightKg} error={rangeProblem('currentWeightKg', form.currentWeightKg)} onChange={(e) => set('currentWeightKg', e.target.value)} placeholder="75.5" />
+            <Input label="Target Weight (kg)" type="number" step="0.1" value={form.targetWeightKg} error={rangeProblem('targetWeightKg', form.targetWeightKg)} onChange={(e) => set('targetWeightKg', e.target.value)} placeholder="70.0" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input label="Target Date (future)" type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
           </div>
 
-          {form.heightCm && form.currentWeightKg && (
+          {form.heightCm && form.currentWeightKg && !rangeProblem('heightCm', form.heightCm) && !rangeProblem('currentWeightKg', form.currentWeightKg) && (
             <div className="p-3.5 rounded-control bg-kaizen-bg border border-kaizen-border flex items-center justify-between text-xs">
               <span className="font-mono text-kaizen-muted">Computed Body Mass Index (BMI):</span>
               <span className="font-mono font-bold text-white">
                 {(Number(form.currentWeightKg) / Math.pow(Number(form.heightCm) / 100, 2)).toFixed(1)}{' '}
-                <span className="text-emerald-400 font-normal">
+                <span className="text-kaizen-muted font-normal">
                   {(() => {
                     const bmi = Number(form.currentWeightKg) / Math.pow(Number(form.heightCm) / 100, 2);
                     if (bmi < 18.5) return '(Underweight)';
@@ -254,6 +268,11 @@ export const ProfileSettings: React.FC = () => {
       {/* Primary Goal */}
       <Card title="Primary Fitness Directive" subtitle="Determines your surplus or deficit baseline" className="card-sheen shadow-subtle">
         <SelectRow options={GOALS} value={form.goal} field="goal" />
+        {form.goal === 'lose_weight' && weightLossProblem(Number(form.currentWeightKg), Number(form.heightCm), form.dob) && (
+          <p role="alert" className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">
+            {weightLossProblem(Number(form.currentWeightKg), Number(form.heightCm), form.dob)}
+          </p>
+        )}
       </Card>
 
       {/* Activity Level */}
@@ -271,14 +290,17 @@ export const ProfileSettings: React.FC = () => {
 
       {/* Daily Targets */}
       <Card title="Daily Nutritional & Hydration Targets" subtitle="Overridable targets synced across dashboard pillars" className="card-sheen shadow-subtle">
+        {notice && <p className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{notice}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Input label="Calorie Target (kcal)" type="number" value={form.calorieDailyTarget} onChange={(e) => set('calorieDailyTarget', e.target.value)} />
-          <Input label="Protein Target (g)" type="number" value={form.proteinDailyTargetG} onChange={(e) => set('proteinDailyTargetG', e.target.value)} />
-          <Input label="Water Target (ml)" type="number" value={form.waterDailyTargetMl} onChange={(e) => set('waterDailyTargetMl', e.target.value)} />
+          <Input label="Calorie Target (kcal)" type="number" value={form.calorieDailyTarget} error={rangeProblem('calorieDailyTarget', form.calorieDailyTarget)} onChange={(e) => set('calorieDailyTarget', e.target.value)} />
+          <Input label="Protein Target (g)" type="number" value={form.proteinDailyTargetG} error={rangeProblem('proteinDailyTargetG', form.proteinDailyTargetG)} onChange={(e) => set('proteinDailyTargetG', e.target.value)} />
+          <Input label="Water Target (ml)" type="number" value={form.waterDailyTargetMl} error={rangeProblem('waterDailyTargetMl', form.waterDailyTargetMl)} onChange={(e) => set('waterDailyTargetMl', e.target.value)} />
         </div>
       </Card>
 
       <ReminderSettings />
+
+      <SecuritySettings />
 
       <div className="flex items-center justify-end gap-3 pt-2">
         <Button variant="primary" onClick={handleSave} disabled={isSaving} className="gap-2 px-6 font-semibold shadow-glow-emerald">

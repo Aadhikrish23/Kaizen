@@ -19,11 +19,8 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
 }) => {
   if (!isOpen || !exercise) return null;
 
-  const tipTitles = [
-    'Setup & Body Alignment',
-    'Execution & Breathing Path',
-    'Critical Mistakes to Avoid',
-  ];
+  // First what to do, then what to watch; plan exercises already carry the how-to as their first step
+  const steps = [exercise.instructions, ...(exercise.formTips ?? [])].filter((x, i, all): x is string => !!x && all.indexOf(x) === i);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -62,6 +59,7 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close exercise"
             className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800/60 transition-colors"
           >
             <X size={20} />
@@ -90,7 +88,7 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
               <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-2">
                 <Dumbbell size={40} className="text-slate-600 animate-pulse" />
                 <p className="text-sm font-medium text-slate-400">Video Demonstration</p>
-                <p className="text-xs text-slate-500">Live feed preview unavailable in offline mode</p>
+                <p className="text-xs text-slate-400">There is no video for this exercise. Follow the steps below.</p>
               </div>
             )}
           </div>
@@ -102,9 +100,9 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
               Form Breakdown & Execution Cues
             </h3>
 
-            {exercise.formTips && exercise.formTips.length > 0 ? (
+            {steps.length > 0 ? (
               <div className="space-y-2.5">
-                {exercise.formTips.map((tip, idx) => (
+                {steps.map((tip, idx) => (
                   <div
                     key={idx}
                     className="p-3.5 rounded-xl bg-[#0C0E14] border border-slate-800/80 flex items-start gap-3 text-sm"
@@ -113,29 +111,24 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
                       {idx + 1}
                     </span>
                     <div className="space-y-0.5">
-                      <p className="text-xs font-medium text-emerald-400/90 uppercase tracking-wide">
-                        {tipTitles[idx] || `Checkpoint ${idx + 1}`}
-                      </p>
                       <p className="text-slate-300 leading-relaxed">{tip}</p>
                     </div>
                   </div>
                 ))}
               </div>
-            ) : exercise.instructions ? (
-              <div className="p-4 rounded-xl bg-[#0C0E14] border border-slate-800/80 text-sm text-slate-300 leading-relaxed">
-                {exercise.instructions}
-              </div>
             ) : (
               <div className="p-4 rounded-xl bg-[#0C0E14] border border-slate-800/80 text-sm text-slate-400 italic">
-                Perform this movement smoothly through a full active range of motion, controlling both the concentric push/pull and eccentric return.
+                Move slowly and under control in both directions, and stop if something hurts.
               </div>
             )}
           </div>
 
+          <p className="text-xs text-slate-400">Stop if you feel pain or get dizzy, and rest. If it continues, see a doctor.</p>
+
           {/* Secondary Muscles */}
           {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
             <div className="p-3.5 rounded-xl bg-slate-900/40 border border-slate-800/60 flex items-center gap-2 text-xs text-slate-400">
-              <span className="text-slate-500 font-medium">Synergist / Secondary Muscles:</span>
+              <span className="text-slate-500 font-medium">Also works:</span>
               <div className="flex flex-wrap gap-1.5">
                 {exercise.secondaryMuscles.map((m) => (
                   <span

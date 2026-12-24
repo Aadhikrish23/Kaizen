@@ -15,7 +15,7 @@ export const externalFoodsQuerySchema = z.object({
   query: z.object({ q: searchQuery.optional() }),
 });
 
-const nonNegative = z.number().finite().min(0);
+const nonNegative = z.number().finite().min(0).max(100000);
 
 const importIngredient = z.object({
   name: z.string().min(1).max(200),

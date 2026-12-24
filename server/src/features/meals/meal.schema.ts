@@ -1,27 +1,43 @@
 import { z } from 'zod';
+import { LIMITS, amount, calendarDate, mealTime, text } from '../../utils/limits';
 import { clientRequestIdPattern } from '../../utils/idempotency';
 
 export const getMealLogsSchema = z.object({
   query: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+    date: calendarDate()
   })
 });
 
 export const createMealLogSchema = z.object({
   body: z.object({
-    name: z.string().min(1, 'Name is required'),
-    calories: z.number().min(0, 'Calories must be non-negative'),
-    protein: z.number().min(0).optional().default(0),
-    carbs: z.number().min(0).optional().default(0),
-    fat: z.number().min(0).optional().default(0),
+    name: text('Meal name', 200),
+    calories: amount('Calories', LIMITS.mealCalories, 'kcal'),
+    protein: amount('Protein', LIMITS.macroG, 'g').optional().default(0),
+    carbs: amount('Carbs', LIMITS.macroG, 'g').optional().default(0),
+    fat: amount('Fat', LIMITS.macroG, 'g').optional().default(0),
     mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
-    time: z.string().min(1, 'Time is required'),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
+    time: mealTime(),
+    date: calendarDate(),
     clientRequestId: z.string().regex(clientRequestIdPattern, 'Invalid clientRequestId').optional()
   })
 });
 
 export const MEAL_CREATE_KEYS = Object.keys(createMealLogSchema.shape.body.shape);
+
+/** Correct a logged meal: any of its fields except the day it belongs to. */
+export const updateMealLogSchema = z.object({
+  params: z.object({ id: z.string().min(1, 'ID is required') }),
+  body: z.object({
+    name: text('Meal name', 200).optional(),
+    calories: amount('Calories', LIMITS.mealCalories, 'kcal').optional(),
+    protein: amount('Protein', LIMITS.macroG, 'g').optional(),
+    carbs: amount('Carbs', LIMITS.macroG, 'g').optional(),
+    fat: amount('Fat', LIMITS.macroG, 'g').optional(),
+    mealType: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).optional(),
+    time: mealTime().optional()
+  }).strict().refine((b) => Object.keys(b).length > 0, 'Provide at least one field')
+});
+export const MEAL_UPDATE_KEYS = Object.keys(updateMealLogSchema.shape.body.shape);
 
 export const deleteMealLogSchema = z.object({
   params: z.object({

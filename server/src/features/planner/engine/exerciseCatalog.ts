@@ -27,11 +27,12 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: true,
-    instructions: 'Keep a rigid plank posture with core and glutes engaged. Lower chest smoothly to floor depth, press up explosively through palms.',
+    instructions: 'Put your hands on the floor a little wider than your shoulders, legs straight behind you. Bend your arms until your chest is close to the floor, then push back up.',
     formTips: [
-      'Maintain neutral neck and braced abdominal wall throughout.',
-      'Elbows should track back at roughly 45 degrees, not flared out at 90.',
-      'Lock out with controlled shoulder protraction at the top.'
+      'Keep your body in one straight line from head to heels; do not let your hips sink.',
+      'Point your elbows diagonally back, not straight out to the sides.',
+      'Go down slowly, for about 2 seconds, and breathe out as you push up.',
+      'Too hard? Put your hands on a table or a wall instead.'
     ],
     videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
   },
@@ -252,10 +253,14 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     isTimeBased: false,
     progressionMethod: 'bodyweight_ladder',
     benchRequired: false,
-    pullupBarRequired: false,
+    pullupBarRequired: true, // a bar at about hip height; nothing else is safe to hang from,
     pushupHandlesCompatible: false,
-    instructions: 'Grip a low bar or table edge with straight body. Pull chest up to bar while maintaining rigid abdominal plank.',
-    formTips: ['Keep glutes clenched and body in a straight line.', 'Touch chest to bar with full scapular retraction.'],
+    instructions: 'Lie under a low, fixed bar and hold it with straight arms. Pull your chest up to the bar, then lower yourself slowly.',
+    formTips: [
+      'Keep your body straight from head to heels.',
+      'Pull your shoulder blades together at the top.',
+      'Bend your knees to make it easier.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
   },
   {
@@ -281,11 +286,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Stand in a sturdy doorway. Grip the doorframe at chest height, lean back to arm extension, and pull your chest firmly toward the frame, holding peak lat contraction for 2-3 seconds per repetition.',
+    instructions: 'Stand in a sturdy doorway and hold the frame with both hands at chest height. Lean back until your arms are straight, then pull your chest towards the frame and hold for 2 to 3 seconds.',
     formTips: [
-      'Grip the frame firmly and keep body in a braced straight plank line.',
-      'Squeeze shoulder blades together hard at peak contraction.',
-      'Control the eccentric return without letting shoulders round forward.'
+      'Check first that the frame is firm and your feet cannot slip.',
+      'Keep your body straight while you lean back.',
+      'Pull your shoulder blades together, then let yourself back slowly.'
     ],
     videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
   },
@@ -312,11 +317,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Lie face down on the floor. Raise arms sequentially in Y, T, W, and L positions, pinching shoulder blades tightly together at the top for 2 seconds.',
+    instructions: 'Lie on your stomach with your forehead on the floor. Lift your straight arms a little so that your body looks like the letter Y, then T, then W, then L. Hold each for 2 seconds.',
     formTips: [
-      'Keep forehead resting lightly on the floor or neutral.',
-      'Focus entirely on mid/lower trap and rhomboid contraction, not neck tension.',
-      'Breathe smoothly and hold the squeeze at peak elevation.'
+      'Small, slow movements are enough.',
+      'Lift with the muscles between your shoulder blades, not with your neck.',
+      'Keep breathing while you hold.'
     ],
     videoUrl: 'https://www.youtube.com/embed/pYcpY20QaE8'
   },
@@ -347,11 +352,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: true,
     pushupHandlesCompatible: false,
-    instructions: 'Hang from overhead bar. Pull chest up until chin clears bar. Lower under strict eccentric control without swinging.',
+    instructions: 'Hang from a firm bar with straight arms. Pull yourself up until your chin is over the bar, then lower yourself slowly.',
     formTips: [
-      'Begin the movement by depressing shoulder blades down away from ears.',
-      'Drive elbows down into your ribs.',
-      'Control the negative descent over 2-3 seconds.'
+      'Start by pulling your shoulders down, away from your ears.',
+      'Do not swing your legs.',
+      'Take 2 to 3 seconds to come down.'
     ],
     videoUrl: 'https://www.youtube.com/embed/eGo4IYlbE5g'
   },
@@ -378,11 +383,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: true,
     pushupHandlesCompatible: false,
-    instructions: 'Step or jump up to top chin-over-bar position. Resist gravity and lower yourself down as slowly as possible (target 4-5 seconds). Step up and repeat.',
+    instructions: 'Step on a chair so that your chin is over the bar. Take your feet off and lower yourself as slowly as you can, about 4 to 5 seconds. Step up and repeat.',
     formTips: [
-      'Focus strictly on maximum eccentric braking control.',
-      'Keep core engaged to prevent swaying.',
-      'Perform fewer, higher-quality slow reps (3-5 reps).'
+      'Only the way down counts; use the chair to get up again.',
+      'Keep your body still, without swinging.',
+      '3 to 5 slow ones are enough.'
     ],
     videoUrl: 'https://www.youtube.com/embed/eGo4IYlbE5g'
   },
@@ -490,8 +495,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: true,
-    instructions: 'Pike hips high into an inverted V. Lower crown of head forward toward floor between hands, press floor away back to lockout.',
-    formTips: ['Lower head forward forming a tripod with hands.', 'Keep hips stacked high.'],
+    instructions: 'Start on hands and feet with your hips high, like an upside-down V. Bend your arms until your head is close to the floor between your hands, then push back up.',
+    formTips: [
+      'Keep your hips high all the time.',
+      'Go down slowly so that your head never bumps the floor.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/qEwKCR5JCog'
   },
 
@@ -691,8 +699,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Hands under sternum with index fingers and thumbs forming a diamond. Lower chest to hands with elbows tucked tight, press up.',
-    formTips: ['Keep elbows tucked alongside ribs.'],
+    instructions: 'Do a push-up with your hands close together under your chest, thumbs and first fingers touching. Bend your arms until your chest is close to your hands, then push up.',
+    formTips: [
+      'Keep your elbows close to your body.',
+      'Keep your body in one straight line.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
   },
 
@@ -751,8 +762,13 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Feet shoulder-width apart. Squat down until hip crease is below knee level while keeping chest proud; stand up to full extension.',
-    formTips: ['Keep chest up and knees tracking over toes.'],
+    instructions: 'Stand with your feet as wide as your shoulders. Push your hips back and bend your knees as if you sit down on a chair, then stand up again.',
+    formTips: [
+      'Keep your heels on the floor and your chest up.',
+      'Let your knees point the same way as your toes.',
+      'Go down slowly, only as deep as it feels comfortable.',
+      'Not steady yet? Hold on to a table, or sit down on a chair and stand up again.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
   },
   {
@@ -946,8 +962,12 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Step backward into a lunge with front shin vertical. Push smoothly through front lead heel to return to standing.',
-    formTips: ['Keep torso upright and proud.', 'Lower rear knee gently to hover 1 inch off the floor.'],
+    instructions: 'Stand straight and take a big step back with one foot. Bend both knees until the back knee is just above the floor, then push yourself back up to standing.',
+    formTips: [
+      'Keep your upper body upright.',
+      'Push through the heel of the front foot.',
+      'Hold on to a wall if you lose your balance.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/D7KaRcUTQeE'
   },
 
@@ -1005,11 +1025,12 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Maintain a straight rigid line from head to heels on forearms and toes. Squeeze glutes and abdominal wall tight to resist spinal sagging.',
+    instructions: 'Rest on your forearms and toes, with your elbows under your shoulders. Hold your body in one straight line for the given number of seconds.',
     formTips: [
-      'Tuck pelvis into slight posterior tilt.',
-      'Push floor away with forearms to protract scapulae.',
-      'Breathe rhythmically without dropping hips.'
+      'Tighten your belly and your bottom so that your hips do not sink.',
+      'Look at the floor and keep breathing.',
+      'Too hard? Put your knees on the floor.',
+      'Stop when your hips start to drop, even if there is time left.'
     ],
     videoUrl: 'https://www.youtube.com/embed/pSHjTRCQxIw'
   },
@@ -1034,8 +1055,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Lie on back with arms pointing to ceiling and knees at 90 degrees. Lower opposite arm and leg simultaneously while pressing lower back into floor.',
-    formTips: ['Keep lower back glued to floor.', 'Move smoothly and deliberately.'],
+    instructions: 'Lie on your back with your arms pointing to the ceiling and your knees bent above your hips. Slowly lower one arm and the opposite leg, bring them back, then change sides.',
+    formTips: [
+      'Keep your lower back on the floor the whole time.',
+      'If your back lifts, lower your arm and leg less far.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/4XLEnwUr1d8'
   },
   {
@@ -1084,8 +1108,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: true,
     pushupHandlesCompatible: false,
-    instructions: 'Hang from pull-up bar. Flex abs and raise knees or toes to waist height without swinging momentum.',
-    formTips: ['Roll pelvis upward at top of rep.', 'Avoid using body swing.'],
+    instructions: 'Hang from a firm bar. Lift your knees to the height of your hips, then lower them slowly.',
+    formTips: [
+      'Do not swing.',
+      'Bent knees are easier than straight legs.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/hdng3Nm1x_E'
   },
 
@@ -1200,8 +1227,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Squat down, then explode upward into a vertical jump. Land softly through balls of feet and absorb into next squat.',
-    formTips: ['Land softly like a cat to absorb force.', 'Keep knees tracking out.'],
+    instructions: 'Bend your knees into a squat, then jump up. Land softly with bent knees and go straight into the next one.',
+    formTips: [
+      'Land quietly, on the front of your feet first.',
+      'Do normal squats without the jump if your knees hurt or the floor is hard.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/MeIiIdhvXT4'
   },
   {
@@ -1227,8 +1257,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: true,
-    instructions: 'From high plank position, drive knees alternately toward chest in a rhythmic running cadence while keeping hips level.',
-    formTips: ['Maintain flat spine without hips bouncing up.', 'Keep shoulders directly above wrists.'],
+    instructions: 'Start on your hands and toes with straight arms. Pull one knee towards your chest, then change legs, as if you run on the spot.',
+    formTips: [
+      'Keep your hands under your shoulders and your hips low.',
+      'Slow steps are fine; keep your back straight.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
   },
   {
@@ -1254,8 +1287,36 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: true,
-    instructions: 'In a solid plank, tap opposite shoulder with hand while resisting any hip rotation. Hold solid isometric tension.',
-    formTips: ['Widen feet slightly to anchor pelvis.', 'Do not let torso sway side to side.'],
+    instructions: 'Start on your hands and toes with straight arms. Touch your left shoulder with your right hand, put it down and change sides.',
+    formTips: [
+      'Put your feet wider apart to be steadier.',
+      'Try not to turn your hips.'
+    ],
+    videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
+  },
+  {
+    name: 'Wall Push-Ups',
+    targetMuscle: 'chest',
+    secondaryMuscles: ['triceps', 'shoulders', 'core'],
+    equipment: 'bodyweight',
+    movementPattern: 'horizontal_push',
+    movementSubtype: 'wall_pushup',
+    mechanic: 'compound',
+    laterality: 'bilateral',
+    axialLoading: 'none',
+    stabilityDemand: 'low',
+    fatigueCost: 1,
+    recoveryDemandHours: 24,
+    difficulty: 'beginner',
+    defaultRepRange: { min: 8, max: 15 },
+    defaultRestSeconds: 60,
+    isTimeBased: false,
+    progressionMethod: 'bodyweight_ladder',
+    benchRequired: false,
+    pullupBarRequired: false,
+    pushupHandlesCompatible: false,
+    instructions: 'Stand an arm\'s length from a wall with both hands flat on it at chest height. Bend your arms until your nose is close to the wall, then push away until your arms are straight.',
+    formTips: ['Keep your body in one straight line from head to heels.', 'Step further away from the wall to make it harder.'],
     videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
   },
   {
@@ -1279,8 +1340,12 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Hands placed on elevated surface like couch or table. Lower chest to surface edge and press up with core braced.',
-    formTips: ['Keep body in rigid plank.', 'Tuck elbows at 45 degrees.'],
+    instructions: 'Put your hands on the edge of something firm, such as a table or a sofa, and step back until your body is straight. Bend your arms until your chest is close to the edge, then push back up.',
+    formTips: [
+      'Check first that it cannot slide away.',
+      'Keep your body in one straight line.',
+      'The higher your hands, the easier it is.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/IODxDxX7oi4'
   },
   {
@@ -1329,8 +1394,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: true,
     pushupHandlesCompatible: false,
-    instructions: 'Step or jump up to get chin over bar. Lower down smoothly over 5 seconds until arms are completely straight.',
-    formTips: ['Count 5 full seconds on the way down.', 'Keep shoulders engaged.'],
+    instructions: 'Step on a chair so that your chin is over the bar. Take your feet off and lower yourself for about 5 seconds until your arms are straight.',
+    formTips: [
+      'Count to 5 on the way down.',
+      'Use the chair to get up again.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/eGo4IYlbE5g'
   },
   {
@@ -1354,8 +1422,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Lie on floor with knees bent. Drive through heels to extend hips toward ceiling; squeeze glutes for 1 second at top.',
-    formTips: ['Do not hyperextend lower back; squeeze glutes.', 'Keep knees tracking in line with toes.'],
+    instructions: 'Lie on your back with your knees bent and your feet flat on the floor. Lift your hips until your body is straight from shoulders to knees, hold for 1 second and lower them slowly.',
+    formTips: [
+      'Push through your heels and squeeze your bottom at the top.',
+      'Do not arch your back.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/JCXUYuzwNrM'
   },
   {
@@ -1379,8 +1450,11 @@ export const COMPREHENSIVE_EXERCISE_CATALOG: ExerciseCatalogItem[] = [
     benchRequired: false,
     pullupBarRequired: false,
     pushupHandlesCompatible: false,
-    instructions: 'Stand on one leg with soft knee bend. Hinge at hip, extending opposite leg straight back until torso is nearly parallel to floor.',
-    formTips: ['Keep pelvis square to the floor without rotating open.', 'Squeeze standing glute to return to upright posture.'],
+    instructions: 'Stand on one leg with the knee slightly bent. Lean forward while the other leg goes straight back, then come up again.',
+    formTips: [
+      'Keep your back straight and your hips level.',
+      'Touch a wall with one hand if you lose your balance.'
+    ],
     videoUrl: 'https://www.youtube.com/embed/JCXUYuzwNrM'
   }
 ];

@@ -10,6 +10,8 @@ RUN npm run build
 
 FROM node:20-alpine
 WORKDIR /app
+# Never run the image in development mode by accident
+ENV NODE_ENV=production
 # Prisma's engines need OpenSSL; the Prisma CLI (a runtime dependency) applies the migrations at start-up
 RUN apk add --no-cache openssl
 COPY --from=builder /app/dist ./dist

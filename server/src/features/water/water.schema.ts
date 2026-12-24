@@ -1,17 +1,18 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
+import { LIMITS, amount, calendarDate, clockTime } from '../../utils/limits';
 import { clientRequestIdPattern } from '../../utils/idempotency';
 
 export const getWaterLogsSchema = z.object({
   query: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+    date: calendarDate()
   })
 });
 
 export const createWaterLogSchema = z.object({
   body: z.object({
-    amount: z.number().positive('Amount must be positive'),
-    time: z.string().regex(/^\d{2}:\d{2}$/, 'Time must be in HH:MM format'),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
+    amount: amount('Amount', LIMITS.waterMl, 'ml'),
+    time: clockTime(),
+    date: calendarDate(),
     clientRequestId: z.string().regex(clientRequestIdPattern, 'Invalid clientRequestId').optional()
   })
 });

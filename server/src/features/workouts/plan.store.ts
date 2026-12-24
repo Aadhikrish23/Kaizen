@@ -1,3 +1,4 @@
+import { COMPREHENSIVE_EXERCISE_CATALOG } from '../planner/engine/exerciseCatalog';
 import { prisma, isUniqueViolation } from '../../config/prisma';
 import { toDoc } from '../../utils/doc';
 import { AppError } from '../../middleware/errorHandler';
@@ -45,6 +46,13 @@ export interface IPlannedDay {
   unresolvedSlots?: string[];
 }
 
+/** What an automatic change replaced, so that correcting the same day's log can take it back first. */
+export interface IAdaptationUndo {
+  direction: 'up' | 'hold' | 'down';
+  before: Array<{ dayNumber: number; exercise: IPlannedExercise }>;
+  after: { exerciseName: string; targetSets: number; targetReps: number };
+}
+
 export interface IDailyAdaptation {
   date: string;
   reason: string;
@@ -52,6 +60,7 @@ export interface IDailyAdaptation {
   exerciseName?: string;
   oldValue?: number | string;
   newValue?: number | string;
+  auto?: IAdaptationUndo; // set by the bodyweight progression after a logged session
 }
 
 export interface IPlannerPreferences {
@@ -61,6 +70,8 @@ export interface IPlannerPreferences {
   experienceLevel: 'beginner' | 'intermediate' | 'advanced';
   targetFocus: 'hypertrophy' | 'strength' | 'fat_loss' | 'general_fitness';
   preferredDays?: string[];
+  maxPushups?: number; // most push-ups in a row, as the person told us
+  maxPullups?: number;
 }
 
 export interface IUserWorkoutPlan {
@@ -77,6 +88,8 @@ export interface IUserWorkoutPlan {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const PLAN_NULLS = ['lastEvaluatedDate'] as const;
 
@@ -111,9 +124,36 @@ export const applyPlanDefaults = (plan: any): any => {
   return plan;
 };
 
+/** Day 1 is always Monday. Plans generated earlier can carry the wrong weekday on some days; a name the person chose is kept. */
+export const repairDayNames = (schedule: IPlannedDay[]): IPlannedDay[] =>
+  schedule.map((d) => {
+    const right = DAY_NAMES[d.dayNumber - 1];
+    return right && d.dayName !== right && DAY_NAMES.includes(d.dayName) ? { ...d, dayName: right } : d;
+  });
+
+const HOW_TO = new Map(
+  COMPREHENSIVE_EXERCISE_CATALOG.filter((e) => e.equipment === 'bodyweight').map((e) => [e.name.toLowerCase(), [e.instructions, ...e.formTips]])
+);
+
+/** Bodyweight exercises of a generated plan always show the current how-to of the catalog: first what to do, then what to watch. */
+export const withCurrentSteps = (schedule: IPlannedDay[]): IPlannedDay[] =>
+  schedule.map((d) => ({
+    ...d,
+    exercises: (d.exercises ?? []).map((e) => {
+      const steps = HOW_TO.get(String(e.exerciseName).toLowerCase());
+      return steps ? { ...e, formTips: [...steps] } : e;
+    }),
+  }));
+
 /** The user's plan as a plain mutable document (or null). Change it in place, then call savePlan. */
-export const loadPlan = async (userId: string): Promise<IUserWorkoutPlan | null> =>
-  toDoc(await prisma.userWorkoutPlan.findUnique({ where: { userId } }), PLAN_NULLS);
+export const loadPlan = async (userId: string): Promise<IUserWorkoutPlan | null> => {
+  const plan: IUserWorkoutPlan | null = toDoc(await prisma.userWorkoutPlan.findUnique({ where: { userId } }), PLAN_NULLS);
+  if (plan && Array.isArray(plan.schedule)) {
+    plan.schedule = repairDayNames(plan.schedule);
+    if (!plan.isCustomPlan) plan.schedule = withCurrentSteps(plan.schedule);
+  }
+  return plan;
+};
 
 /** A not-yet-saved plan with the schema defaults the model used to apply. */
 export const newPlan = (fields: Partial<IUserWorkoutPlan> & { userId: string }): IUserWorkoutPlan =>

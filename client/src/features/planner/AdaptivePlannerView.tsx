@@ -36,6 +36,7 @@ import { CalibrationPrompt } from './CalibrationPrompt';
 import { AddExerciseToDayModal } from './AddExerciseToDayModal';
 import { CustomPlanBuilderModal } from './CustomPlanBuilderModal';
 import { downloadWorkoutPlanPdf } from '../../services/workoutPlanPdfService';
+import { hasCompletedSets, readDraft, removeDraft } from '../workouts/session';
 import { PlannedDay, PlannedExercise, PlannerPreferences, Exercise } from '../../types';
 
 interface AdaptivePlannerViewProps {
@@ -77,6 +78,7 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
   const [durationMinutes, setDurationMinutes] = useState<number>(45);
   const [splitStyle, setSplitStyle] = useState<'full_body' | 'upper_lower' | 'ppl' | 'home_dumbbell'>('full_body');
   const [experienceLevel, setExperienceLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('beginner');
+  const [maxPushups, setMaxPushups] = useState<string>(''); // how many in one go; empty: not answered
   const [targetFocus, setTargetFocus] = useState<'hypertrophy' | 'strength' | 'fat_loss' | 'general_fitness'>('general_fitness');
 
   // Active day selection
@@ -105,16 +107,13 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
       setSplitStyle(plan.preferences.splitStyle);
       setExperienceLevel(plan.preferences.experienceLevel);
       setTargetFocus(plan.preferences.targetFocus);
+      setMaxPushups(plan.preferences.maxPushups === undefined || plan.preferences.maxPushups === null ? '' : String(plan.preferences.maxPushups));
     }
   }, [plan]);
 
   const schedule = plan?.schedule || [];
   const selectedDay: PlannedDay | undefined = schedule.find((d) => d.dayNumber === selectedDayNumber) || schedule[0];
   const inventoryEquipment = inventory?.equipment || [];
-
-  if (loadingPlan && !plan) {
-    return <LoadingState message="Loading your workout routine..." />;
-  }
 
   const handleGeneratePlan = async () => {
     const preferences: PlannerPreferences = {
@@ -123,8 +122,15 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
       splitStyle,
       experienceLevel,
       targetFocus,
+      ...(maxPushups.trim() !== '' && Number.isInteger(Number(maxPushups)) ? { maxPushups: Number(maxPushups) } : {}),
     };
-    await configurePlan(preferences);
+    try {
+      await configurePlan(preferences);
+    } catch (err) {
+      setActivateError((err as Error).message || 'The plan could not be generated. Please try again.');
+      setTimeout(() => setActivateError(null), 6000);
+      return;
+    }
     setShowConfigurator(false);
     setSelectedDayNumber(1);
     setActionNotice('Training program updated with new preferences.');
@@ -135,8 +141,14 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
   const [activateError, setActivateError] = useState<string | null>(null);
 
   const handleActivateDay = async (dayNumber: number, force = false) => {
+    // Sets typed on the workout screen but not saved yet would be lost as well: ask first
+    if (!force && hasCompletedSets(readDraft(localStorage, user?.id ?? '', currentDate))) {
+      setPendingReplaceDay(dayNumber);
+      return;
+    }
     try {
       await activatePlannedDay(force ? { dayNumber, date: currentDate, force: true } : { dayNumber, date: currentDate });
+      removeDraft(localStorage, user?.id ?? '', currentDate);
       setPendingReplaceDay(null);
       setActionNotice(`Day ${dayNumber} loaded into today's session.`);
       setTimeout(() => setActionNotice(null), 2500);
@@ -176,8 +188,8 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
       targetMuscle: planEx.targetMuscle as any,
       equipment: planEx.equipment as any,
       videoUrl: planEx.videoUrl || 'https://www.youtube.com/embed/rT7DgCr-3pg',
-      formTips: planEx.formTips || ['Maintain braced core and aligned spine.'],
-      instructions: planEx.notes || 'Execute repetitions with strict form and full range of motion.',
+      formTips: planEx.formTips || [],
+      instructions: '',
       difficulty: experienceLevel,
     };
     setActiveVideoExercise(exObj);
@@ -285,6 +297,10 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
     }
   }, [selectedDayNumber, plan]);
 
+  if (loadingPlan && !plan) {
+    return <LoadingState message="Loading your workout routine..." />;
+  }
+
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
       {/* Clean, Human Header */}
@@ -373,6 +389,13 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
         <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
           You have not set up your equipment yet, so this plan uses bodyweight exercises only. Choose your equipment in the
           Inventory tab (bodyweight only, home dumbbells or full gym) and regenerate the plan.
+        </div>
+      )}
+
+      {plan && !plan.isCustomPlan && (plan.preferences?.maxPushups === undefined || plan.preferences?.maxPushups === null) && !showConfigurator && (
+        <div className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-100 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>This plan assumes that you are just starting. Tell us how many push-ups you can do and it will fit you better.</span>
+          <button type="button" className="underline font-semibold py-1" onClick={() => setShowConfigurator(true)}>Set my level</button>
         </div>
       )}
 
@@ -492,6 +515,40 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
             </div>
 
 
+            {/* Starting strength */}
+            <div className="pt-2 border-t border-kaizen-border/60">
+              <label htmlFor="max-pushups" className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">How many push-ups can you do in one go?</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="max-pushups"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="200"
+                  step="1"
+                  value={maxPushups}
+                  onChange={(e) => setMaxPushups(e.target.value)}
+                  placeholder="e.g. 3"
+                  className="w-24 bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-2 text-sm text-kaizen-text focus:border-emerald-500 outline-none"
+                />
+                <div className="flex gap-1.5">
+                  {[0, 3, 8, 15].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setMaxPushups(String(n))}
+                      className={`px-3 py-2 text-xs rounded-control border ${maxPushups === String(n) ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-kaizen-bg border-kaizen-border text-kaizen-muted hover:text-white'}`}
+                    >
+                      {n === 0 ? 'None yet' : n === 15 ? '15 or more' : `About ${n}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs text-kaizen-muted mt-1.5">
+                The plan starts at your level: wall or raised-hands push-ups when a full one is still hard. A guess is fine; the plan adjusts after each saved workout.
+              </p>
+            </div>
+
             <div className="flex justify-end pt-2 border-t border-kaizen-border/60">
               <Button
                 size="sm"
@@ -531,13 +588,13 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white font-mono">
-                    {day.dayName.slice(0, 3).toUpperCase()} <span className="text-[10px] text-kaizen-subtle font-normal">D{day.dayNumber}</span>
+                    {day.dayName.slice(0, 3).toUpperCase()} <span className="text-[11px] text-kaizen-subtle font-normal">D{day.dayNumber}</span>
                     <span className="sr-only">Day {day.dayNumber}</span>
                   </span>
                   {day.isRestDay ? (
-                    <span className="text-[10px] font-mono text-kaizen-subtle">Rest</span>
+                    <span className="text-[11px] font-mono text-kaizen-subtle">Rest</span>
                   ) : (
-                    <span className="text-[10px] font-mono text-emerald-400 font-semibold">
+                    <span className="text-[11px] font-mono text-emerald-400 font-semibold">
                       {day.exercises.length} moves
                     </span>
                   )}
@@ -808,14 +865,14 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                               {ex.exerciseName}
                             </span>
                             {ex.isConditioning && (
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-semibold">
+                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-semibold">
                                 Circuit Station
                               </span>
                             )}
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-secondary border border-white/5 capitalize">
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-secondary border border-white/5 capitalize">
                               {ex.targetMuscle}
                             </span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-muted border border-white/5 capitalize">
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-kaizen-text-muted border border-white/5 capitalize">
                               {ex.equipment}
                             </span>
                           </div>

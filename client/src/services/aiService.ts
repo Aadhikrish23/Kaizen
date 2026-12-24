@@ -90,7 +90,9 @@ export const useRecommendations = (date?: string, refreshKey?: number) => {
     queryKey: ['ai', 'recommendations', date, refreshKey],
     queryFn: async () => {
       return api.get<MealSuggestion[]>(`/ai/recommendations${date ? `?date=${encodeURIComponent(date)}` : ''}`);
-    }
+    },
+    // While the same day is loaded again the list stays, so the page below it does not jump
+    placeholderData: (previous, query) => (query?.queryKey[2] === date ? previous : undefined),
   });
 };
 

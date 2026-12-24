@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../api/client';
+import { bodyProblem, dobProblem, lowestHealthyWeightKg, rangeProblem, weightLossProblem } from '../../utils/bodyChecks';
 
 interface FormData {
   name: string;
@@ -12,6 +13,7 @@ interface FormData {
   gender: 'male' | 'female' | 'other' | '';
   heightCm: string;
   currentWeightKg: string;
+  targetWeightKg: string;
   goal: 'lose_weight' | 'gain_weight' | 'maintain_weight' | '';
   activityLevel: 'sedentary' | 'lightly_active' | 'moderately_active' | 'very_active' | 'extra_active' | '';
   calorieDailyTarget: string;
@@ -23,6 +25,7 @@ interface TdeeResult {
   tdee: number;
   recommendedCalories: number;
   recommendedProteinG: number;
+  notice?: string | null;
 }
 
 const GOALS = [
@@ -53,6 +56,7 @@ export const Onboarding: React.FC = () => {
     gender: '',
     heightCm: '',
     currentWeightKg: '',
+    targetWeightKg: '',
     goal: '',
     activityLevel: '',
     calorieDailyTarget: '',
@@ -60,19 +64,41 @@ export const Onboarding: React.FC = () => {
     waterDailyTargetMl: '2500',
   });
 
-  const set = (field: keyof FormData, value: string) =>
+  const set = (field: keyof FormData, value: string) => {
+    setError('');
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const height = Number(form.heightCm);
+  const weight = Number(form.currentWeightKg);
+  const problems = {
+    dob: dobProblem(form.dob),
+    heightCm: rangeProblem('heightCm', form.heightCm),
+    currentWeightKg: rangeProblem('currentWeightKg', form.currentWeightKg) || (form.heightCm && !rangeProblem('heightCm', form.heightCm) ? bodyProblem(weight, height) : ''),
+    targetWeightKg: rangeProblem('targetWeightKg', form.targetWeightKg),
+    calorieDailyTarget: rangeProblem('calorieDailyTarget', form.calorieDailyTarget),
+    proteinDailyTargetG: rangeProblem('proteinDailyTargetG', form.proteinDailyTargetG),
+    waterDailyTargetMl: rangeProblem('waterDailyTargetMl', form.waterDailyTargetMl),
+  };
+  const noWeightLoss = weightLossProblem(weight, height, form.dob);
+  const wantsChange = form.goal === 'lose_weight' || form.goal === 'gain_weight';
+  const targetDirection =
+    !form.targetWeightKg || problems.targetWeightKg ? ''
+      : form.goal === 'gain_weight' && Number(form.targetWeightKg) <= weight ? `To gain weight, choose a target above ${weight} kg`
+      : form.goal === 'lose_weight' && Number(form.targetWeightKg) >= weight ? `To lose weight, choose a target below ${weight} kg`
+      : '';
+  const lowest = height ? lowestHealthyWeightKg(height) : 0;
 
   const stepValid = () => {
-    if (step === 1) return form.name && form.dob && form.gender;
-    if (step === 2) return form.heightCm && form.currentWeightKg;
-    if (step === 3) return form.goal;
+    if (step === 1) return form.name.trim() && form.dob && !problems.dob && form.gender;
+    if (step === 2) return form.heightCm && form.currentWeightKg && !problems.heightCm && !problems.currentWeightKg;
+    if (step === 3) return form.goal && !(form.goal === 'lose_weight' && noWeightLoss) && (!wantsChange || (!problems.targetWeightKg && !targetDirection));
     if (step === 4) return form.activityLevel;
-    if (step === 5) return form.calorieDailyTarget && form.waterDailyTargetMl;
+    if (step === 5) return form.calorieDailyTarget && form.proteinDailyTargetG && form.waterDailyTargetMl && !problems.calorieDailyTarget && !problems.proteinDailyTargetG && !problems.waterDailyTargetMl;
     return true;
   };
 
-  const fetchTdee = async (activityLevel: string) => {
+  const fetchTdee = async (activityLevel: string): Promise<boolean> => {
     try {
       const result = await apiClient.post('/profile/tdee', {
         dob: form.dob,
@@ -88,15 +114,23 @@ export const Onboarding: React.FC = () => {
         calorieDailyTarget: String(result.recommendedCalories),
         proteinDailyTargetG: String(result.recommendedProteinG),
       }));
-    } catch {
-      // use defaults
+      return true;
+    } catch (err) {
+      const e = err as { status?: number; message?: string };
+      // The server says what is wrong with an answer; without a connection the targets can still be typed by hand
+      if (e.status === 400) {
+        setError(e.message || 'Please check your answers.');
+        return false;
+      }
+      return true;
     }
   };
 
   const handleNext = async () => {
     if (step === 4 && form.activityLevel) {
-      await fetchTdee(form.activityLevel);
+      if (!(await fetchTdee(form.activityLevel))) return;
     }
+    setError('');
     setStep((s) => s + 1);
   };
 
@@ -110,11 +144,11 @@ export const Onboarding: React.FC = () => {
     setIsLoading(true);
     try {
       await apiClient.patch('/profile', { onboardingComplete: true });
-    } catch {
-      // ignore
-    } finally {
       updateUser({ onboardingComplete: true });
       navigate('/dashboard');
+    } catch (err) {
+      setError((err as Error).message || 'That did not work. Please try again.');
+    } finally {
       setIsLoading(false);
     }
   };
@@ -129,16 +163,17 @@ export const Onboarding: React.FC = () => {
         heightCm: Number(form.heightCm),
         currentWeightKg: Number(form.currentWeightKg),
         goal: form.goal,
+        ...(wantsChange && form.targetWeightKg ? { targetWeightKg: Number(form.targetWeightKg) } : {}),
         activityLevel: form.activityLevel,
         calorieDailyTarget: Number(form.calorieDailyTarget),
         proteinDailyTargetG: Number(form.proteinDailyTargetG),
         waterDailyTargetMl: Number(form.waterDailyTargetMl),
       };
       await apiClient.post('/profile/onboarding', payload);
-      updateUser({ onboardingComplete: true });
+      updateUser({ ...payload, onboardingComplete: true } as Parameters<typeof updateUser>[0]);
       navigate('/dashboard');
-    } catch {
-      setError('Failed to save your profile. Please try again.');
+    } catch (err) {
+      setError((err as Error).message || 'Failed to save your profile. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -223,6 +258,7 @@ export const Onboarding: React.FC = () => {
                 label="Date of Birth"
                 type="date"
                 value={form.dob}
+                error={problems.dob}
                 onChange={(e) => set('dob', e.target.value)}
               />
               <div>
@@ -255,6 +291,7 @@ export const Onboarding: React.FC = () => {
                 label="Height (cm)"
                 type="number"
                 value={form.heightCm}
+                error={problems.heightCm}
                 onChange={(e) => set('heightCm', e.target.value)}
                 placeholder="e.g. 175"
               />
@@ -262,6 +299,7 @@ export const Onboarding: React.FC = () => {
                 label="Current Weight (kg)"
                 type="number"
                 value={form.currentWeightKg}
+                error={problems.currentWeightKg}
                 onChange={(e) => set('currentWeightKg', e.target.value)}
                 placeholder="e.g. 75.5"
               />
@@ -281,6 +319,22 @@ export const Onboarding: React.FC = () => {
                   onClick={() => set('goal', g.id)}
                 />
               ))}
+              {form.goal === 'lose_weight' && noWeightLoss && (
+                <p role="alert" className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{noWeightLoss}</p>
+              )}
+              {wantsChange && !(form.goal === 'lose_weight' && noWeightLoss) && (
+                <div className="pt-2 space-y-1.5">
+                  <Input
+                    label="Target Weight (kg, optional)"
+                    type="number"
+                    value={form.targetWeightKg}
+                    error={problems.targetWeightKg || targetDirection}
+                    onChange={(e) => set('targetWeightKg', e.target.value)}
+                    placeholder={form.goal === 'gain_weight' ? `e.g. ${Math.max(lowest, Math.round(weight + 3))}` : `e.g. ${Math.max(lowest, Math.round(weight - 3))}`}
+                  />
+                  <p className="text-xs text-kaizen-muted">For your height, a weight of {lowest} kg or more is outside the underweight range. You can change your target later.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -320,6 +374,7 @@ export const Onboarding: React.FC = () => {
                 label="Calorie Target (kcal/day)"
                 type="number"
                 value={form.calorieDailyTarget}
+                error={problems.calorieDailyTarget}
                 onChange={(e) => set('calorieDailyTarget', e.target.value)}
                 placeholder="e.g. 2000"
               />
@@ -327,6 +382,7 @@ export const Onboarding: React.FC = () => {
                 label="Protein Target (g/day)"
                 type="number"
                 value={form.proteinDailyTargetG}
+                error={problems.proteinDailyTargetG}
                 onChange={(e) => set('proteinDailyTargetG', e.target.value)}
                 placeholder="e.g. 150"
               />
@@ -334,12 +390,15 @@ export const Onboarding: React.FC = () => {
                 label="Water Target (ml/day)"
                 type="number"
                 value={form.waterDailyTargetMl}
+                error={problems.waterDailyTargetMl}
                 onChange={(e) => set('waterDailyTargetMl', e.target.value)}
                 placeholder="e.g. 2500"
               />
-              {error && <p className="text-sm text-rose-400">{error}</p>}
+              {tdee?.notice && <p className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-100">{tdee.notice}</p>}
             </div>
           )}
+
+          {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
 
           {/* Navigation */}
           <div className="flex items-center justify-between mt-6 pt-4 border-t border-kaizen-border">

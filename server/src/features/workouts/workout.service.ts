@@ -1,12 +1,14 @@
 import { recordActivity } from '../gamification/gamification.service';
 import { isPerformedWorkout } from '../reports/aggregate';
-import { applyWorkingWeightToPlan } from '../planner/planner.service';
+import { applyWorkingWeightToPlan, progressPlanFromWorkout } from '../planner/planner.service';
 import { todayInTz, weekdayOfDate } from '../../utils/dates';
 import { getUserTimezone } from '../../utils/userTimezone';
 import { prisma } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
 import { deleteOwned } from '../../utils/ownedOps';
 import { loadPlan } from './plan.store';
+import { AppError } from '../../middleware/errorHandler';
+import { withWorkoutDayLock } from './workout.lock';
 import { computeVolumeKg } from './workout.volume';
 import * as inventoryService from '../inventory/inventory.service';
 
@@ -20,10 +22,11 @@ const DEFAULT_SPLITS = [
   { dayIndex: 0, splitName: 'Active Recovery / Rest', muscles: [] } // Sunday
 ];
 
-export const getSchedule = async (userId?: string) => {
+/** What the plan says for `date` (default: the user's today) and the day after it. */
+export const getSchedule = async (userId?: string, date?: string) => {
   // Weekday of the user's current calendar day in their timezone (see docs/timezone.md).
   const tz = userId ? await getUserTimezone(userId) : undefined;
-  const jsDay = weekdayOfDate(todayInTz(tz)); // 0-6
+  const jsDay = weekdayOfDate(date ?? todayInTz(tz)); // 0-6
   const tomorrowDay = (todayDay: number) => (todayDay + 1) % 7;
 
   // If user has a workout plan configured, align to their plan
@@ -118,6 +121,10 @@ export const getWorkouts = async (userId: string, date?: string) => {
   return toDoc(await prisma.workoutLog.findFirst({ where: { date: String(date), userId }, orderBy: OLDEST_FIRST }));
 };
 
+const comparable = (exercises: unknown) =>
+  JSON.stringify((Array.isArray(exercises) ? exercises : []).map((e: any) => [e.exerciseName, (e.sets ?? []).map((x: any) => [x.weightKg ?? 0, x.reps ?? 0, x.rpe ?? null, !!x.completed])]));
+const sameExercises = (a: unknown, b: unknown) => comparable(a) === comparable(b);
+
 export const createOrUpdateWorkout = async (data: any) => {
     let savedWorkout: any;
   // A set that does not say otherwise is a completed set (the old subdocument default)
@@ -125,24 +132,33 @@ export const createOrUpdateWorkout = async (data: any) => {
     ex && Array.isArray(ex.sets) ? { ...ex, sets: ex.sets.map((s: any) => (s ? { ...s, completed: s.completed ?? true } : s)) } : ex
   );
   const totalVolumeKg = computeVolumeKg(exercises);
-  const workout = await prisma.workoutLog.findFirst({ where: { date: String(data.date), userId: data.userId }, orderBy: OLDEST_FIRST });
-  if (workout) {
-    savedWorkout = toDoc(
-      await prisma.workoutLog.update({
-        where: { id: workout.id },
-        data: {
-          splitName: data.splitName ?? workout.splitName,
-          muscleGroups: data.muscleGroups || workout.muscleGroups,
-          exercises,
-          totalVolumeKg,
-          durationMinutes: data.durationMinutes ?? null,
-          notes: data.notes ?? null,
-        },
-      })
-    );
-  } else {
-    savedWorkout = toDoc(
-      await prisma.workoutLog.create({
+  savedWorkout = await withWorkoutDayLock(data.userId, String(data.date), async (tx) => {
+    const workout = await tx.workoutLog.findFirst({ where: { date: String(data.date), userId: data.userId }, orderBy: OLDEST_FIRST });
+    if (data.baseUpdatedAt !== undefined) {
+      const seen = data.baseUpdatedAt === null ? null : new Date(data.baseUpdatedAt).getTime();
+      const changedSince = (workout?.updatedAt.getTime() ?? null) !== seen;
+      if (workout && changedSince) {
+        if (sameExercises(workout.exercises, exercises)) return toDoc(workout); // the same save sent twice
+        throw new AppError(409, 'WORKOUT_CHANGED', 'This workout was changed somewhere else (another tab or device) after you opened it, so nothing was overwritten. Load the newer version, then add your sets again.');
+      }
+    }
+    if (workout) {
+      return toDoc(
+        await tx.workoutLog.update({
+          where: { id: workout.id },
+          data: {
+            splitName: data.splitName ?? workout.splitName,
+            muscleGroups: data.muscleGroups || workout.muscleGroups,
+            exercises,
+            totalVolumeKg,
+            durationMinutes: data.durationMinutes ?? null,
+            notes: data.notes ?? null,
+          },
+        })
+      );
+    }
+    return toDoc(
+      await tx.workoutLog.create({
         data: {
           date: String(data.date),
           userId: data.userId,
@@ -155,11 +171,18 @@ export const createOrUpdateWorkout = async (data: any) => {
         },
       })
     );
-  }
+  });
 
   // XP only for a performed workout (>= 1 completed set); a planned-but-not-performed log earns nothing
   if (savedWorkout && isPerformedWorkout(savedWorkout as any)) {
     recordActivity(data.userId, 'workout', String(data.date), savedWorkout._id);
+  }
+
+  // Bodyweight targets follow what was really done. A problem here must not fail the save itself.
+  try {
+    await progressPlanFromWorkout(data.userId, { date: String(data.date), exercises });
+  } catch (err) {
+    console.error('[Planner] Could not adjust the plan after a workout', err);
   }
 
   // Synchronize completed exercise weights to user inventory
@@ -193,5 +216,10 @@ export const createOrUpdateWorkout = async (data: any) => {
 };
 
 export const deleteWorkout = async (id: string, userId: string) => {
-  return deleteOwned(prisma.workoutLog, { id, userId });
+  const deleted: any = await deleteOwned(prisma.workoutLog, { id, userId });
+  if (deleted?.date) {
+    // What this session changed in the plan goes back with it
+    await progressPlanFromWorkout(userId, { date: deleted.date, exercises: [] }).catch((err) => console.error('[Planner] Could not adjust the plan after a deletion', err));
+  }
+  return deleted;
 };

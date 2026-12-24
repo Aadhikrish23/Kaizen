@@ -4,11 +4,15 @@ import { Card } from '../../components/ui/Card';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useAnalytics } from '../../services/analyticsService';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend, LineChart, Line } from 'recharts';
+import { useAuth } from '../../contexts/AuthContext';
+import { ExerciseProgressCard } from './ExerciseProgressCard';
 import { Activity, Droplets, Dumbbell, Utensils } from 'lucide-react';
 
 export const AnalyticsDashboard: React.FC = () => {
   const [days, setDays] = useState(30);
   const { data, isLoading, error } = useAnalytics(days);
+  const { user } = useAuth();
+  const waterGoal = user?.waterDailyTargetMl ?? 2500;
 
   if (isLoading) return <LoadingState message="Loading insights..." />;
   if (error || !data) return <div className="text-rose-400 p-4">Failed to load analytics</div>;
@@ -30,7 +34,7 @@ export const AnalyticsDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-kaizen-border">
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Charts & trends</h2>
-          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Longitudinal metabolic, strength, and biometric trends</p>
+          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Food, training and weight over time</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-mono text-kaizen-subtle uppercase">Window:</span>
@@ -54,7 +58,7 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
               <Utensils className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Calories</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Calories</span>
           </div>
           <span className="text-3xl font-bold font-mono text-amber-400">{avgCalories} <span className="text-xs text-kaizen-muted font-normal">kcal</span></span>
         </Card>
@@ -64,7 +68,7 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
               <Activity className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Protein</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Avg Protein</span>
           </div>
           <span className="text-3xl font-bold font-mono text-emerald-400">{avgProtein}<span className="text-xs font-normal">g</span></span>
         </Card>
@@ -74,7 +78,7 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
               <Dumbbell className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Total Sessions</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Total Sessions</span>
           </div>
           <span className="text-3xl font-bold font-mono text-rose-400">{totalWorkouts}</span>
         </Card>
@@ -84,13 +88,15 @@ export const AnalyticsDashboard: React.FC = () => {
             <div className="w-7 h-7 rounded bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
               <Droplets className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Hydration Adherence</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Hydration Adherence</span>
           </div>
           <span className="text-3xl font-bold font-mono text-cyan-400">
-            {chartData.filter((d: any) => d.waterAmount >= 2500).length} <span className="text-xs text-kaizen-muted font-normal">days target</span>
+            {chartData.filter((d: any) => d.waterAmount >= waterGoal).length} <span className="text-xs text-kaizen-muted font-normal">days target</span>
           </span>
         </Card>
       </div>
+
+      <ExerciseProgressCard progress={data.exerciseProgress ?? []} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Caloric Intake Trend */}
@@ -136,7 +142,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Workout Volume */}
-        <Card title="Training Volume Load" subtitle="Total tonnage lifted per recorded workout session" className="card-sheen shadow-subtle">
+        <Card title="Training Volume Load" subtitle="Kilograms moved per day (weight x reps). Exercises without weights are shown above." className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

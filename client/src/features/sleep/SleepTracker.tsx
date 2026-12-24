@@ -95,7 +95,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
-      console.error('Failed to save sleep log', err);
+      alert(`Sleep was not saved: ${(err as Error).message || 'please try again'}`);
     }
   };
 
@@ -105,7 +105,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
       try {
         await deleteSleep(sleepLog._id);
       } catch (err) {
-        console.error('Failed to delete sleep log', err);
+        alert(`Sleep was not deleted: ${(err as Error).message || 'please try again'}`);
       }
     }
   };
@@ -140,7 +140,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
       {sleepLog ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card className="card-sheen shadow-subtle">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Sleep score</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Sleep score</span>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-bold font-mono text-white tracking-tight">{sleepScore}</span>
               <span className="text-xs font-mono text-kaizen-muted">/ 100</span>
@@ -156,14 +156,14 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
             </p>
           </Card>
           <Card className="card-sheen shadow-subtle">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">Hours slept</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">Hours slept</span>
             <div className="mt-2 text-3xl font-bold font-mono text-white">
               {Math.floor(loggedMinutes / 60)}h {loggedMinutes % 60}m
             </div>
             <p className="mt-2 text-xs font-mono text-kaizen-muted">Goal: about 8 hours</p>
           </Card>
           <Card className="card-sheen shadow-subtle">
-            <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider">How you rated it</span>
+            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider">How you rated it</span>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-bold font-mono text-emerald-400">{sleepLog.quality}</span>
               <span className="text-xs font-mono text-kaizen-muted">/ 5</span>
@@ -250,7 +250,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                       }`}
                     >
                       <div className="text-sm font-mono">{star} ★</div>
-                      <div className="text-[10px] mt-0.5">
+                      <div className="text-[11px] mt-0.5">
                         {star === 5 ? 'Excellent' : star === 4 ? 'Great' : star === 3 ? 'Fair' : star === 2 ? 'Poor' : 'Awful'}
                       </div>
                     </button>
@@ -352,7 +352,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
                       <div className="text-sm font-mono font-semibold">
                         {h}h {m > 0 ? `${m}m` : ''}
                       </div>
-                      <div className="text-[10px] text-kaizen-text-muted mt-1">
+                      <div className="text-[11px] text-kaizen-text-muted mt-1">
                         {idx <= 2 ? 'Deep/Physical' : idx === 3 ? 'Balanced' : 'REM/Cognitive'}
                       </div>
                     </div>

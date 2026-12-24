@@ -16,6 +16,7 @@ export const useConfigurePlan = () => {
       api.post<UserWorkoutPlan>('/planner/configure', preferences),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['splitSchedule'] });
     },
   });
 };

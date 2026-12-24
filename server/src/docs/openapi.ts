@@ -3,18 +3,18 @@
 // test/openapi.test.ts fails if the committed file is stale or a route is missing from the document.
 import { z } from 'zod';
 import { parseFoodSchema, recommendationsSchema, chatSchema } from '../features/ai/ai.schema';
-import { registerSchema, loginSchema, resetPasswordSchema } from '../features/auth/auth.schema';
+import { registerSchema, loginSchema, resetPasswordSchema, changePasswordSchema } from '../features/auth/auth.schema';
 import { getExercisesSchema, createExerciseSchema } from '../features/exercises/exercise.schema';
 import { externalRecipesQuerySchema, externalFoodsQuerySchema, importRecipeSchema } from '../features/externalFood/externalFood.schema';
 import { createFoodSchema as createCustomFoodSchema, searchFoodSchema } from '../features/foods/food.schema';
 import { updateInventorySchema, recordWorkingWeightSchema } from '../features/inventory/inventory.schema';
 import { createFoodSchema as createAdminFoodSchema, listFoodsSchema, listUsersSchema, updateFoodSchema, updateUserSchema, foodIdSchema } from '../features/admin/admin.schema';
-import { getMealLogsSchema, createMealLogSchema } from '../features/meals/meal.schema';
+import { getMealLogsSchema, createMealLogSchema, updateMealLogSchema } from '../features/meals/meal.schema';
 import { measurementLogSchema } from '../features/measurements/measurement.schema';
 import {
   configurePlanSchema, adaptPlanSchema, activateDaySchema, swapExerciseSchema, saveCustomPlanSchema, addExerciseToDaySchema, removeExerciseFromDaySchema,
 } from '../features/planner/planner.schema';
-import { updateProfileSchema, completeOnboardingSchema } from '../features/profile/profile.schema';
+import { updateProfileSchema, completeOnboardingSchema, tdeeSchema } from '../features/profile/profile.schema';
 import { createRecipeSchema, updateRecipeSchema } from '../features/recipes/recipe.schema';
 import { putRemindersSchema } from '../features/reminders/reminders.schema';
 import { reportsSchema } from '../features/reports/reports.schema';
@@ -24,7 +24,7 @@ import { upsertSleepSchema, getSleepByDateSchema } from '../features/sleep/sleep
 import { getSummarySchema } from '../features/summary/summary.schema';
 import { getWaterLogsSchema, createWaterLogSchema } from '../features/water/water.schema';
 import { getDailyWeightSchema, upsertWeightSchema } from '../features/weight/weight.schema';
-import { getWorkoutsSchema, createWorkoutSchema } from '../features/workouts/workout.schema';
+import { getWorkoutScheduleSchema, getWorkoutsSchema, createWorkoutSchema } from '../features/workouts/workout.schema';
 
 type ZodReq = z.ZodObject<{ body?: any; query?: any; params?: any }>;
 
@@ -61,7 +61,9 @@ export const ROUTES: RouteDef[] = [
   R('post', '/auth/login', 'Auth', 'Log in (sets the refresh cookie)', { schema: loginSchema, auth: 'none' }),
   R('post', '/auth/refresh', 'Auth', 'Rotate the refresh token (cookie) and issue a new access token', { auth: 'none', notes: 'A refresh token can be used once; replays return 401.' }),
   R('post', '/auth/logout', 'Auth', 'Revoke the refresh token and clear the cookie', { auth: 'none' }),
-  R('post', '/auth/forgot-password', 'Auth', 'Request a password reset (mock: logs the link)', { schema: resetPasswordSchema, auth: 'none' }),
+  R('post', '/auth/forgot-password', 'Auth', 'What to do after forgetting the password (no e-mail service, so nothing is sent)', { schema: resetPasswordSchema, auth: 'none', notes: 'Always answers the same, whether or not the address has an account.' }),
+  R('post', '/auth/change-password', 'Auth', 'Change your password; every other session ends', { schema: changePasswordSchema, notes: 'Returns a new access token and sets a new refresh cookie. A wrong current password is 400 WRONG_PASSWORD.' }),
+  R('post', '/auth/logout-all', 'Auth', 'Sign out on every device'),
   R('get', '/auth/me', 'Auth', 'The authenticated user'),
 
   R('get', '/profile', 'Profile', 'Profile and TDEE'),
@@ -69,7 +71,7 @@ export const ROUTES: RouteDef[] = [
   R('get', '/profile/goal-history', 'Profile', 'History of goal, target weight and target date changes'),
   R('get', '/profile/goal-progress', 'Profile', 'Progress and pace toward the goal'),
   R('post', '/profile/onboarding', 'Profile', 'Complete onboarding', { schema: completeOnboardingSchema }),
-  R('post', '/profile/tdee', 'Profile', 'Compute TDEE for the given body data', { body: { type: 'object' } }),
+  R('post', '/profile/tdee', 'Profile', 'Compute TDEE for the given body data', { schema: tdeeSchema }),
 
   R('get', '/foods/search', 'Foods', 'Search global foods and your custom foods', { schema: searchFoodSchema }),
   R('post', '/foods', 'Foods', 'Create a custom food', { schema: createCustomFoodSchema, status: '201' }),
@@ -109,6 +111,7 @@ export const ROUTES: RouteDef[] = [
   R('delete', '/water/{id}', 'Water', 'Delete a water log'),
   R('get', '/meals', 'Meals', 'Meal logs for a date', { schema: getMealLogsSchema }),
   R('post', '/meals', 'Meals', 'Add a meal log', { schema: createMealLogSchema, status: '201' }),
+  R('patch', '/meals/{id}', 'Meals', 'Correct a meal log (strict body)', { schema: updateMealLogSchema }),
   R('delete', '/meals/{id}', 'Meals', 'Delete a meal log'),
   R('get', '/weight/history', 'Weight', 'All weigh-ins'),
   R('get', '/weight', 'Weight', 'Weigh-in for a date', { schema: getDailyWeightSchema }),
@@ -125,8 +128,8 @@ export const ROUTES: RouteDef[] = [
   R('get', '/exercises', 'Exercises', 'Exercise catalog plus your custom exercises', { schema: getExercisesSchema }),
   R('post', '/exercises', 'Exercises', 'Create a custom exercise', { schema: createExerciseSchema, status: '201' }),
   R('delete', '/exercises/{id}', 'Exercises', 'Delete a custom exercise'),
-  R('get', '/workouts/schedule', 'Workouts', 'Today and tomorrow in your split'),
-  R('get', '/workouts/split/schedule', 'Workouts', 'Alias of /workouts/schedule'),
+  R('get', '/workouts/schedule', 'Workouts', 'A day (default today) and the day after it in your split', { schema: getWorkoutScheduleSchema }),
+  R('get', '/workouts/split/schedule', 'Workouts', 'Alias of /workouts/schedule', { schema: getWorkoutScheduleSchema }),
   R('get', '/workouts', 'Workouts', 'Workout logs', { schema: getWorkoutsSchema }),
   R('post', '/workouts', 'Workouts', 'Create or update the workout for a date', { schema: createWorkoutSchema }),
   R('delete', '/workouts/{id}', 'Workouts', 'Delete a workout log'),

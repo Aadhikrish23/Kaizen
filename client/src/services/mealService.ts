@@ -1,4 +1,4 @@
-﻿import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { MealLog, DailyMeals } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,6 +21,18 @@ export const useAddMealLog = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['mealLogs', variables.date] });
       queryClient.invalidateQueries({ queryKey: ['summary', variables.date] });
+    },
+  });
+};
+
+export const useUpdateMealLog = (date: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...changes }: { id: string } & Partial<Pick<MealLog, 'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'mealType'>>) =>
+      api.patch<MealLog>(`/meals/${id}`, changes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mealLogs', date] });
+      queryClient.invalidateQueries({ queryKey: ['summary', date] });
     },
   });
 };

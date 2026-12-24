@@ -192,19 +192,19 @@ export const RecipeExplorerModal: React.FC<RecipeExplorerModalProps> = ({
                     {/* Macro Breakdown Strip */}
                     <div className="grid grid-cols-4 gap-1 p-2 rounded-lg bg-kaizen-surface border border-kaizen-border/60 text-center font-mono text-xs mb-3">
                       <div>
-                        <span className="text-[10px] text-kaizen-muted block">CAL</span>
+                        <span className="text-[11px] text-kaizen-muted block">CAL</span>
                         <strong className="text-amber-400 font-bold">{recipe.calories}</strong>
                       </div>
                       <div>
-                        <span className="text-[10px] text-kaizen-muted block">PRO</span>
+                        <span className="text-[11px] text-kaizen-muted block">PRO</span>
                         <strong className="text-emerald-400 font-bold">{recipe.protein}g</strong>
                       </div>
                       <div>
-                        <span className="text-[10px] text-kaizen-muted block">CARB</span>
+                        <span className="text-[11px] text-kaizen-muted block">CARB</span>
                         <strong className="text-cyan-400 font-bold">{recipe.carbs}g</strong>
                       </div>
                       <div>
-                        <span className="text-[10px] text-kaizen-muted block">FAT</span>
+                        <span className="text-[11px] text-kaizen-muted block">FAT</span>
                         <strong className="text-rose-400 font-bold">{recipe.fat}g</strong>
                       </div>
                     </div>

@@ -15,8 +15,8 @@ const Stats: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[10px] font-mono uppercase text-kaizen-subtle">Users</p><p className="text-2xl font-mono text-kaizen-text">{data.users.total}</p></div>
-        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[10px] font-mono uppercase text-kaizen-subtle">Active (7 days)</p><p className="text-2xl font-mono text-kaizen-text">{data.users.active7d}</p></div>
+        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Users</p><p className="text-2xl font-mono text-kaizen-text">{data.users.total}</p></div>
+        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Active (7 days)</p><p className="text-2xl font-mono text-kaizen-text">{data.users.active7d}</p></div>
       </div>
       <table className="w-full text-xs font-mono text-left">
         <thead><tr className="text-kaizen-subtle"><th className="py-1">Log type</th><th>Total</th><th>Last 7 days</th></tr></thead>

@@ -403,7 +403,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                 {isEditingExisting ? 'Edit Workout Plan' : 'Create Custom Workout Plan'}
               </h3>
               {isEditingExisting && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
                   Editing Routine
                 </span>
               )}
@@ -480,7 +480,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                   }`}
                 >
                   <div className="text-xs font-semibold">{day.dayName.slice(0, 3)}</div>
-                  <div className="text-[10px] font-mono mt-0.5 truncate">
+                  <div className="text-[11px] font-mono mt-0.5 truncate">
                     {day.isRestDay ? (
                       <span className="text-kaizen-text-muted">Rest</span>
                     ) : (
@@ -537,7 +537,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                           <button
                             type="button"
                             onClick={() => updateCurrentDay({ focus: '' })}
-                            className="text-[10px] font-mono text-kaizen-text-muted hover:text-white"
+                            className="text-[11px] font-mono text-kaizen-text-muted hover:text-white"
                           >
                             Clear Focus
                           </button>
@@ -605,7 +605,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-white">{ex.exerciseName}</span>
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-kaizen-text-secondary capitalize">
+                                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-kaizen-text-secondary capitalize">
                                   {ex.targetMuscle}
                                 </span>
                               </div>
@@ -622,7 +622,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                             {/* Adjustable Sets, Reps & Weight */}
                             <div className="flex items-center gap-3 pt-1 border-t border-kaizen-border/40 flex-wrap">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-mono text-kaizen-text-muted uppercase">Sets:</span>
+                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Sets:</span>
                                 <input
                                   type="number"
                                   min="1"
@@ -634,7 +634,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-mono text-kaizen-text-muted uppercase">Reps:</span>
+                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Reps:</span>
                                 <input
                                   type="number"
                                   min="1"
@@ -646,7 +646,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-mono text-kaizen-text-muted uppercase">Weight:</span>
+                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Weight:</span>
                                 <input
                                   type="number"
                                   min="0"
@@ -655,7 +655,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                                   onChange={e => handleUpdateExercise(exIdx, { suggestedWeightKg: Math.max(0, parseFloat(e.target.value) || 0) })}
                                   className="w-16 bg-kaizen-bg border border-kaizen-border rounded px-1.5 py-0.5 text-xs text-white text-center font-mono focus:border-emerald-500 outline-none"
                                 />
-                                <span className="text-[10px] font-mono text-kaizen-text-muted">kg</span>
+                                <span className="text-[11px] font-mono text-kaizen-text-muted">kg</span>
                               </div>
                             </div>
                           </div>
@@ -733,7 +733,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setAutoFocusFilterEnabled(false)}
-                    className="underline hover:text-white ml-2 text-[10px] shrink-0 font-mono"
+                    className="underline hover:text-white ml-2 text-[11px] shrink-0 font-mono"
                   >
                     Show All
                   </button>
@@ -752,7 +752,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                         setSelectedMuscle(m);
                         setAutoFocusFilterEnabled(false);
                       }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono capitalize transition-colors shrink-0 ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono capitalize transition-colors shrink-0 ${
                         isPillActive
                           ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold'
                           : 'bg-white/5 text-kaizen-text-muted hover:text-white border border-transparent'
@@ -789,7 +789,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     >
                       <div>
                         <div className="font-medium text-white">{ex.name}</div>
-                        <div className="text-[10px] font-mono text-kaizen-text-muted capitalize">
+                        <div className="text-[11px] font-mono text-kaizen-text-muted capitalize">
                           {ex.targetMuscle} • {ex.equipment}
                         </div>
                       </div>

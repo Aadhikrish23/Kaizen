@@ -1,15 +1,16 @@
 import { z } from 'zod';
+import { LIMITS, amount, calendarDate } from '../../utils/limits';
 
 export const measurementLogSchema = z.object({
   body: z.object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
-    weight: z.number().min(0).optional(),
-    bodyFatPercentage: z.number().min(0).max(100).optional(),
-    chestCm: z.number().min(0).optional(),
-    waistCm: z.number().min(0).optional(),
-    hipsCm: z.number().min(0).optional(),
-    armsCm: z.number().min(0).optional(),
-    legsCm: z.number().min(0).optional(),
+    date: calendarDate(),
+    weight: amount('Weight', LIMITS.weightKg, 'kg').optional(),
+    bodyFatPercentage: amount('Body fat', { min: 1, max: 80 }, '%').optional(),
+    chestCm: amount('Chest', { min: 30, max: 300 }, 'cm').optional(),
+    waistCm: amount('Waist', { min: 30, max: 300 }, 'cm').optional(),
+    hipsCm: amount('Hips', { min: 30, max: 300 }, 'cm').optional(),
+    armsCm: amount('Arms', { min: 10, max: 100 }, 'cm').optional(),
+    legsCm: amount('Legs', { min: 15, max: 150 }, 'cm').optional(),
   }).strict(),
 });
 

@@ -17,6 +17,8 @@ import * as profile from '../../src/features/profile/profile.service';
 import * as goals from '../../src/features/goals/goals.service';
 import * as recipes from '../../src/features/recipes/recipe.service';
 import * as analytics from '../../src/features/analytics/analytics.service';
+import * as weight from '../../src/features/weight/weight.service';
+import * as planner from '../../src/features/planner/planner.service';
 import * as reminders from '../../src/features/reminders/reminders.service';
 import { loadPlan, newPlan, savePlan } from '../../src/features/workouts/plan.store';
 import { globalSearch } from '../../src/features/search/search.service';
@@ -243,4 +245,100 @@ test('names are trimmed on write and a blank name is rejected', { skip }, async 
   assert.equal(recipe.name, 'Oat bowl');
   await assert.rejects(profile.updateProfile(u, { name: '    ' }), (e: any) => e.statusCode === 400);
   assert.equal((await prisma.user.findUnique({ where: { id: u } }))!.name, 'Svc trim');
+});
+
+// Safety of the person, progression without weights and account rules
+test('underweight: weight loss and lower targets are refused, a true weigh-in is saved and followed by the profile', { skip }, async () => {
+  const u = await register('thin');
+  const body = { gender: 'male', heightCm: 172, currentWeightKg: 50, dob: '2003-01-01', activityLevel: 'lightly_active' };
+  await assert.rejects(profile.completeOnboarding(u, { ...body, goal: 'lose_weight' }), (e: any) => e.statusCode === 400 && /underweight/.test(e.message));
+  const ok: any = await profile.completeOnboarding(u, { ...body, goal: 'gain_weight' });
+  assert.ok(ok.user.calorieDailyTarget > ok.tdeeData.tdee);
+  await assert.rejects(profile.updateProfile(u, { goal: 'lose_weight', targetWeightKg: 35 }), (e: any) => e.statusCode === 400);
+  await assert.rejects(profile.updateProfile(u, { targetWeightKg: 35 }), (e: any) => /underweight/.test(e.message));
+  await assert.rejects(profile.updateProfile(u, { calorieDailyTarget: 1270 }), (e: any) => /kcal/.test(e.message));
+  await weight.upsertLog({ userId: u, date: '2026-03-01', weight: 49 });
+  await weight.upsertLog({ userId: u, date: '2026-02-01', weight: 48 }); // an older day does not change the profile
+  assert.equal((await prisma.user.findUnique({ where: { id: u } }))!.currentWeightKg, 49);
+  await assert.rejects(weight.upsertLog({ userId: u, date: '2026-03-02', weight: 500 }), (e: any) => e.statusCode === 400);
+
+  // a row from before the rules: the low target is not used, and no target weight is made up
+  await prisma.user.update({ where: { id: u }, data: { calorieDailyTarget: -200, goal: 'lose_weight', targetWeightKg: null } });
+  const sum: any = await summary.getSummaryByDate('2026-03-01', u);
+  assert.ok(sum.nutrition.calorieGoal > 1500);
+  assert.equal(sum.bodyMetrics.targetWeight, null);
+  assert.match(sum.bodyMetrics.notice, /underweight/);
+});
+
+test('a bodyweight session changes the next target; loading a day is not a finished workout', { skip }, async () => {
+  const u = await register('progress');
+  await planner.configurePlan(u, { maxPushups: 6 } as any);
+  let plan = await planner.getUserPlan(u);
+  assert.deepEqual(plan.schedule.map((d) => d.dayName), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  const NAME = 'Push-Ups (Standard / Deficit)';
+  const target = () => plan.schedule[0].exercises.find((e) => e.exerciseName === NAME)?.targetReps;
+  assert.equal(target(), 4);
+  const day = '2026-03-02'; // a Monday
+  const loaded: any = await planner.activatePlannedDay(u, 1, day);
+  let sum: any = await summary.getSummaryByDate(day, u);
+  assert.deepEqual([sum.strength.workoutCompleted, sum.strength.exercisesCount, sum.strength.plannedExercisesCount], [false, 0, loaded.exercises.length]);
+
+  const exercises = loaded.exercises.map((e: any) => (e.exerciseName === NAME ? { ...e, sets: e.sets.map((x: any) => ({ ...x, completed: true })) } : e));
+  for (let i = 0; i < 2; i++) await workouts.createOrUpdateWorkout({ userId: u, date: day, splitName: 'A', exercises });
+  plan = await planner.getUserPlan(u);
+  assert.equal(target(), 5); // once, although saved twice
+  assert.match(plan.dailyAdaptations[0].reason, /Next time/);
+  sum = await summary.getSummaryByDate(day, u);
+  assert.deepEqual([sum.strength.exercisesCount, sum.strength.completedSets, sum.strength.totalReps], [1, 3, 12]);
+
+  // the answer about strength is kept when the plan is generated again without it
+  await planner.configurePlan(u, { daysPerWeek: 4 } as any);
+  assert.equal((await planner.getUserPlan(u)).preferences.maxPushups, 6);
+  await assert.rejects(planner.activatePlannedDay(u, 7), (e: any) => e.statusCode === 400);
+  assert.equal((await workouts.getSchedule(u, '2026-03-01')).today.isRestDay, true);
+  assert.equal((await workouts.getSchedule(u, day)).today.isRestDay, false);
+});
+
+test('saving a workout twice at once keeps one, and a save from an outdated page does not overwrite', { skip }, async () => {
+  const u = await register('double');
+  const day = '2026-03-02';
+  const body = (reps: number) => ({ userId: u, date: day, splitName: 'A', exercises: [{ exerciseName: 'Row', targetMuscle: 'back', sets: [{ setNumber: 1, weightKg: 0, reps, completed: true }] }] });
+  await Promise.all(Array.from({ length: 5 }, () => workouts.createOrUpdateWorkout({ ...body(5), baseUpdatedAt: null })));
+  assert.equal(await prisma.workoutLog.count({ where: { userId: u } }), 1);
+  const seen: any = await workouts.getWorkouts(u, day);
+  const base = seen.updatedAt.toISOString();
+  await new Promise((r) => setTimeout(r, 5));
+  await workouts.createOrUpdateWorkout({ ...body(8), baseUpdatedAt: base });
+  await assert.rejects(workouts.createOrUpdateWorkout({ ...body(3), baseUpdatedAt: base }), (e: any) => e.code === 'WORKOUT_CHANGED');
+  assert.equal(((await workouts.getWorkouts(u, day)) as any).exercises[0].sets[0].reps, 8);
+});
+
+test('changing the password ends the other sessions and keeps this one; sign out everywhere ends all', { skip }, async () => {
+  const email = `svc_${RUN}_pw@example.com`;
+  const first: any = await authService.register({ name: 'Svc Pw', email, password: 'integration-pass-1' });
+  created.push(first.user.id);
+  await assert.rejects(authService.changePassword(first.user.id, 'wrong', 'a brand new one'), (e: any) => e.code === 'WRONG_PASSWORD');
+  await assert.rejects(authService.changePassword(first.user.id, 'integration-pass-1', 'integration-pass-1'), (e: any) => e.statusCode === 400);
+  const next = await authService.changePassword(first.user.id, 'integration-pass-1', 'a brand new one');
+  await assert.rejects(authService.refresh(first.refreshToken), (e: any) => e.statusCode === 401);
+  assert.ok((await authService.refresh(next.refreshToken)).accessToken);
+  await assert.rejects(authService.login({ email, password: 'integration-pass-1' }), (e: any) => e.code === 'INVALID_CREDENTIALS');
+  const again: any = await authService.login({ email, password: 'a brand new one' });
+  await authService.logoutEverywhere(first.user.id);
+  await assert.rejects(authService.refresh(again.refreshToken), (e: any) => e.statusCode === 401);
+});
+
+test('a custom food needs only its name, serving and calories', { skip }, async () => {
+  const u = await register('food');
+  const food: any = await foods.createCustomFood(u, { name: `svc_${RUN} dosa`, servingSize: '1', calories: 130 });
+  assert.deepEqual([food.protein, food.carbs, food.fat], [0, 0, 0]);
+});
+
+test('a meal can be corrected by its owner only', { skip }, async () => {
+  const u = await register('mealedit');
+  const other = await register('mealother');
+  const m: any = await meals.createLog({ name: 'Rice', calories: 300, mealType: 'lunch', time: '01:00 PM', date: TODAY, userId: u });
+  assert.equal(await meals.updateLog(m._id, other, { calories: 1 }), null);
+  const changed: any = await meals.updateLog(m._id, u, { calories: 350, name: 'Rice and dal' });
+  assert.deepEqual([changed.calories, changed.name, changed.date], [350, 'Rice and dal', TODAY]);
 });

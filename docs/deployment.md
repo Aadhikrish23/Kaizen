@@ -37,7 +37,7 @@ origin of the client) and `VITE_API_URL` (baked into the client bundle at build 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `NODE_ENV` | unset | **Always set `NODE_ENV=production` outside compose.** `production` makes the refresh cookie `Secure`, requires the JWT secrets, lowers the global rate limit to 100 and hides internal error messages. An unset value is treated as development: insecure fallback secrets (public in the source), a non-`Secure` cookie and a 5000 rate limit. Compose sets it for the server. |
+| `NODE_ENV` | unset | **Always set `NODE_ENV=production` outside compose.** `production` makes the refresh cookie `Secure`, requires the JWT secrets, lowers the global rate limit to 100 and hides internal error messages. An unset value still starts, but with secrets made up at that start (everyone is signed out on a restart), a non-`Secure` cookie and a 5000 rate limit. Compose and the server image set it. |
 | `PORT` | `5000` | HTTP port |
 | `DATABASE_URL` | local dev Postgres outside production; **required in production** | PostgreSQL connection string (`postgresql://user:pass@host:5432/db`); tables live in schema `kaizen`. Compose builds it from `POSTGRES_PASSWORD`. |
 | `JWT_SECRET` | none in production | Signs access tokens (15 min). At least 16 characters; the server exits at startup without it when `NODE_ENV` is not development/test. |
@@ -46,6 +46,8 @@ origin of the client) and `VITE_API_URL` (baked into the client bundle at build 
 | `AI_SERVICE_URL` | `http://localhost:8000` | Base URL of the AI service. Compose: `http://ai_services:8000`. |
 | `SPOONACULAR_API_KEY` | unset | Enables external recipe search; without it the app falls back to the caller's own saved recipes. |
 | `API_RATE_LIMIT_MAX` | 100 (production) / 5000 | Global per-IP limit per 15 minutes on `/api`. Only raise for test environments (the post-merge smoke job sets it). |
+| `USER_RATE_LIMIT_MAX` | 1500 | Limit per signed-in user per 15 minutes on `/api`; signed-in requests do not use up the per-IP limit. |
+| `TRUST_PROXY` | unset | Number of reverse proxies in front of the server (usually `1`), or their addresses. Needed behind a proxy so that limits see the real client address. Leave unset when clients connect directly. |
 | `AI_RATE_LIMIT_PER_MIN` | 30 | Per-user limit per minute for LLM-backed routes (chat, parse-food, insights). |
 | `AI_LIGHT_RATE_LIMIT_PER_MIN` | 60 | Per-user limit per minute for search and recommendations. |
 | `REMINDERS_RATE_LIMIT_PER_USER` / `_PER_IP` | 120 / 3000 | Limits per 15 minutes for the reminders router, which is exempt from the global limiter. |
@@ -97,9 +99,11 @@ everyone out. Refresh tokens are stored only as SHA-256 hashes and are single-us
 - `CORS_ORIGIN` must equal the exact origin the browser uses (scheme, host, port).
 - Terminate TLS in front of the stack (reverse proxy or load balancer) and forward to the `client` (80) and `server` (5000)
   containers. The compose file does not include a TLS proxy.
-- **Reverse proxy and client IPs:** the server does not currently set Express `trust proxy`. Behind a proxy every request appears
-  to come from the proxy's IP, so the per-IP rate limits would be shared by all users. Until a configurable `trust proxy` setting
-  exists (see the production checklist), run the server so that it sees real client addresses or raise `API_RATE_LIMIT_MAX`.
+- **Reverse proxy and client IPs:** behind a proxy every request appears to come from the proxy's IP, so the per-IP rate limits
+  would be shared by everybody. Set `TRUST_PROXY` to the number of proxies in front of the server (usually `1`). Never set it when
+  clients can reach the server directly: they could then choose the address the limits see.
+- **Forgotten passwords:** there is no e-mail delivery, so the app cannot send reset links. An operator sets a new password with
+  `node dist/scripts/resetPassword.js <email>` in the server container (`npm run reset-password -- <email>` in development).
 - The client image serves the SPA with `client/nginx.conf`: deep links and refreshes fall back to `index.html`, hashed `/assets/`
   are cached for a year, and `index.html`, `sw.js`, `registerSW.js` and the manifest are never cached (so a new deploy is picked up).
   It also sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`

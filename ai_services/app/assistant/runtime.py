@@ -1,6 +1,6 @@
 """One chat message, start to finish:
 
-    pending yes/no -> undo -> greeting/help -> fast path (no model) -> model plan -> grounding (the user's own words)
+    warning signs (pain, dizziness) -> pending yes/no -> undo -> greeting/help -> fast path (no model) -> model plan -> grounding (the user's own words)
     -> confirmation for risky changes -> run the actions through the Express API -> reply from what actually happened.
 
 The reply to a change is always built from the real results of the actions, never from model text, so the assistant cannot claim to
@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from ..core.kaizen_api import ApiError, KaizenApi
 from ..services.coach_service import coach_service
 from ..services.llm import LLMProvider
+from ..services.safety import symptom_reply
 from ..services.recommendations import get_meal_recommendations
 from ..services.user_context import load_profile, metrics_context, profile_context
 from .fastpath import fast_path
@@ -46,7 +47,7 @@ def _reply(text: str, status: str = "SUCCESS", *, source: str = "rules", model: 
     if session is not None and message:
         session.exchanges.append((message[:1000], text[:1000]))
     return Reply(
-        reply=text, status=status, source=source, modelUsed=model or ("rules" if source == "rules" else "heuristic-coach"),
+        reply=text, status=status, source=source, modelUsed=model or ("rules" if source in ("rules", "safety") else "heuristic-coach"),
         contextApplied=True, changed=sorted(set(changed or [])), actions=actions or [],
         undoAvailable=bool(session and session.undo and not session.undo.expired()),
         confirmationRequired=status == "CONFIRMATION_REQUIRED",
@@ -67,8 +68,15 @@ async def _chat_locked(api: KaizenApi, provider: LLMProvider, user: Dict[str, An
     ctx = make_context(api, user, request_id, days_ago)
     imperial = user.get("units") == "imperial"
 
+    # 0. Pain, dizziness and other warning signs come before everything else, including any log in the same message.
+    pending = session.take_pending()  # taken here as well, so a later "yes" cannot confirm something forgotten
+    warning = symptom_reply(message)
+    if warning:
+        if not is_question_only(message) and (has_command_cue(message) or re.search(r"\d", message)):
+            warning += "\n\nI have not logged or changed anything from this message."
+        return _reply(warning, source="safety", session=session, message=message)
+
     # 1. An offer we asked about last turn.
-    pending = session.take_pending()
     if pending and YES_RE.match(message):
         return await _execute(ctx, session, pending.intents, pending.message, [], source="rules", model=None, days_ago=pending.days_ago)
     if pending and NO_RE.match(message):

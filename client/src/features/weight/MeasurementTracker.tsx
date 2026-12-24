@@ -61,8 +61,7 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
       await upsert(payload);
       alert('Measurements saved successfully');
     } catch (err) {
-      console.error(err);
-      alert('Failed to save measurements');
+      alert(`Measurements were not saved: ${(err as Error).message || 'please try again'}`);
     }
   };
 

@@ -1,11 +1,7 @@
 import { z } from 'zod';
+import { isRealDate } from '../../utils/limits';
 
-export const isRealDate = (s: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const [y, m, d] = s.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-};
+export { isRealDate };
 
 export const reportsSchema = z.object({
   query: z.object({

@@ -10,6 +10,8 @@ export const AICoach: React.FC = () => {
   const { mutateAsync: sendMessage, isPending } = useChatCoach();
   const [input, setInput] = useState('');
   const [chat, setChat] = useState<{ role: 'user' | 'coach', text: string }[]>([]);
+  // Known only after an answer: 'ai', or a built-in answer because no AI is available
+  const [answeredBy, setAnsweredBy] = useState<'ai' | 'builtin' | null>(null);
 
   const promptSuggestions = [
     'What should I eat post-workout?',
@@ -39,9 +41,11 @@ export const AICoach: React.FC = () => {
         message: userText,
         history: historyPayload
       });
+      if (res.source === 'fallback') setAnsweredBy('builtin');
+      else if (res.source && res.source !== 'rules' && res.source !== 'safety') setAnsweredBy('ai');
       setChat(prev => [...prev, { role: 'coach', text: res.reply || 'No response received. Please try again.' }]);
     } catch (err) {
-      setChat(prev => [...prev, { role: 'coach', text: 'Advisor offline. Please check connection and try again.' }]);
+      setChat(prev => [...prev, { role: 'coach', text: `No answer: ${(err as Error).message || 'please check your connection and try again.'} If you have pain or feel dizzy, stop, rest and see a doctor if it continues.` }]);
     }
   };
 
@@ -61,11 +65,14 @@ export const AICoach: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm text-white tracking-tight">Training & Nutrition Advisor</h3>
-              <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live
-              </span>
+              {answeredBy === 'ai' && (
+                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">AI answers</span>
+              )}
+              {answeredBy === 'builtin' && (
+                <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">No AI, built-in answers</span>
+              )}
             </div>
-            <p className="text-xs text-kaizen-muted font-sans">Contextual guidance synchronized to your metabolic & workout logs</p>
+            <p className="text-xs text-kaizen-muted font-sans">Answers use what you logged. Not medical advice.</p>
           </div>
         </div>
       </div>
@@ -77,11 +84,11 @@ export const AICoach: React.FC = () => {
             <Bot className="w-3.5 h-3.5" />
           </div>
           <div>
-            <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-semibold block mb-0.5">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-emerald-400 font-semibold block mb-0.5">
               Today's tip
             </span>
             <p className="text-xs text-kaizen-text font-sans leading-relaxed">
-              {insights?.insight || "Analyzing your recent training volume, hydration curve, and circadian markers..."}
+              {insights?.insight || "No tip right now."}
             </p>
           </div>
         </div>
@@ -118,7 +125,7 @@ export const AICoach: React.FC = () => {
               }`}>
                 {msg.role === 'user' ? <UserIcon className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
               </div>
-              <div className={`px-4 py-2.5 rounded-structural text-xs sm:text-sm max-w-[85%] whitespace-pre-line leading-relaxed ${
+              <div className={`px-4 py-2.5 rounded-structural text-xs sm:text-sm max-w-[85%] whitespace-pre-line [overflow-wrap:anywhere] leading-relaxed ${
                 msg.role === 'user'
                   ? 'bg-emerald-500/15 text-white border border-emerald-500/30 rounded-tr-none'
                   : 'bg-kaizen-surface-elevated text-kaizen-text border border-kaizen-border rounded-tl-none shadow-sm'
@@ -135,7 +142,7 @@ export const AICoach: React.FC = () => {
             </div>
             <div className="px-4 py-2.5 rounded-structural text-xs bg-kaizen-surface-elevated text-emerald-400 border border-emerald-500/20 rounded-tl-none animate-pulse flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-              Computing guidance...
+              Looking for an answer...
             </div>
           </div>
         )}
@@ -150,7 +157,7 @@ export const AICoach: React.FC = () => {
           onChange={e => setInput(e.target.value)}
           className="flex-1 bg-kaizen-surface text-xs sm:text-sm"
         />
-        <Button type="submit" variant="primary" disabled={isPending || !input.trim()} className="px-4">
+        <Button type="submit" aria-label="Send question" variant="primary" disabled={isPending || !input.trim()} className="px-4">
           <Send className="w-4 h-4" />
         </Button>
       </form>

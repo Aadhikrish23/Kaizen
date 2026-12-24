@@ -3,11 +3,11 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import helmet from 'helmet';
 import compression from 'compression';
-import rateLimit from 'express-rate-limit';
 import { queryGuard } from './middleware/queryGuard';
 import { connectDB, isDbUp } from './config/db';
 import { assertSecretsConfigured } from './config/secrets';
-import { apiRateLimitMax } from './middleware/globalRateLimit';
+import { createApiLimiter, trustProxySetting } from './middleware/globalRateLimit';
+import { syncCatalogWithDb } from './features/planner/planner.service';
 import { isInternalRequest } from './middleware/internalAuth';
 
 // 1. Load environment variables
@@ -19,9 +19,11 @@ const PORT = process.env.PORT || 5000;
 
 // 3. Validate secrets, then connect to PostgreSQL
 assertSecretsConfigured();
-connectDB();
+// The exercise directory is there before the first person opens it
+connectDB().then(syncCatalogWithDb).catch((err) => console.error('[Kaizen Server] Exercise catalog not updated:', err));
 
 // 4. Middlewares
+app.set('trust proxy', trustProxySetting());
 app.use(helmet());
 app.use(compression());
 app.use(queryGuard);
@@ -34,28 +36,23 @@ app.get('/api/v1/health', async (req: Request, res: Response) => {
   });
 });
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: apiRateLimitMax(),
-  standardHeaders: true,
-  legacyHeaders: false,
-  // The reminders router is polled by every open tab, so it must not drain the IP budget shared by everyone behind
-  // one address. It is exempt here ONLY because it carries its own limits (see reminders.routes.ts): a generous IP
-  // ceiling before `protect` and a per-user limiter after it. All other routes keep this global limiter.
-  skip: (req) => {
-    const path = req.originalUrl.split('?')[0];
-    if (path.startsWith('/api/v1/reminders')) return true;
-    // The AI service calls back into this API as the user: with the shared server secret those calls skip the per-IP budget
-    // (it would otherwise be shared by every user's AI request). Never for sign-in/sign-up, which keep their IP protection.
-    return !path.startsWith('/api/v1/auth') && isInternalRequest(req);
-  },
-});
-app.use('/api', limiter);
-
+// Before the limiter: a browser must be able to read a "too many requests" answer, and its preflight requests are not counted
 app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  credentials: true
+  credentials: true,
+  maxAge: 600
 }));
+
+// The reminders router is polled by every open tab, so it must not drain the budget of the app. It is exempt here ONLY because it
+// carries its own limits (see reminders.routes.ts): a generous IP ceiling before `protect` and a per-user limiter after it.
+app.use('/api', createApiLimiter((req) => {
+  const path = req.originalUrl.split('?')[0];
+  if (path.startsWith('/api/v1/reminders')) return true;
+  // The AI service calls back into this API as the user: with the shared server secret those calls skip the budget
+  // (it would otherwise be shared by every user's AI request). Never for sign-in/sign-up, which keep their IP protection.
+  return !path.startsWith('/api/v1/auth') && isInternalRequest(req);
+}));
+
 app.use(express.json());
 
 // 5. Feature Route Handlers
@@ -117,6 +114,9 @@ app.use('/api/v1/planner', plannerRouter);
 app.use('/api/v1/sleep', sleepRouter);
 
 import { errorHandler } from './middleware/errorHandler';
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'There is nothing at this address' } });
+});
 app.use(errorHandler);
 
 // 6. Start listener

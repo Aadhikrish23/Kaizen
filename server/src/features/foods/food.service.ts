@@ -1,3 +1,4 @@
+import { AppError } from '../../middleware/errorHandler';
 import { prisma } from '../../config/prisma';
 import { toDoc, toDocs } from '../../utils/doc';
 import { deleteOwned } from '../../utils/ownedOps';
@@ -18,6 +19,7 @@ export const searchFoods = async (userId: string, query: string, limit = 20) => 
 export const createCustomFood = async (userId: string, data: any) => {
     const food = await prisma.foodItem.create({
     data: {
+      protein: 0, carbs: 0, fat: 0, // left out: none given
       ...(pickAllowed(data, FOOD_CREATE_KEYS) as any),
       userId,
       isCustom: true
@@ -29,7 +31,7 @@ export const createCustomFood = async (userId: string, data: any) => {
 export const deleteCustomFood = async (userId: string, foodId: string) => {
   const food = await deleteOwned(prisma.foodItem, { id: foodId, userId, isCustom: true });
   if (!food) {
-    throw new Error('Food not found or you do not have permission to delete it');
+    throw new AppError(404, 'NOT_FOUND', 'Food not found or you do not have permission to delete it');
   }
   return food;
 };
