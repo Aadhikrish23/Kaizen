@@ -10,6 +10,7 @@ import { loadPlan } from './plan.store';
 import { AppError } from '../../middleware/errorHandler';
 import { withWorkoutDayLock } from './workout.lock';
 import { computeVolumeKg } from './workout.volume';
+import { ruleFromNotes } from '../planner/engine/painRules';
 import * as inventoryService from '../inventory/inventory.service';
 
 const DEFAULT_SPLITS = [
@@ -180,19 +181,21 @@ export const createOrUpdateWorkout = async (data: any) => {
 
   // Bodyweight targets follow what was really done. A problem here must not fail the save itself.
   try {
-    await progressPlanFromWorkout(data.userId, { date: String(data.date), exercises });
+    await progressPlanFromWorkout(data.userId, { date: String(data.date), exercises, notes: savedWorkout?.notes });
   } catch (err) {
     console.error('[Planner] Could not adjust the plan after a workout', err);
   }
 
   // Synchronize completed exercise weights to user inventory
   if (data.userId) {
+    const rule = ruleFromNotes(savedWorkout?.notes);
     for (const ex of exercises) {
       if (Array.isArray(ex.sets) && ex.sets.length > 0) {
-        const completedSetsWithWeight = ex.sets.filter((s: any) => s.completed && typeof s.weightKg === 'number' && s.weightKg > 0);
+        const completedSetsWithWeight = ex.sets.filter((s: any) => s.completed && typeof s.weightKg === 'number' && s.weightKg > 0 && Number(s.reps ?? 1) > 0);
         if (completedSetsWithWeight.length > 0) {
           const bestSet = completedSetsWithWeight.reduce((prev: any, curr: any) => (curr.weightKg > prev.weightKg ? curr : prev), completedSetsWithWeight[0]);
           const loggedName = ex.exerciseName || ex.name || 'Exercise';
+          if (rule?.affects({ exerciseName: loggedName, equipment: ex.equipment })) continue; // a weight that hurt is not the weight to suggest next time
           // Awaited with errors logged: a failed sync must not be silent, nor fail the workout save itself
           try {
             await inventoryService.recordWorkingWeight(data.userId, {

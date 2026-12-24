@@ -1,6 +1,7 @@
 import type { IAdaptationUndo, IDailyAdaptation, IPlannedDay, IPlannedExercise } from '../../workouts/plan.store';
 import { COMPREHENSIVE_EXERCISE_CATALOG } from './exerciseCatalog';
 import type { ExerciseCatalogItem } from './movementModel';
+import type { NoteRule } from './painRules';
 
 /**
  * Progression for training without weights: after a logged session the next target goes up a little, stays, or goes down, and very
@@ -38,7 +39,7 @@ export interface NextTarget {
 
 /** What to aim for next time, or null when the session does not say enough (not every planned set was ticked). */
 export const nextBodyweightTarget = (planned: IPlannedExercise, sets: LoggedSet[]): NextTarget | null => {
-  const done = sets.filter((s) => s.completed);
+  const done = sets.filter((s) => s.completed && Number(s.reps) > 0); // a ticked set left blank says nothing about how it went
   if (done.length === 0 || done.length < planned.targetSets) return null;
 
   const name = planned.exerciseName;
@@ -102,6 +103,13 @@ const undoEntry = (schedule: IPlannedDay[], undo: IAdaptationUndo) => {
   }
 };
 
+/** What to say instead of a harder target when the note of that session mentions pain or feeling unwell. */
+const carefulReason = (name: string, kind: NoteRule['kind'], bodyweight: boolean): string => {
+  if (kind === 'unwell') return 'You noted that you were not well, so nothing gets harder. Rest first, and start again with an easy session once you are well.';
+  const easier = bodyweight ? neighbour(name, -1) : undefined;
+  return `You noted pain in this session, so this does not get harder. Leave it out until the pain is gone, then start again with ${easier ? `an easier version (${easier})` : bodyweight ? 'fewer repetitions' : 'less weight and fewer repetitions'}.`;
+};
+
 export interface ProgressResult { schedule: IPlannedDay[]; adaptations: IDailyAdaptation[]; judged: number }
 
 /**
@@ -112,7 +120,7 @@ export interface ProgressResult { schedule: IPlannedDay[]; adaptations: IDailyAd
 export const progressFromSession = (
   plan: { schedule: IPlannedDay[]; dailyAdaptations: IDailyAdaptation[] },
   log: { date: string; exercises: Array<{ exerciseName: string; sets?: LoggedSet[] }> },
-  { apply }: { apply: boolean }
+  { apply, rule = null }: { apply: boolean; rule?: NoteRule | null }
 ): ProgressResult => {
   const schedule: IPlannedDay[] = plan.schedule.map((d) => ({ ...d, exercises: [...d.exercises] }));
   const kept: IDailyAdaptation[] = [];
@@ -131,9 +139,16 @@ export const progressFromSession = (
     if (seen.has(key)) continue;
     seen.add(key);
     const planned = daysInOrder.flatMap((d) => d.exercises).find((e) => same(e.exerciseName, key));
-    if (!planned || !isBodyweight(planned)) continue;
+    const careful = !!planned && !!rule?.affects(planned) && !!logged.sets?.some((s) => s.completed);
+    if (!planned || (!isBodyweight(planned) && !careful)) continue;
     if (kept.some((e) => e.auto && e.date > log.date && (same(e.exerciseName ?? '', key) || same(e.auto.after.exerciseName, key)))) continue;
-    const next = nextBodyweightTarget(planned, logged.sets ?? []);
+    let next = isBodyweight(planned) ? nextBodyweightTarget(planned, logged.sets ?? []) : null;
+    if (careful) {
+      const reason = carefulReason(planned.exerciseName, rule!.kind, isBodyweight(planned));
+      next = next?.direction === 'down'
+        ? { ...next, reason } // an easier target stays easier
+        : { direction: 'hold', exerciseName: planned.exerciseName, targetSets: planned.targetSets, targetReps: planned.targetReps, reason };
+    }
     if (!next) continue;
 
     const before: IAdaptationUndo['before'] = [];
@@ -156,7 +171,7 @@ export const progressFromSession = (
       oldValue: `${planned.targetSets} x ${planned.targetReps}${unit}`,
       newValue: `${next.targetSets} x ${next.targetReps}${unit}`,
       reason: next.reason,
-      auto: { direction: next.direction, before, after: { exerciseName: next.exerciseName, targetSets: next.targetSets, targetReps: next.targetReps } },
+      auto: { direction: next.direction, ...(careful ? { careful: rule!.kind } : {}), before, after: { exerciseName: next.exerciseName, targetSets: next.targetSets, targetReps: next.targetReps } },
     });
   }
   return { schedule, adaptations: [...fresh, ...kept].slice(0, 30), judged: fresh.length };

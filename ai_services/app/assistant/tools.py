@@ -159,7 +159,7 @@ async def log_weight(ctx: ToolContext, params: Dict[str, Any]) -> ToolResult:
 
 
 async def log_sleep(ctx: ToolContext, params: Dict[str, Any]) -> ToolResult:
-    body = {"date": ctx.date, "bedtime": params["bedtime"], "wakeTime": params["wakeTime"], "quality": params.get("quality") or 3,
+    body = {"date": ctx.date, "bedtime": params["bedtime"], "wakeTime": params["wakeTime"], **({"quality": params["quality"]} if params.get("quality") else {}),
             "clientRequestId": ctx.request_key("sleep")}
     try:
         previous = await ctx.api.get("/sleep", params={"date": ctx.date})

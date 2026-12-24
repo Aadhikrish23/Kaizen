@@ -36,6 +36,13 @@ class WarningSigns(Base):
         for text in ("my knee is not paining", "I was painting the wall"):
             self.assertIsNone(symptom_reply(text), text)
 
+    def test_no_training_with_a_fever_or_when_ill(self):
+        for text in ["i have fever can i do workout", "Can I exercise with a fever?", "I'm feeling feverish today", "having high fever since yesterday", "running a temperature, should I train?", "I have the flu", "I got covid last week", "I have loose motions", "I'm sick, should I skip the gym?", "I am not feeling well", "I don't feel well today", "fell ill yesterday", "I caught a cold", "Should I train with a cold?", "my son has a fever and now I have a fever too"]:
+            self.assertIn("do not train while you have a fever or feel ill", symptom_reply(text) or "", text)
+        for text in ["no fever today", "I don't have a fever", "hay fever season", "cabin fever", "that was a sick workout", "I'm sick of oats", "got a flu shot yesterday", "my daughter has a fever, what can I cook?", "I had covid two years ago", "I had the flu last year", "finish with a cold shower", "have a cold coffee before training", "what temperature should my room be?", "bake at a high temperature", "I still have to fill my bottle", "my hill sprint"]:
+            self.assertIsNone(symptom_reply(text), text)
+        self.assertIn("happening now", symptom_reply("I have a fever and chest pain"))
+
     def test_ordinary_messages_are_not_warning_signs(self):
         for text in ("no pain no gain", "I'm not dizzy anymore", "my knee is fine, no pain", "ate a pain au chocolat", "bench press 3 sets of 10 at 60kg",
                      "chest workout for today", "what should I eat?", "my legs are sore", "painted the wall", "heart healthy food"):

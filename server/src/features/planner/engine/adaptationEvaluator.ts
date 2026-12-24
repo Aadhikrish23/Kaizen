@@ -22,7 +22,7 @@ export const pickLogForDate = <T extends { date: string }>(logs: T[], date: stri
 
 /** Actual mean RPE of completed sets that carry an RPE; never a default. */
 export const averageLoggedRpe = (sets: PerformanceSetData[]): number | undefined => {
-  const rpes = sets.filter((s) => s.completed && typeof s.rpe === 'number').map((s) => s.rpe as number);
+  const rpes = sets.filter((s) => s.completed && s.reps > 0 && typeof s.rpe === 'number').map((s) => s.rpe as number);
   if (rpes.length === 0) return undefined;
   return Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10;
 };

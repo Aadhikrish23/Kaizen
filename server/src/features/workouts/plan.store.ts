@@ -49,6 +49,7 @@ export interface IPlannedDay {
 /** What an automatic change replaced, so that correcting the same day's log can take it back first. */
 export interface IAdaptationUndo {
   direction: 'up' | 'hold' | 'down';
+  careful?: 'pain' | 'unwell'; // the note of that session mentioned pain or feeling unwell
   before: Array<{ dayNumber: number; exercise: IPlannedExercise }>;
   after: { exerciseName: string; targetSets: number; targetReps: number };
 }
