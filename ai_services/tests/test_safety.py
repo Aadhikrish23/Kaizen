@@ -87,6 +87,16 @@ class SpokenAmounts(Base):
         self.assertTrue(mentions_number(1.5, "one and a half glass of milk"))
 
 
+class RecoveredPain(unittest.TestCase):
+    # The same sentences as in server/test/symptoms.test.ts
+    def test_pain_that_is_over_is_no_complaint_except_chest_pain(self):
+        for text in ["no more knee pain, feeling great", "no more knee pain", "without any back pain", "knee pain is gone", "my knee pain is all gone now", "the pain has gone away", "back pain has completely disappeared"]:
+            self.assertIsNone(symptom_reply(text), text)
+        for text in ["knee pain is not gone", "the knee pain is gone but my shoulder hurts", "no more reps, knee pain", "is the pain gone for good if it still hurts?"]:
+            self.assertIn("stop the exercise that hurts", symptom_reply(text) or "", text)
+        self.assertIn("urgent", symptom_reply("my chest pain is gone now") or "")
+
+
 class WordOrder(Base):
     def run_async(self, coro):
         return asyncio.new_event_loop().run_until_complete(coro)
