@@ -77,6 +77,7 @@ test.describe('Beginner safety and unsaved work', () => {
     await page.getByLabel('Meal name').fill('x'.repeat(150));
     await page.fill('input[placeholder="e.g. 450"]', '300');
     await page.locator('button[type="submit"]:has-text("Log Meal")').first().click();
+    await expect(page.getByText(/ added\.$/)).toBeVisible({ timeout: 10000 }); // the notice moves the list down
     await expect(page.getByTitle('Edit meal')).toBeVisible({ timeout: 10000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByTitle('Edit meal').click();
