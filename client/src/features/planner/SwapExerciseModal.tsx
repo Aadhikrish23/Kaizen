@@ -81,7 +81,7 @@ export const isExerciseCompatibleWithEquipment = (
   }
 
   // 3. Pull-up bar & hanging movements
-  if (nameLower.includes('pull-ups') || nameLower.includes('chin-ups') || nameLower.includes('hanging leg')) {
+  if (nameLower.includes('pull-ups') || nameLower.includes('chin-ups') || nameLower.includes('hanging leg') || nameLower.includes('inverted bodyweight row')) {
     if (!hasPullupBar) return false;
   }
 
@@ -204,15 +204,15 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
           {/* Current Exercise Banner */}
           <div className="p-3.5 sm:p-4 bg-kaizen-surface/80 border-b border-kaizen-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider block">
+              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block">
                 Currently Prescribed Movement:
               </span>
               <div className="text-sm font-bold text-kaizen-text flex items-center gap-2 mt-0.5">
                 {currentExercise.exerciseName}
-                <Badge variant="cyan" size="sm" className="capitalize text-[10px]">
+                <Badge variant="cyan" size="sm" className="capitalize text-[11px]">
                   {currentExercise.targetMuscle}
                 </Badge>
-                <Badge variant="neutral" size="sm" className="capitalize text-[10px]">
+                <Badge variant="neutral" size="sm" className="capitalize text-[11px]">
                   {currentExercise.equipment}
                 </Badge>
               </div>
@@ -308,18 +308,18 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="text-xs sm:text-sm font-bold text-kaizen-text">{ex.name}</h4>
-                        <Badge variant="cyan" size="sm" className="capitalize text-[10px]">
+                        <Badge variant="cyan" size="sm" className="capitalize text-[11px]">
                           {ex.targetMuscle}
                         </Badge>
                         <Badge
                           variant={isCompatible ? 'neutral' : 'amber'}
                           size="sm"
-                          className="capitalize text-[10px]"
+                          className="capitalize text-[11px]"
                         >
                           {ex.equipment}
                         </Badge>
                         {!isCompatible && (
-                          <Badge variant="amber" size="sm" className="text-[10px]">
+                          <Badge variant="amber" size="sm" className="text-[11px]">
                             Requires Equipment
                           </Badge>
                         )}

@@ -8,6 +8,7 @@ import { useWeightLogs, useWeightHistory, useAddWeightLog } from '../../services
 import { useAuth } from '../../contexts/AuthContext';
 import { WeightLog } from '../../types';
 import { ArrowUpRight, ArrowDownRight, Minus, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { MeasurementTracker } from './MeasurementTracker';
 import { GoalProgressCard } from './GoalProgressCard';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -17,7 +18,7 @@ interface WeightTrackerProps {
 }
 
 export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const { data: todayLogRaw, isLoading: isTodayLoading, error } = useWeightLogs(currentDate);
   const todayLog = todayLogRaw as unknown as WeightLog | null;
   const { data: historyData, isLoading: isHistoryLoading } = useWeightHistory();
@@ -27,7 +28,8 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
   const [notesInput, setNotesInput] = useState('');
   const [activeTab, setActiveTab] = useState<'weight' | 'measurements'>('weight');
 
-  const targetWeight = user?.targetWeightKg ?? user?.currentWeightKg ?? 70;
+  const targetWeight = user?.targetWeightKg ?? null; // never a made-up one
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const history: WeightLog[] = Array.isArray(historyData) ? historyData : [];
   const isLoading = isTodayLoading || isHistoryLoading;
@@ -42,15 +44,19 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
     }
   }, [todayLog, currentDate]);
 
+  useEffect(() => setNotice(null), [currentDate]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const val = parseFloat(weightInput);
     if (!val || val <= 0) return;
 
     try {
-      await addWeightLog({ weight: val, date: currentDate, notes: notesInput } as any);
+      const result = await addWeightLog({ weight: val, date: currentDate, notes: notesInput } as any);
+      if (!history.some((h) => h.date > currentDate)) updateUser({ currentWeightKg: val }); // the newest weigh-in is the current weight
+      setNotice({ ok: true, text: (result as { queued?: boolean } | null)?.queued ? 'Kept on this device. It will be sent when you are online again.' : 'Weight saved.' });
     } catch (err) {
-      console.error(err);
+      setNotice({ ok: false, text: `Not saved: ${(err as Error).message || 'please try again'}` });
     }
   };
 
@@ -70,6 +76,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
   const latestWeight = sortedHistory.length > 0 ? sortedHistory[sortedHistory.length - 1].weight : null;
   const previousWeight = sortedHistory.length > 1 ? sortedHistory[sortedHistory.length - 2].weight : null;
+  const wanted = user?.goal === 'gain_weight' ? 1 : user?.goal === 'lose_weight' ? -1 : 0;
   const delta = (latestWeight && previousWeight) ? (latestWeight - previousWeight).toFixed(1) : null;
 
   return (
@@ -115,7 +122,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
       {activeTab === 'weight' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 flex flex-col gap-6">
-            <Card title="Daily Weigh-In" subtitle={`Target Goal: ${targetWeight} kg`} className="card-sheen shadow-subtle">
+            <Card title="Daily Weigh-In" subtitle={targetWeight ? `Target Goal: ${targetWeight} kg` : 'No target weight set'} className="card-sheen shadow-subtle">
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <div className="flex items-baseline gap-2 mb-4 justify-center">
@@ -125,9 +132,9 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                       value={weightInput}
                       onChange={(e) => setWeightInput(e.target.value)}
                       className="text-center text-3xl font-bold font-mono py-6 border-2 focus:border-violet-500/80 focus:ring-violet-500/30 text-white"
-                      step="0.1"
+                      step="0.01"
                       min="20"
-                      max="300"
+                      max="500"
                       required
                     />
                     <span className="text-kaizen-muted font-mono font-bold text-lg">kg</span>
@@ -142,6 +149,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                 <Button type="submit" variant="primary" size="lg" className="w-full font-semibold shadow-glow-emerald">
                   Save Weight
                 </Button>
+                {notice && <p role={notice.ok ? 'status' : 'alert'} className={`text-xs ${notice.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
               </form>
             </Card>
 
@@ -157,9 +165,9 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                     <span className="text-3xl font-bold font-mono text-white">{latestWeight ? `${latestWeight} kg` : '--'}</span>
                     {delta && (
                       <span className={`text-xs font-mono px-2 py-0.5 rounded flex items-center ${
-                        parseFloat(delta) < 0
+                        parseFloat(delta) * wanted > 0
                           ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : parseFloat(delta) > 0
+                          : parseFloat(delta) * wanted < 0
                           ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                           : 'bg-kaizen-bg text-kaizen-muted border border-kaizen-border'
                       }`}>
@@ -170,9 +178,11 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                   </div>
                 </div>
                 <div className="pt-4 border-t border-kaizen-border">
-                  <div className="text-xs font-mono text-kaizen-muted mb-1">Distance to Target ({targetWeight} kg)</div>
+                  <div className="text-xs font-mono text-kaizen-muted mb-1">{targetWeight ? `Distance to Target (${targetWeight} kg)` : 'Target weight'}</div>
                   <div className="text-xl font-bold font-mono text-violet-400">
-                    {latestWeight ? `${Math.abs(latestWeight - targetWeight).toFixed(1)} kg` : '--'}
+                    {targetWeight === null
+                      ? <Link to="/settings/profile" className="text-sm font-normal underline">Set a target in your profile</Link>
+                      : latestWeight ? `${Math.abs(latestWeight - targetWeight).toFixed(1)} kg` : '--'}
                   </div>
                 </div>
               </div>

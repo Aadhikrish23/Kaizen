@@ -23,7 +23,7 @@ export default {
           'border-muted': '#181E2B',
           text: '#F8FAFC',
           muted: '#94A3B8',
-          subtle: '#64748B',
+          subtle: '#8A9AB3',
           primary: '#10B981', // Athletic Emerald
           'primary-hover': '#059669',
           'primary-subtle': 'rgba(16, 185, 129, 0.12)',

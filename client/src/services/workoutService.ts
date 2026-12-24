@@ -1,4 +1,4 @@
-﻿import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { WorkoutLog, WorkoutSplitSchedule } from '../types';
 
@@ -9,19 +9,21 @@ export const useWorkoutLogs = (date: string) => {
   });
 };
 
-export const useSplitSchedule = () => {
+export const useSplitSchedule = (date: string) => {
   return useQuery({
-    queryKey: ['splitSchedule'],
-    queryFn: () => api.get<WorkoutSplitSchedule>('/workouts/split/schedule'),
+    queryKey: ['splitSchedule', date],
+    queryFn: () => api.get<WorkoutSplitSchedule>(`/workouts/split/schedule?date=${date}`),
   });
 };
 
 export const useAddWorkoutLog = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: Partial<WorkoutLog>) => api.post<WorkoutLog>('/workouts', data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['workoutLogs', variables.date] });
+    mutationFn: (data: Partial<WorkoutLog> & { baseUpdatedAt?: string | null }) => api.post<WorkoutLog>('/workouts', data),
+    onSuccess: (saved, variables) => {
+      queryClient.setQueryData(['workoutLogs', variables.date], saved);
+      queryClient.invalidateQueries({ queryKey: ['workoutPlan'] }); // the next targets may have moved
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       queryClient.invalidateQueries({ queryKey: ['summary', variables.date] });
     },
   });
@@ -32,7 +34,10 @@ export const useDeleteWorkoutLog = (date: string) => {
   return useMutation({
     mutationFn: (id: string) => api.delete(`/workouts/${id}`),
     onSuccess: () => {
+      queryClient.setQueryData(['workoutLogs', date], null);
       queryClient.invalidateQueries({ queryKey: ['workoutLogs', date] });
+      queryClient.invalidateQueries({ queryKey: ['workoutPlan'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       queryClient.invalidateQueries({ queryKey: ['summary', date] });
     },
   });

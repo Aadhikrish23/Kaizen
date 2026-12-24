@@ -1,8 +1,9 @@
+import { rangeProblem } from '../../utils/bodyChecks';
 import { localDateString } from '../../utils/date';
 import React, { useState, useEffect } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { useAddWeightLog, useWeightLogs } from '../../services/weightService';
+import { useAddWeightLog, useWeightHistory, useWeightLogs } from '../../services/weightService';
 import { useAuth } from '../../contexts/AuthContext';
 import { Scale, X, Check, Target, TrendingDown, TrendingUp } from 'lucide-react';
 
@@ -27,13 +28,15 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
   const { data: logsData } = useWeightLogs(date);
   const { mutateAsync: addWeightLog, isPending } = useAddWeightLog();
 
-  const history = Array.isArray(logsData) ? (logsData as any[]) : [];
-  const existingLog = history.find(l => l.date === date);
+  const { data: history } = useWeightHistory();
+  const existingLog = logsData && !Array.isArray(logsData) && logsData.date === date ? logsData : undefined;
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setDate(todayStr);
       setIsSaved(false);
+      setError('');
       if (existingLog) {
         setWeight(existingLog.weight.toString());
         setNotes(existingLog.notes || '');
@@ -41,7 +44,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
         setWeight(user.currentWeightKg.toString());
         setNotes('');
       } else {
-        setWeight('70.0');
+        setWeight('');
         setNotes('');
       }
     }
@@ -49,19 +52,24 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
 
   if (!isOpen) return null;
 
-  const targetWeight = user?.targetWeightKg ?? 70;
+  const targetWeight = user?.targetWeightKg ?? null;
   const numWeight = parseFloat(weight) || 0;
-  const diffFromTarget = numWeight > 0 ? numWeight - targetWeight : null;
+  const diffFromTarget = numWeight > 0 && targetWeight ? numWeight - targetWeight : null;
 
   const handleAdjust = (delta: number) => {
     const current = parseFloat(weight) || 70;
-    const updated = Math.max(20, Math.round((current + delta) * 10) / 10);
-    setWeight(updated.toFixed(1));
+    const updated = Math.max(20, Math.round((current + delta) * 100) / 100);
+    setWeight(String(updated));
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!numWeight || numWeight <= 0) return;
+    const problem = numWeight ? rangeProblem('currentWeightKg', weight) : 'Please enter your weight';
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError('');
 
     try {
       await addWeightLog({
@@ -69,7 +77,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
         date,
         notes
       } as any);
-      if (updateUser) {
+      if (!(Array.isArray(history) && history.some((h) => h.date > date))) {
         updateUser({ currentWeightKg: numWeight });
       }
       setIsSaved(true);
@@ -78,7 +86,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
         onClose();
       }, 750);
     } catch (err) {
-      console.error('Failed to log weight', err);
+      setError(`Not saved: ${(err as Error).message || 'please try again'}`);
     }
   };
 
@@ -107,7 +115,8 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-5">
+        {/* noValidate: the step is for the arrows only, a weight such as 62.85 is fine; the range is checked on saving */}
+        <form onSubmit={handleSave} noValidate className="space-y-5">
           {/* Date Selector */}
           <div>
             <label className="block text-xs font-medium text-kaizen-text-secondary mb-1.5 uppercase tracking-wider">
@@ -140,7 +149,7 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
                 type="number"
                 step="0.1"
                 min="20"
-                max="300"
+                max="500"
                 value={weight}
                 onChange={e => setWeight(e.target.value)}
                 placeholder="75.0"
@@ -211,6 +220,8 @@ export const QuickWeighInModal: React.FC<QuickWeighInModalProps> = ({
               className="bg-kaizen-bg border-kaizen-border text-xs text-white"
             />
           </div>
+
+          {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
 
           {/* Actions */}
           <div className="flex items-center gap-3 pt-2">

@@ -12,6 +12,7 @@ export const LoginForm: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -81,6 +82,17 @@ export const LoginForm: React.FC = () => {
               {isSubmitting ? 'Authenticating...' : 'Sign In to Dashboard'}
             </Button>
           </form>
+          <div className="mt-4 text-center">
+            <button type="button" aria-expanded={showForgot} onClick={() => setShowForgot(!showForgot)} className="text-xs text-kaizen-muted hover:text-white underline underline-offset-4 py-1">
+              Forgot your password?
+            </button>
+            {showForgot && (
+              <p className="mt-2 p-3 text-left text-xs text-kaizen-text bg-kaizen-bg border border-kaizen-border rounded-control">
+                Kaizen cannot send e-mails yet, so it cannot send you a reset link. Please ask the person who runs this Kaizen server: they can set a
+                new password for you. After signing in with it, change it under Settings.
+              </p>
+            )}
+          </div>
           <div className="mt-6 text-center pt-4 border-t border-kaizen-border">
             <p className="text-xs font-mono text-kaizen-muted">
               Don't have an athlete account?{' '}

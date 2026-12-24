@@ -219,20 +219,20 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
                             {ex.name}
                           </h3>
                           {ex.userId && (
-                            <span className="text-[10px] font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 rounded">
                               Custom
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          <span className="text-[10px] font-mono uppercase bg-kaizen-workout/10 text-kaizen-workout border border-kaizen-workout/20 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-mono uppercase bg-kaizen-workout/10 text-kaizen-workout border border-kaizen-workout/20 px-2 py-0.5 rounded">
                             {ex.targetMuscle}
                           </span>
-                          <span className="text-[10px] font-mono capitalize bg-kaizen-surface text-kaizen-muted border border-kaizen-border px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-mono capitalize bg-kaizen-surface text-kaizen-muted border border-kaizen-border px-2 py-0.5 rounded">
                             {ex.equipment}
                           </span>
                           {ex.difficulty && (
-                            <span className="text-[10px] font-mono capitalize text-kaizen-subtle">
+                            <span className="text-[11px] font-mono capitalize text-kaizen-subtle">
                               • {ex.difficulty}
                             </span>
                           )}

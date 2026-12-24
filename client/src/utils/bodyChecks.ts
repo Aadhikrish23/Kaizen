@@ -1,0 +1,62 @@
+// Pure helper (no imports) so server/test can exercise it. Gives an answer while someone types; the server checks again on saving
+// (server/src/utils/limits.ts and server/src/features/health/bodyRules.ts hold the same numbers).
+
+export const BODY_RANGES = {
+  heightCm: { min: 90, max: 250, label: 'Height', unit: 'cm' },
+  currentWeightKg: { min: 20, max: 500, label: 'Weight', unit: 'kg' },
+  targetWeightKg: { min: 25, max: 500, label: 'Target weight', unit: 'kg' },
+  calorieDailyTarget: { min: 1200, max: 10000, label: 'Calorie target', unit: 'kcal' },
+  proteinDailyTargetG: { min: 10, max: 500, label: 'Protein target', unit: 'g' },
+  waterDailyTargetMl: { min: 500, max: 10000, label: 'Water target', unit: 'ml' },
+} as const;
+export type RangeField = keyof typeof BODY_RANGES;
+
+export const UNDERWEIGHT_BMI = 18.5;
+
+/** A sentence when a typed number is outside its range, else ''. Empty is not judged here. */
+export const rangeProblem = (field: RangeField, typed: string): string => {
+  if (typed.trim() === '') return '';
+  const { min, max, label, unit } = BODY_RANGES[field];
+  const n = Number(typed);
+  return Number.isFinite(n) && n >= min && n <= max ? '' : `${label} must be between ${min} and ${max} ${unit}`;
+};
+
+/** Whole years on `today`, or null for a missing or unreadable date (YYYY-MM-DD). */
+export const ageOn = (dob: string, today: Date = new Date()): number | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dob);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const hadBirthday = today.getMonth() + 1 > mo || (today.getMonth() + 1 === mo && today.getDate() >= d);
+  return today.getFullYear() - y - (hadBirthday ? 0 : 1);
+};
+
+export const dobProblem = (dob: string, today: Date = new Date()): string => {
+  const age = ageOn(dob, today);
+  if (age === null) return '';
+  if (age < 0) return 'Date of birth cannot be in the future';
+  if (age < 13) return 'You need to be at least 13 years old to use Kaizen';
+  return age > 120 ? 'Please check the date of birth' : '';
+};
+
+export const bmiOf = (weightKg: number, heightCm: number): number | null =>
+  weightKg > 0 && heightCm > 0 ? weightKg / (heightCm / 100) ** 2 : null;
+
+/** The lightest weight that is not underweight for this height, rounded up to 0.1 kg. */
+export const lowestHealthyWeightKg = (heightCm: number): number => Math.ceil(UNDERWEIGHT_BMI * (heightCm / 100) ** 2 * 10 - 1e-9) / 10;
+
+/** Weight and height that cannot belong together (usually a typing mistake or the wrong unit). */
+export const bodyProblem = (weightKg: number, heightCm: number): string => {
+  const bmi = bmiOf(weightKg, heightCm);
+  return bmi !== null && (bmi < 8 || bmi > 150) ? `${weightKg} kg does not fit a height of ${heightCm} cm. Please check both numbers.` : '';
+};
+
+/** Why losing weight cannot be chosen, or '' when it can. */
+export const weightLossProblem = (weightKg: number, heightCm: number, dob: string, today: Date = new Date()): string => {
+  const age = ageOn(dob, today);
+  if (age !== null && age < 18) return 'While you are under 18 your body is still growing, so Kaizen does not plan weight loss. Please talk to a doctor first.';
+  const bmi = bmiOf(weightKg, heightCm);
+  if (bmi !== null && bmi < UNDERWEIGHT_BMI) {
+    return `At ${heightCm} cm and ${weightKg} kg you are already in the underweight range (BMI under ${UNDERWEIGHT_BMI}). Gaining or keeping your weight is the safer choice. If you are unsure, please talk to a doctor or dietitian.`;
+  }
+  return '';
+};

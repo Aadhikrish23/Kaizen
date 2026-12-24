@@ -18,9 +18,9 @@ export const GoalProgressCard: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div><p className="text-[10px] font-mono uppercase text-kaizen-subtle">Start</p><p className="font-mono text-kaizen-text">{kg(data.startWeightKg)}</p></div>
-            <div><p className="text-[10px] font-mono uppercase text-kaizen-subtle">Current</p><p className="font-mono text-kaizen-text">{kg(data.currentWeightKg)}</p></div>
-            <div><p className="text-[10px] font-mono uppercase text-kaizen-subtle">Target</p><p className="font-mono text-kaizen-text">{kg(data.targetWeightKg)}{data.targetDate ? ` by ${data.targetDate}` : ''}</p></div>
+            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Start</p><p className="font-mono text-kaizen-text">{kg(data.startWeightKg)}</p></div>
+            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Current</p><p className="font-mono text-kaizen-text">{kg(data.currentWeightKg)}</p></div>
+            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Target</p><p className="font-mono text-kaizen-text">{kg(data.targetWeightKg)}{data.targetDate ? ` by ${data.targetDate}` : ''}</p></div>
           </div>
 
           {data.percentComplete !== null && (
@@ -43,7 +43,7 @@ export const GoalProgressCard: React.FC = () => {
 
       {history.length > 0 && (
         <div className="mt-4 pt-3 border-t border-kaizen-border">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-kaizen-subtle mb-1">Goal history</p>
+          <p className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle mb-1">Goal history</p>
           <ul className="space-y-1">
             {history.slice(0, 5).map((h) => (
               <li key={h._id} className="text-[11px] font-mono text-kaizen-muted">

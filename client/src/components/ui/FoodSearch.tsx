@@ -70,7 +70,7 @@ export const FoodSearch: React.FC<FoodSearchProps> = ({ onSelectFood, className 
                       {resolveBasis(food) === 'per_100g' ? 'per 100 g' : food.servingSize} • {food.calories} kcal
                     </p>
                   </div>
-                  <div className="text-[10px] font-mono text-kaizen-subtle">
+                  <div className="text-[11px] font-mono text-kaizen-subtle">
                     P:{food.protein} C:{food.carbs} F:{food.fat}
                   </div>
                 </button>

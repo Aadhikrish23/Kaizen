@@ -1,7 +1,7 @@
 import { localDateString } from '../utils/date';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { LayoutDashboard, Dumbbell, Utensils, Droplets, Moon, Calendar, LogOut, Settings, BarChart3, Package, ChevronLeft, ChevronRight, Scale, FileText, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Dumbbell, Utensils, Droplets, Moon, Calendar, LogOut, Settings, BarChart3, Package, ChevronLeft, ChevronRight, Scale, FileText, ShieldCheck, MoreHorizontal, X } from 'lucide-react';
 import { DashboardOverview } from '../features/dashboard/DashboardOverview';
 import { WorkoutTracker } from '../features/workouts/WorkoutTracker';
 import { AdaptivePlannerView } from '../features/planner/AdaptivePlannerView';
@@ -18,20 +18,61 @@ import { OfflineBanner } from '../offline/OfflineBanner';
 import { useOnlineStatus } from '../offline/online';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { AdminPanel } from '../features/admin/AdminPanel';
+import { dateFromSearch, NavigationTab, pathFor, sectionOf, WorkoutSubTab } from './sections';
 
-type NavigationTab = 'dashboard' | 'workouts' | 'meals' | 'water' | 'sleep' | 'analytics' | 'weight' | 'reports' | 'admin';
-type WorkoutSubTab = 'tracker' | 'planner' | 'inventory';
+const NAV_ON_PHONE: NavigationTab[] = ['dashboard', 'workouts', 'meals', 'water']; // the rest is under "More"
 
 export const DashboardLayout = () => {
-  const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
-  const [workoutSubTab, setWorkoutSubTab] = useState<WorkoutSubTab>('tracker');
   const { logout, user } = useAuth();
   const online = useOnlineStatus();
-  
-  // Today's date as YYYY-MM-DD in the browser's local timezone
-  const getTodayString = () => localDateString();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [showMore, setShowMore] = useState(false);
 
-  const [currentDate, setCurrentDate] = useState<string>(getTodayString());
+  // The section and the chosen day live in the address, so Back, reload and bookmarks work
+  const { tab: activeTab, sub: workoutSubTab } = sectionOf(location.pathname);
+  const goTo = (tab: NavigationTab, sub?: WorkoutSubTab) => {
+    setShowMore(false);
+    const path = pathFor(tab, sub);
+    if (path !== location.pathname) navigate({ pathname: path, search: location.search });
+  };
+  const setWorkoutSubTab = (sub: WorkoutSubTab) => goTo('workouts', sub);
+
+  // Today's date as YYYY-MM-DD in the browser's local timezone. It moves on by itself at midnight.
+  const [today, setToday] = useState<string>(localDateString());
+  const [newDayFrom, setNewDayFrom] = useState<string | null>(null);
+  const chosenDate = dateFromSearch(location.search);
+  const currentDate = chosenDate ?? today;
+
+  const setCurrentDate = (date: string) => {
+    if (!date) return; // the date field was cleared
+    setNewDayFrom(null);
+    navigate({ pathname: location.pathname, search: date === localDateString() ? '' : `?date=${date}` }, { replace: true });
+  };
+
+  useEffect(() => {
+    const check = () => {
+      const now = localDateString();
+      if (now === today) return;
+      if (!chosenDate) setNewDayFrom(today);
+      setToday(now);
+    };
+    const timer = setInterval(check, 10 * 1000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [today, chosenDate]);
+
+  useEffect(() => {
+    if (!showMore) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowMore(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showMore]);
 
   // Date stepper handlers
   const shiftDate = (days: number) => {
@@ -40,7 +81,7 @@ export const DashboardLayout = () => {
     setCurrentDate(localDateString(new Date(y, m - 1, d + days)));
   };
 
-  const isToday = currentDate === getTodayString();
+  const isToday = currentDate === today;
 
   const userInitials = user?.name
     ? user.name
@@ -79,20 +120,20 @@ export const DashboardLayout = () => {
                 <h1 className="font-display font-extrabold text-base tracking-wide text-white">KAIZEN</h1>
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               </div>
-              <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-widest block">Performance OS</span>
+              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-widest block">Performance OS</span>
             </div>
           </div>
 
           {/* Active Date Stepper Card */}
           <div className="bg-kaizen-bg/80 border border-kaizen-border rounded-control p-2.5 shadow-inner">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono text-kaizen-subtle uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider flex items-center gap-1">
                 <Calendar className="w-3 h-3 text-kaizen-muted" /> Active Log
               </span>
               {!isToday && (
                 <button
-                  onClick={() => setCurrentDate(getTodayString())}
-                  className="text-[10px] font-mono text-emerald-400 hover:text-emerald-300 font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 transition-colors"
+                  onClick={() => setCurrentDate(today)}
+                  className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 transition-colors"
                 >
                   Jump Today
                 </button>
@@ -130,7 +171,7 @@ export const DashboardLayout = () => {
               return (
                 <div key={item.id} className="space-y-1">
                   <button
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => goTo(item.id)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-control text-sm font-medium transition-all duration-150 group relative ${
                       isActive
                         ? 'bg-kaizen-surface-elevated text-white font-semibold border border-kaizen-border shadow-subtle'
@@ -160,7 +201,7 @@ export const DashboardLayout = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">{user?.name || 'You'}</p>
-                <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Synced
                 </span>
               </div>
@@ -193,7 +234,7 @@ export const DashboardLayout = () => {
           </div>
           <div>
             <span className="font-display font-extrabold text-sm tracking-wide text-white block">KAIZEN</span>
-            <span className="text-[9px] font-mono text-emerald-400 uppercase tracking-wider block">Performance</span>
+            <span className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider block">Performance</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -201,17 +242,20 @@ export const DashboardLayout = () => {
             type="date"
             value={currentDate}
             onChange={(e) => setCurrentDate(e.target.value)}
+            aria-label="Day shown"
             className="bg-kaizen-bg border border-kaizen-border rounded-control px-2 py-1 text-xs font-mono text-kaizen-text focus:border-emerald-500 outline-none"
           />
           <Link
             to="/settings/profile"
-            className="p-1.5 rounded-control text-kaizen-muted hover:text-white bg-kaizen-bg border border-kaizen-border"
+            className="p-2.5 rounded-control text-kaizen-muted hover:text-white bg-kaizen-bg border border-kaizen-border"
+            aria-label="Settings"
           >
             <Settings className="w-3.5 h-3.5" />
           </Link>
           <button
             onClick={logout}
-            className="p-1.5 rounded-control text-kaizen-muted hover:text-rose-400 bg-kaizen-bg border border-kaizen-border"
+            className="p-2.5 rounded-control text-kaizen-muted hover:text-rose-400 bg-kaizen-bg border border-kaizen-border"
+            aria-label="Log out"
           >
             <LogOut className="w-3.5 h-3.5" />
           </button>
@@ -221,22 +265,25 @@ export const DashboardLayout = () => {
       {/* Main Content Workspace */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full pb-24 md:pb-8">
         <OfflineBanner />
+        {newDayFrom && (
+          <div role="status" className="p-3 mb-4 rounded-control bg-sky-500/10 border border-sky-500/30 text-sm text-sky-100 flex flex-wrap items-center justify-between gap-2">
+            <span>It is a new day. New entries now go to {currentDate}.</span>
+            <span className="flex gap-3">
+              <button type="button" className="underline font-semibold py-1" onClick={() => setCurrentDate(newDayFrom)}>Go back to {newDayFrom}</button>
+              <button type="button" className="underline py-1" onClick={() => setNewDayFrom(null)}>OK</button>
+            </span>
+          </div>
+        )}
         <ReminderBanner />
         <div className="mb-5">
           <GlobalSearch
-            onNavigate={(target) => {
-              setActiveTab(target);
-              if (target === 'workouts') setWorkoutSubTab('tracker');
-            }}
+            onNavigate={(target) => goTo(target)}
           />
         </div>
         {activeTab === 'dashboard' && (
           <DashboardOverview
             currentDate={currentDate}
-            onNavigateTab={(tab) => {
-              setActiveTab(tab);
-              if (tab === 'workouts') setWorkoutSubTab('tracker');
-            }}
+            onNavigateTab={(tab) => goTo(tab)}
           />
         )}
         {activeTab === 'workouts' && !online && (
@@ -324,19 +371,42 @@ export const DashboardLayout = () => {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Dock */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-kaizen-surface/95 backdrop-blur-lg border-t border-kaizen-border flex justify-around p-2 z-50 shadow-2xl">
-        {navItems.map((item) => {
+      {/* Mobile Bottom Navigation Dock: four sections and "More" for all the others */}
+      {showMore && (
+        <div className="md:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setShowMore(false)}>
+          <div id="more-sections" className="absolute bottom-[68px] left-2 right-2 bg-kaizen-surface border border-kaizen-border rounded-structural p-2 grid grid-cols-2 gap-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            {navItems.filter((item) => !NAV_ON_PHONE.includes(item.id)).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => goTo(item.id)}
+                  aria-current={activeTab === item.id ? 'page' : undefined}
+                  className={`flex items-center gap-3 px-3 py-3.5 rounded-control text-sm text-left ${activeTab === item.id ? 'bg-kaizen-surface-elevated text-white font-semibold' : 'text-kaizen-text hover:bg-kaizen-surface-hover'}`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${item.accent}`} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <nav aria-label="Sections" className="md:hidden fixed bottom-0 left-0 right-0 bg-kaizen-surface/95 backdrop-blur-lg border-t border-kaizen-border grid grid-cols-5 p-2 z-50 shadow-2xl">
+        {navItems.filter((item) => NAV_ON_PHONE.includes(item.id)).map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-control text-[10px] font-mono transition-all ${
+              type="button"
+              onClick={() => goTo(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-[11px] transition-all ${
                 isActive
                   ? 'text-white font-bold bg-kaizen-surface-elevated border border-kaizen-border shadow-subtle'
-                  : 'text-kaizen-subtle hover:text-kaizen-muted'
+                  : 'text-kaizen-muted hover:text-white'
               }`}
             >
               <Icon className={`w-4 h-4 ${isActive ? item.accent : ''}`} />
@@ -344,6 +414,20 @@ export const DashboardLayout = () => {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setShowMore(!showMore)}
+          aria-expanded={showMore}
+          aria-controls="more-sections"
+          className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-[11px] transition-all ${
+            showMore || !NAV_ON_PHONE.includes(activeTab)
+              ? 'text-white font-bold bg-kaizen-surface-elevated border border-kaizen-border shadow-subtle'
+              : 'text-kaizen-muted hover:text-white'
+          }`}
+        >
+          {showMore ? <X className="w-4 h-4" /> : <MoreHorizontal className="w-4 h-4" />}
+          <span>More</span>
+        </button>
       </nav>
     </div>
   );

@@ -13,6 +13,9 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       retry: 1,
     },
+    // Run at once when offline too: adding a log queues it (offlineQueue.ts), everything else says that it needs a connection.
+    // The default would hold every change back, without a word, until the connection returns.
+    mutations: { networkMode: 'always' },
   },
 })
 

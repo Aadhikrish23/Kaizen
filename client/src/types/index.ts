@@ -169,6 +169,7 @@ export interface WorkoutExercise {
   exerciseId?: string;
   exerciseName: string;
   targetMuscle: string;
+  repUnit?: 'reps' | 'seconds'; // timed exercises keep their seconds in `reps`
   sets: WorkoutSet[];
 }
 
@@ -216,7 +217,8 @@ export interface DailySummary {
   };
   bodyMetrics: {
     weight: number | null;
-    targetWeight: number;
+    targetWeight: number | null; // null: none set
+    notice?: string | null; // a kind note when the profile is underweight
   };
   sleep?: {
     logged: boolean;
@@ -233,7 +235,11 @@ export interface DailySummary {
     workoutCompleted: boolean;
     splitName: string | null;
     totalVolumeKg: number;
-    exercisesCount: number;
+    exercisesCount: number; // with at least one set done
+    plannedExercisesCount?: number;
+    completedSets?: number;
+    totalReps?: number;
+    totalSeconds?: number;
     workout: WorkoutLog | null;
   };
 }
@@ -296,6 +302,7 @@ export interface DailyAdaptation {
   exerciseName?: string;
   oldValue?: number | string;
   newValue?: number | string;
+  auto?: { direction: 'up' | 'down' | 'hold' }; // from the bodyweight progression after a saved session
 }
 
 export interface PlannerPreferences {
@@ -305,6 +312,7 @@ export interface PlannerPreferences {
   experienceLevel: 'beginner' | 'intermediate' | 'advanced';
   targetFocus: 'hypertrophy' | 'strength' | 'fat_loss' | 'general_fitness';
   preferredDays?: string[];
+  maxPushups?: number; // how many the person can do in one go
 }
 
 export interface UserWorkoutPlan {
@@ -394,6 +402,18 @@ export interface AnalyticsDailyStat {
   fat: number;
   weight: number | null;
   workoutVolume: number;
+  workoutSets?: number;
+  workoutReps?: number;
+  workoutSeconds?: number;
+}
+
+export interface ExerciseProgress {
+  exerciseName: string;
+  unit: 'reps' | 'seconds';
+  sessions: Array<{ date: string; sets: number; total: number; best: number; topWeightKg: number }>;
+  best: number;
+  bestDate: string;
+  topWeightKg: number;
 }
 
 export interface AnalyticsData {
@@ -402,4 +422,5 @@ export interface AnalyticsData {
   avgProtein: number;
   totalWorkouts: number;
   dailyStats: AnalyticsDailyStat[];
+  exerciseProgress?: ExerciseProgress[];
 }

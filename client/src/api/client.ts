@@ -23,7 +23,7 @@ apiClient.interceptors.request.use((config) => {
   // reaches here while offline). Every other write needs a connection: fail fast with a clear message.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     const method = (config.method || 'get').toLowerCase();
-    if (method !== 'get' && !(config.url || '').startsWith('/auth/')) {
+    if (method !== 'get' && !/^\/auth\/(?!change-password|logout-all)/.test(config.url || '')) {
       return Promise.reject(new Error(NEEDS_CONNECTION_MESSAGE));
     }
   }

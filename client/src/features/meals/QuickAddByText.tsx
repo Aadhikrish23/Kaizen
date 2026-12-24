@@ -74,7 +74,8 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
       setRows(
         items.map((it, i) => ({
           key: i,
-          name: it.name,
+          // Without a match the amount cannot be converted, but it stays visible in the name ("2 boiled eggs")
+          name: it.food || it.quantity === 1 ? it.name : `${it.quantity} ${it.unit === 'piece' ? '' : `${it.unit} `}${it.name}`,
           food: it.food,
           amount: it.amount !== null && it.amount !== undefined ? String(it.amount) : '',
           calories: '',
@@ -96,14 +97,23 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
   const handleSave = async () => {
     if (!allValid) return;
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const total = rows.length;
+    let queued = false;
     for (const r of rows) {
       const m = rowMacros(r)!;
-      await addMealLog({ name: r.name.trim(), ...m, mealType, time, date: currentDate });
+      try {
+        const result = await addMealLog({ name: r.name.trim(), ...m, mealType, time, date: currentDate });
+        queued = queued || !!(result as { queued?: boolean })?.queued;
+        setRows((rs) => rs.filter((x) => x.key !== r.key)); // saved: a second try must not add it again
+      } catch (err) {
+        setMessage(`${r.name.trim()} was not saved: ${(err as Error).message || 'please try again'}`);
+        return;
+      }
     }
     setRows([]);
     setText('');
     setParser(null);
-    setMessage(`Added ${rows.length} item${rows.length === 1 ? '' : 's'}.`);
+    setMessage(`Added ${total} item${total === 1 ? '' : 's'}.${queued ? ' They are kept on this device and will be sent when you are online again.' : ''}`);
     if (onUpdate) onUpdate();
   };
 
@@ -141,12 +151,13 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
                     value={r.name}
                     onChange={(e) => updateRow(r.key, { name: e.target.value })}
                     aria-label="Food name"
-                    className="flex-1 bg-transparent border-b border-kaizen-border text-sm text-kaizen-text outline-none"
+                    maxLength={200}
+                    className="flex-1 min-w-0 bg-transparent border-b border-kaizen-border text-sm text-kaizen-text outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-                    className="text-kaizen-subtle hover:text-rose-400 p-1"
+                    className="text-kaizen-subtle hover:text-rose-400 p-2.5"
                     title="Remove item"
                     aria-label={`Remove ${r.name}`}
                   >
@@ -155,7 +166,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
                 </div>
 
                 {r.food ? (
-                  <div className="flex items-center gap-2 text-xs font-mono text-kaizen-muted">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-kaizen-muted">
                     <label className="flex items-center gap-1.5">
                       Amount
                       <input

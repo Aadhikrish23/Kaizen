@@ -36,6 +36,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
   const readiness = computeReadiness({ nutrition, hydration, strength, sleep });
 
+  // Training without weights has no kilograms to show: then the repetitions (or the seconds held) are the headline
+  const kg = strength?.totalVolumeKg ?? 0;
+  const reps = strength?.totalReps ?? 0;
+  const seconds = strength?.totalSeconds ?? 0;
+  const done = {
+    big: (kg > 0 ? kg : reps > 0 ? reps : seconds).toLocaleString('en-US'),
+    unit: kg > 0 ? 'kg total' : reps > 0 ? 'reps' : seconds > 0 ? 'seconds held' : 'reps',
+    rest: [
+      (strength?.completedSets ?? 0) > 0 && `${strength?.completedSets} sets`,
+      kg > 0 && reps > 0 && `${reps} reps`,
+      (kg > 0 || reps > 0) && seconds > 0 && `${seconds} s held`,
+    ].filter(Boolean).map((x) => `, ${x}`).join(''),
+  };
+
   const caloriePercent = nutrition ? Math.min(100, Math.round((nutrition.totalCalories / nutrition.calorieGoal) * 100)) : 0;
 
   return (
@@ -46,7 +60,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-[10px] font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-[11px] font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
                 <Activity className="w-3 h-3 text-emerald-400" />
                 Today
               </span>
@@ -62,7 +76,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={strength?.workoutCompleted ? 'emerald' : 'neutral'} size="md">
               <span className="w-1.5 h-1.5 rounded-full bg-current inline-block mr-1"></span>
-              {strength?.workoutCompleted ? 'Session Complete' : 'Session Pending'}
+              {!strength?.workoutCompleted ? 'Session Pending' : (strength.plannedExercisesCount ?? 0) > strength.exercisesCount ? 'Session partly done' : 'Session Complete'}
             </Badge>
             <Badge variant={sleep?.logged ? 'indigo' : 'neutral'} size="md">
               {sleep?.logged ? `Rest: ${Math.floor(sleep.durationMinutes / 60)}h ${sleep.durationMinutes % 60}m` : 'Sleep Unlogged'}
@@ -71,7 +85,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
               variant="secondary"
               size="sm"
               onClick={() => onNavigateTab('analytics')}
-              className="font-mono text-xs hidden sm:flex items-center gap-1.5"
+              className="font-mono text-xs flex items-center gap-1.5"
             >
               See charts
               <ArrowRight className="w-3.5 h-3.5" />
@@ -84,6 +98,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
           {(error as Error).message || 'Failed to load summary'}
         </div>
+      )}
+
+      {bodyMetrics?.notice && (
+        <div role="note" className="p-3.5 bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm rounded-control">{bodyMetrics.notice}</div>
       )}
 
       {/* 6 Core Pillars Dashboard Grid */}
@@ -102,13 +120,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-mono font-bold text-rose-400">
-                  {strength?.totalVolumeKg.toLocaleString() || '0'}
+                  {done.big}
                 </span>
-                <span className="text-xs font-mono text-kaizen-muted uppercase">kg total</span>
+                <span className="text-xs font-mono text-kaizen-muted uppercase">{done.unit}</span>
               </div>
               <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                 <span className="w-1 h-1 rounded-full bg-rose-400 inline-block"></span>
-                {strength?.exercisesCount || 0} exercises recorded
+                {strength?.exercisesCount || 0}{(strength?.plannedExercisesCount ?? 0) > (strength?.exercisesCount ?? 0) ? ` of ${strength?.plannedExercisesCount}` : ''} exercises done{done.rest}
               </p>
             </div>
             <div className="w-12 h-12 rounded-control bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-sm">
@@ -221,7 +239,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 5: Scale Weight */}
         <Card
           title="Scale Weight"
-          subtitle={`Target Goal: ${bodyMetrics?.targetWeight || '--'} kg`}
+          subtitle={bodyMetrics?.targetWeight ? `Target Goal: ${bodyMetrics.targetWeight} kg` : 'No target weight set'}
           action={
             <Button variant="ghost" size="sm" onClick={() => setIsWeighInOpen(true)} className="text-violet-400 hover:text-violet-300">
               Weigh-In <ArrowRight className="w-3.5 h-3.5 ml-1" />
