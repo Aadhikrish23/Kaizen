@@ -15,8 +15,8 @@ const Stats: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Users</p><p className="text-2xl font-mono text-kaizen-text">{data.users.total}</p></div>
-        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Active (7 days)</p><p className="text-2xl font-mono text-kaizen-text">{data.users.active7d}</p></div>
+        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-xs font-mono uppercase text-kaizen-subtle">Users</p><p className="text-2xl font-mono text-kaizen-text">{data.users.total}</p></div>
+        <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg"><p className="text-xs font-mono uppercase text-kaizen-subtle">Active (7 days)</p><p className="text-2xl font-mono text-kaizen-text">{data.users.active7d}</p></div>
       </div>
       <table className="w-full text-xs font-mono text-left">
         <thead><tr className="text-kaizen-subtle"><th className="py-1">Log type</th><th>Total</th><th>Last 7 days</th></tr></thead>
@@ -153,7 +153,7 @@ const Foods: React.FC = () => {
         <span>Page {page} of {pages}{data ? ` (${data.total} foods)` : ''}</span>
         <Button size="sm" variant="ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
       </div>
-      <p className="text-[11px] text-kaizen-subtle">Only global foods are listed here; users' custom foods are never shown or editable.</p>
+      <p className="text-xs text-kaizen-subtle">Only global foods are listed here; users' custom foods are never shown or editable.</p>
     </div>
   );
 };

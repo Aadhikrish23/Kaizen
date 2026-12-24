@@ -45,7 +45,7 @@ export const ReminderBanner: React.FC = () => {
         <div key={`${d.date}:${d.id}`} className="flex items-center justify-between gap-3 p-3 rounded-control bg-amber-500/10 border border-amber-500/30 text-amber-100">
           <span className="flex items-center gap-2 text-sm">
             <Bell className="w-4 h-4 text-amber-300 shrink-0" />
-            {d.message} <span className="text-[11px] font-mono text-amber-300/80">{d.time}</span>
+            {d.message} <span className="text-xs font-mono text-amber-300/80">{d.time}</span>
           </span>
           <button type="button" onClick={() => dismiss(d.date, d.id)} aria-label={`Dismiss ${d.type} reminder`} className="text-amber-200 hover:text-white p-1">
             <X className="w-4 h-4" />

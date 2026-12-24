@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useExternalRecipes, useImportRecipe } from '../../services/externalFoodService';
+import { round1 } from '../../utils/nutrition';
 import { ExternalRecipe } from '../../types';
 
 interface RecipeExplorerModalProps {
@@ -192,25 +193,25 @@ export const RecipeExplorerModal: React.FC<RecipeExplorerModalProps> = ({
                     {/* Macro Breakdown Strip */}
                     <div className="grid grid-cols-4 gap-1 p-2 rounded-lg bg-kaizen-surface border border-kaizen-border/60 text-center font-mono text-xs mb-3">
                       <div>
-                        <span className="text-[11px] text-kaizen-muted block">CAL</span>
-                        <strong className="text-amber-400 font-bold">{recipe.calories}</strong>
+                        <span className="text-xs text-kaizen-muted block">CAL</span>
+                        <strong className="text-amber-400 font-bold">{round1(recipe.calories)}</strong>
                       </div>
                       <div>
-                        <span className="text-[11px] text-kaizen-muted block">PRO</span>
-                        <strong className="text-emerald-400 font-bold">{recipe.protein}g</strong>
+                        <span className="text-xs text-kaizen-muted block">PRO</span>
+                        <strong className="text-emerald-400 font-bold">{round1(recipe.protein)}g</strong>
                       </div>
                       <div>
-                        <span className="text-[11px] text-kaizen-muted block">CARB</span>
-                        <strong className="text-cyan-400 font-bold">{recipe.carbs}g</strong>
+                        <span className="text-xs text-kaizen-muted block">CARB</span>
+                        <strong className="text-cyan-400 font-bold">{round1(recipe.carbs)}g</strong>
                       </div>
                       <div>
-                        <span className="text-[11px] text-kaizen-muted block">FAT</span>
-                        <strong className="text-rose-400 font-bold">{recipe.fat}g</strong>
+                        <span className="text-xs text-kaizen-muted block">FAT</span>
+                        <strong className="text-rose-400 font-bold">{round1(recipe.fat)}g</strong>
                       </div>
                     </div>
 
                     {/* Ingredients summary */}
-                    <div className="text-[11px] text-kaizen-muted mb-4">
+                    <div className="text-xs text-kaizen-muted mb-4">
                       <span className="font-semibold text-kaizen-text">Ingredients: </span>
                       {recipe.ingredients.slice(0, 4).map((i) => i.name).join(', ')}
                       {recipe.ingredients.length > 4 && ` +${recipe.ingredients.length - 4} more`}

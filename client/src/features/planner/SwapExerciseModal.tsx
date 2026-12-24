@@ -1,3 +1,4 @@
+import { nameMatches } from '../../utils/nameMatch';
 import React, { useState, useMemo } from 'react';
 import { X, RefreshCw, Search, Check, Play, AlertCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -141,7 +142,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
       // Search query filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
-        const matchesName = ex.name.toLowerCase().includes(query);
+        const matchesName = nameMatches(ex.name, query);
         const matchesMuscle = ex.targetMuscle.toLowerCase().includes(query);
         const matchesEquipment = ex.equipment.toLowerCase().includes(query);
         if (!matchesName && !matchesMuscle && !matchesEquipment) return false;
@@ -207,15 +208,15 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
           {/* Current Exercise Banner */}
           <div className="p-3.5 sm:p-4 bg-kaizen-surface/80 border-b border-kaizen-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block">
+              <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block">
                 Currently Prescribed Movement:
               </span>
               <div className="text-sm font-bold text-kaizen-text flex items-center gap-2 mt-0.5">
                 {currentExercise.exerciseName}
-                <Badge variant="cyan" size="sm" className="capitalize text-[11px]">
+                <Badge variant="cyan" size="sm" className="capitalize text-xs">
                   {currentExercise.targetMuscle}
                 </Badge>
-                <Badge variant="neutral" size="sm" className="capitalize text-[11px]">
+                <Badge variant="neutral" size="sm" className="capitalize text-xs">
                   {currentExercise.equipment}
                 </Badge>
               </div>
@@ -263,7 +264,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setSelectedMuscle(m.id)}
-                  className={`px-2.5 py-1 rounded-control font-mono text-[11px] whitespace-nowrap transition-colors ${
+                  className={`px-2.5 py-1 rounded-control font-mono text-xs whitespace-nowrap transition-colors ${
                     selectedMuscle === m.id
                       ? 'bg-kaizen-primary text-black font-bold shadow-sm'
                       : 'bg-kaizen-surface border border-kaizen-border text-kaizen-muted hover:text-kaizen-text'
@@ -295,7 +296,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
                 <p className="text-xs font-mono text-kaizen-muted">
                   No matching compatible movements found.
                 </p>
-                <p className="text-[11px] text-kaizen-subtle">
+                <p className="text-xs text-kaizen-subtle">
                   Try switching the muscle filter, clearing the search query, or toggling "Inventory Safe".
                 </p>
               </div>
@@ -311,25 +312,25 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="text-xs sm:text-sm font-bold text-kaizen-text">{ex.name}</h4>
-                        <Badge variant="cyan" size="sm" className="capitalize text-[11px]">
+                        <Badge variant="cyan" size="sm" className="capitalize text-xs">
                           {ex.targetMuscle}
                         </Badge>
                         <Badge
                           variant={isCompatible ? 'neutral' : 'amber'}
                           size="sm"
-                          className="capitalize text-[11px]"
+                          className="capitalize text-xs"
                         >
                           {ex.equipment}
                         </Badge>
                         {!isCompatible && (
-                          <Badge variant="amber" size="sm" className="text-[11px]">
+                          <Badge variant="amber" size="sm" className="text-xs">
                             Requires Equipment
                           </Badge>
                         )}
                       </div>
 
                       {ex.instructions && (
-                        <p className="text-[11px] text-kaizen-muted line-clamp-1 max-w-lg">
+                        <p className="text-xs text-kaizen-muted line-clamp-1 max-w-lg">
                           {ex.instructions}
                         </p>
                       )}
@@ -366,7 +367,7 @@ export const SwapExerciseModal: React.FC<SwapExerciseModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="p-3 border-t border-kaizen-border bg-kaizen-bg/60 flex items-center justify-between text-[11px] font-mono text-kaizen-muted">
+          <div className="p-3 border-t border-kaizen-border bg-kaizen-bg/60 flex items-center justify-between text-xs font-mono text-kaizen-muted">
             <span>{candidateExercises.length} compatible movements</span>
             <Button variant="ghost" size="sm" onClick={onClose} className="text-xs">
               Close

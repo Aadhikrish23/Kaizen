@@ -90,7 +90,7 @@ export const buildReport = (period: ReportPeriod, a: WeeklyAggregate): Report =>
     sufficient,
     notEnoughData: null,
     calories: adherence(a.avgCalories, a.targets.calories, a.loggedDays.nutrition),
-    protein: adherence(a.avgProteinG, a.targets.protein, a.loggedDays.nutrition),
+    protein: adherence(a.avgProteinG, a.targets.protein, a.loggedDays.protein),
     water: adherence(a.avgWaterMl, a.targets.water, a.loggedDays.water),
     workouts: { count: a.workoutCount, daysWithWorkout: a.workoutDays, totalVolumeKg: a.totalVolumeKg },
     weight,

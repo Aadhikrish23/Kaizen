@@ -305,7 +305,7 @@ export interface DailyAdaptation {
   exerciseName?: string;
   oldValue?: number | string;
   newValue?: number | string;
-  auto?: { direction: 'up' | 'down' | 'hold' }; // from the bodyweight progression after a saved session
+  auto?: { direction: 'up' | 'down' | 'hold'; careful?: 'pain' | 'unwell' }; // from the bodyweight progression after a saved session
 }
 
 export interface PlannerPreferences {
@@ -422,6 +422,8 @@ export interface ExerciseProgress {
 export interface AnalyticsData {
   timeRange: string;
   avgCalories: number;
+  calorieDays: number; // days the average is about
+  proteinDays: number;
   avgProtein: number;
   totalWorkouts: number;
   dailyStats: AnalyticsDailyStat[];

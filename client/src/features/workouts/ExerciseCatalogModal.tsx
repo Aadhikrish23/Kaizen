@@ -1,3 +1,4 @@
+import { nameMatches } from '../../utils/nameMatch';
 import React, { useState } from 'react';
 import { X, Search, Dumbbell, Plus, Check, Sparkles, Play } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -59,7 +60,7 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
   if (!isOpen) return null;
 
   const filteredExercises = (exercises as Exercise[] | undefined)?.filter((ex) => {
-    const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = nameMatches(ex.name, searchQuery);
     const matchesEquipment = selectedEquipment === 'all' || ex.equipment.toLowerCase() === selectedEquipment.toLowerCase();
     return matchesSearch && matchesEquipment;
   });
@@ -165,13 +166,13 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
 
           {/* Equipment Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto">
-            <span className="text-[11px] font-mono uppercase text-kaizen-muted mr-1">Equipment:</span>
+            <span className="text-xs font-mono uppercase text-kaizen-muted mr-1">Equipment:</span>
             {EQUIPMENT_OPTIONS.map((eq) => (
               <button
                 key={eq}
                 type="button"
                 onClick={() => setSelectedEquipment(eq)}
-                className={`text-[11px] font-mono px-2.5 py-1 rounded-md capitalize transition-all ${
+                className={`text-xs font-mono px-2.5 py-1 rounded-md capitalize transition-all ${
                   selectedEquipment === eq
                     ? 'bg-kaizen-surface-elevated text-kaizen-text border border-kaizen-border font-bold'
                     : 'text-kaizen-subtle hover:text-kaizen-muted'
@@ -219,20 +220,20 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
                             {ex.name}
                           </h3>
                           {ex.userId && (
-                            <span className="text-[11px] font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 rounded">
+                            <span className="text-xs font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 rounded">
                               Custom
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          <span className="text-[11px] font-mono uppercase bg-kaizen-workout/10 text-kaizen-workout border border-kaizen-workout/20 px-2 py-0.5 rounded">
+                          <span className="text-xs font-mono uppercase bg-kaizen-workout/10 text-kaizen-workout border border-kaizen-workout/20 px-2 py-0.5 rounded">
                             {ex.targetMuscle}
                           </span>
-                          <span className="text-[11px] font-mono capitalize bg-kaizen-surface text-kaizen-muted border border-kaizen-border px-2 py-0.5 rounded">
+                          <span className="text-xs font-mono capitalize bg-kaizen-surface text-kaizen-muted border border-kaizen-border px-2 py-0.5 rounded">
                             {ex.equipment}
                           </span>
                           {ex.difficulty && (
-                            <span className="text-[11px] font-mono capitalize text-kaizen-subtle">
+                            <span className="text-xs font-mono capitalize text-kaizen-subtle">
                               • {ex.difficulty}
                             </span>
                           )}
@@ -248,7 +249,7 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between pt-3 mt-3 border-t border-kaizen-border/60">
-                    <span className="text-[11px] text-kaizen-subtle font-mono">
+                    <span className="text-xs text-kaizen-subtle font-mono">
                       {ex.secondaryMuscles && ex.secondaryMuscles.length > 0
                         ? `Secondary: ${ex.secondaryMuscles.join(', ')}`
                         : ''}
@@ -261,7 +262,7 @@ export const ExerciseCatalogModal: React.FC<ExerciseCatalogModalProps> = ({
                           setSelectedVideoExercise(ex);
                           setIsVideoModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-500/10 px-2 py-1 rounded-md border border-emerald-500/20"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-500/10 px-2 py-1 rounded-md border border-emerald-500/20"
                         title="Watch form demonstration video"
                       >
                         <Play className="w-3 h-3 fill-current" /> Demo

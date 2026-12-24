@@ -122,20 +122,20 @@ export const DashboardLayout = () => {
                 <h1 className="font-display font-extrabold text-base tracking-wide text-white">KAIZEN</h1>
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               </div>
-              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-widest block">Performance OS</span>
+              <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest block">Performance OS</span>
             </div>
           </div>
 
           {/* Active Date Stepper Card */}
           <div className="bg-kaizen-bg/80 border border-kaizen-border rounded-control p-2.5 shadow-inner">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider flex items-center gap-1">
+              <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider flex items-center gap-1">
                 <Calendar className="w-3 h-3 text-kaizen-muted" /> Active Log
               </span>
               {!isToday && (
                 <button
                   onClick={() => setCurrentDate(today)}
-                  className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 transition-colors"
+                  className="text-xs font-mono text-emerald-400 hover:text-emerald-300 font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 transition-colors"
                 >
                   Jump Today
                 </button>
@@ -203,7 +203,7 @@ export const DashboardLayout = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">{user?.name || 'You'}</p>
-                <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1">
+                <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Synced
                 </span>
               </div>
@@ -236,7 +236,7 @@ export const DashboardLayout = () => {
           </div>
           <div>
             <span className="font-display font-extrabold text-sm tracking-wide text-white block">KAIZEN</span>
-            <span className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider hidden sm:block">Performance</span>
+            <span className="text-xs font-mono text-emerald-400 uppercase tracking-wider hidden sm:block">Performance</span>
           </div>
         </div>
         <div className="flex items-center gap-2 min-w-0">
@@ -414,7 +414,7 @@ export const DashboardLayout = () => {
               type="button"
               onClick={() => goTo(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-[11px] transition-all ${
+              className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-xs transition-all ${
                 isActive
                   ? 'text-white font-bold bg-kaizen-surface-elevated border border-kaizen-border shadow-subtle'
                   : 'text-kaizen-muted hover:text-white'
@@ -430,7 +430,7 @@ export const DashboardLayout = () => {
           onClick={() => setShowMore(!showMore)}
           aria-expanded={showMore}
           aria-controls="more-sections"
-          className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-[11px] transition-all ${
+          className={`min-w-0 flex flex-col items-center gap-1 px-1 py-1.5 rounded-control text-xs transition-all ${
             showMore || !NAV_ON_PHONE.includes(activeTab)
               ? 'text-white font-bold bg-kaizen-surface-elevated border border-kaizen-border shadow-subtle'
               : 'text-kaizen-muted hover:text-white'

@@ -140,3 +140,20 @@ test('goal progress warns about an unhealthy pace and shows no loss plan to peop
   assert.match(refused.message, /does not plan weight loss/);
   assert.equal(computeGoalProgress(base({ startWeightKg: 45, targetWeightKg: 50, mayLoseWeight: false, weighIns: [{ date: '2026-03-08', weight: 45 }] })).requiredWeeklyChangeKg, 0.38);
 });
+
+test('weigh-ins from before the goal was set: the message says from when the pace counts, not that there are too few', () => {
+  const old = [{ date: '2026-02-01', weight: 91 }, { date: '2026-02-15', weight: 90 }, { date: '2026-03-06', weight: 89 }];
+  const r = computeGoalProgress(base({ goalSetDate: '2026-03-05', weighIns: old }));
+  assert.equal(r.status, 'not_enough_data');
+  assert.doesNotMatch(r.message, /at least 2 weigh-ins/);
+  assert.match(r.message, /since you set this goal \(2026-03-05\)/);
+  assert.match(r.message, /2026-03-13 or later/); // a week after the first weigh-in that counts
+  assert.match(computeGoalProgress(base({ goalSetDate: '2026-03-08', weighIns: old })).message, /weigh in now, and again at least 7 days later/i);
+});
+
+test('an underweight person is not congratulated for having lost enough', () => {
+  const r = computeGoalProgress(base({ startWeightKg: 60, targetWeightKg: 50, mayLoseWeight: false, weighIns: [{ date: '2026-03-08', weight: 44 }] }));
+  assert.notEqual(r.status, 'reached');
+  assert.equal(r.percentComplete, null);
+  assert.match(r.message, /does not plan weight loss/);
+});

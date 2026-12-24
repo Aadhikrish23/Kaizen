@@ -29,6 +29,7 @@ import { generateBalancedWeeklyPlan } from './engine/weeklyBalanceEngine';
 import { resolveSwapLoad, applyCalibratedWeight } from './engine/swapCalibration';
 import { evaluateSessionAdaptations, pickLogForDate } from './engine/adaptationEvaluator';
 import { progressFromSession } from './engine/bodyweightAdaptation';
+import { ruleFromNotes } from './engine/painRules';
 
 export const DEFAULT_PREFERENCES: IPlannerPreferences = {
   daysPerWeek: 3,
@@ -278,10 +279,12 @@ export const adaptPlanDaily = async (
 
   const progress = await progressPlan(plan, logForDate);
   const adaptations: IDailyAdaptation[] = [];
+  const rule = ruleFromNotes(logForDate.notes);
 
   for (const item of evaluateSessionAdaptations(plan.schedule, logForDate.exercises as any, profile)) {
     const { exerciseName, matchedPlanEx, recommendation, avgLoggedRpe } = item;
     if (matchedPlanEx.equipment === 'bodyweight') continue; // judged by progressFromSession above
+    if (rule?.affects(matchedPlanEx) && recommendation.type !== 'deload') continue; // the note mentions pain there
 
     if (recommendation.type === 'weight_increase' || recommendation.type === 'volume_adjustment' || recommendation.type === 'deload') {
       // Capture the prescription before it is overwritten below (matchedPlanEx is part of the schedule)
@@ -341,8 +344,8 @@ export const adaptPlanDaily = async (
 };
 
 /** Let one day's log move the bodyweight targets of `plan` (changed in place; the caller saves it). */
-const progressPlan = async (plan: IUserWorkoutPlan, log: { date: string; exercises: any }): Promise<{ judged: number }> => {
-  const result = progressFromSession(plan, { date: log.date, exercises: Array.isArray(log.exercises) ? log.exercises : [] }, { apply: !plan.isCustomPlan });
+const progressPlan = async (plan: IUserWorkoutPlan, log: { date: string; exercises: any; notes?: string | null }): Promise<{ judged: number }> => {
+  const result = progressFromSession(plan, { date: log.date, exercises: Array.isArray(log.exercises) ? log.exercises : [] }, { apply: !plan.isCustomPlan, rule: ruleFromNotes(log.notes) });
   const missingIds = result.schedule.flatMap((d) => d.exercises).filter((e) => !e.exerciseId);
   if (result.judged && missingIds.length) {
     const rows = await prisma.exercise.findMany({ where: { userId: null, name: { in: missingIds.map((e) => e.exerciseName) } }, select: { id: true, name: true } });
@@ -354,7 +357,7 @@ const progressPlan = async (plan: IUserWorkoutPlan, log: { date: string; exercis
 };
 
 /** After a workout is saved: adjust the plan's next targets. Someone without a plan gets none made for them here. */
-export const progressPlanFromWorkout = async (userId: string, log: { date: string; exercises: any }): Promise<void> => {
+export const progressPlanFromWorkout = async (userId: string, log: { date: string; exercises: any; notes?: string | null }): Promise<void> => {
   for (let attempt = 0; attempt < 2; attempt++) {
     const plan = await loadPlan(userId);
     if (!plan) return;

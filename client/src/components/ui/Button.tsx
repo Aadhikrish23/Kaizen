@@ -15,7 +15,7 @@ export const Button: React.FC<ButtonProps> = ({
   const baseStyles = 'inline-flex items-center justify-center font-medium rounded-control transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none active:scale-[0.98] select-none';
   
   const sizeStyles = {
-    sm: 'text-xs px-2.5 py-1.5 gap-1.5 font-mono',
+    sm: 'text-xs px-3 py-1.5 gap-1.5 font-mono min-h-[2.5rem] sm:min-h-0', // big enough for a thumb on phones
     md: 'text-sm px-3.5 py-2 gap-2 font-medium',
     lg: 'text-base px-5 py-2.5 gap-2.5 font-semibold',
   };

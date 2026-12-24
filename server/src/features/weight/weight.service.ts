@@ -56,6 +56,18 @@ export const upsertLog = async (data: { weight: number; date: string; notes?: st
 
 export const deleteLog = async (id: string, userId: string) => {
   const deleted: any = await deleteOwned(prisma.weightLog, { id, userId });
-  if (deleted?.date) await syncProfileWeight(userId, deleted.date, latestToday());
-  return deleted;
+  if (!deleted) return deleted;
+  const today = latestToday();
+  if ((await prisma.weightLog.count({ where: { userId, date: { lte: today } } })) > 0) {
+    await syncProfileWeight(userId, deleted.date, today);
+  } else {
+    // It was the only weigh-in: back to the weight known before it (from the profile, when the goal was set), or to none. A weight that
+    // was typed into the profile afterwards is not touched.
+    const before = await prisma.goalHistory.findFirst({
+      where: { userId, startWeightKg: { not: null }, createdAt: { lt: deleted.createdAt } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { startWeightKg: true },
+    });
+    await prisma.user.updateMany({ where: { id: userId, currentWeightKg: deleted.weight }, data: { currentWeightKg: before?.startWeightKg ?? null } });
+  }
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { currentWeightKg: true } });
+  return { ...deleted, currentWeightKg: user?.currentWeightKg ?? null };
 };

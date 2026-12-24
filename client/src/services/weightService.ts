@@ -35,7 +35,7 @@ export const useAddWeightLog = () => {
 export const useDeleteWeightLog = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/weight/${id}`),
+    mutationFn: (id: string) => api.delete<{ deleted: WeightLog & { currentWeightKg: number | null } } | null>(`/weight/${id}`),
     onSuccess: () => {
       for (const key of ['weightLogs', 'weightHistory', 'summary', 'goalProgress', 'analytics']) queryClient.invalidateQueries({ queryKey: [key] });
     },

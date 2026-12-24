@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildNameMatcher, foodScope, exerciseScope, toFoodResult, toRoutineResult, SEARCH_GROUP_LIMIT } from '../src/features/search/search.query';
 import { containsLiteral } from '../src/utils/likeMatch';
+import { nameMatches } from '../src/utils/nameMatch';
+import { loadClientModule } from './helpers/loadClientModule';
 import { searchSchema } from '../src/features/search/search.schema';
 
 test('buildNameMatcher trims and collapses spaces; matching is case-insensitive via containsLiteral', () => {
@@ -52,4 +54,14 @@ test('searchSchema: q is a trimmed string of 2..100 characters', () => {
   assert.equal(ok('x'.repeat(101)), false);
   assert.equal(ok({ $ne: 'x' }), false);
   assert.equal(ok(['ab', 'cd']), false);
+});
+
+test('exercises are found however the name is spelled: "push up", "pushups", "push-up"', () => {
+  const client = loadClientModule('client/src/utils/nameMatch.ts').nameMatches;
+  const cases: Array<[string, string, boolean]> = [
+    ...['push up', 'push ups', 'pushup', 'pushups', 'push-up', 'Push Up '].map((q): [string, string, boolean] => ['Push-Ups (Standard / Deficit)', q, true]),
+    ['Pull-Ups / Chin-Ups', 'chin up', true], ['Dumbbell Floor Press (No Bench Required)', 'dumbbell press', true], ['Bodyweight Air Squat', 'squats', true],
+    ['Bodyweight Air Squat', 'push up', false], ['Pull-Ups / Chin-Ups', 'push up', false], ['Plank', '%', false], ['50% Squat', '%', true],
+  ];
+  for (const [name, typed, expected] of cases) assert.deepEqual([nameMatches(name, typed), client(name, typed)], [expected, expected], `${typed} in ${name}`);
 });

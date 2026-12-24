@@ -336,7 +336,7 @@ export const InventoryView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block">Equipment items</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block">Equipment items</span>
             <span className="text-3xl font-bold font-mono text-amber-400 mt-0.5 block">{totalEquipmentCount}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 shadow-sm">
@@ -346,7 +346,7 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block">Lifts with a saved weight</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block">Lifts with a saved weight</span>
             <span className="text-3xl font-bold font-mono text-emerald-400 mt-0.5 block">{workingWeights.length}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-glow-emerald">
@@ -356,7 +356,7 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-center justify-between card-sheen shadow-subtle">
           <div>
-            <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block">Heaviest weight you can use</span>
+            <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block">Heaviest weight you can use</span>
             <span className="text-3xl font-bold font-mono text-rose-400 mt-0.5 block">{heaviestAvailable > 0 ? heaviestAvailable : '-'} {heaviestAvailable > 0 && <span className="text-xs text-kaizen-muted font-normal">kg</span>}</span>
           </div>
           <div className="w-10 h-10 rounded-control bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shadow-sm">
@@ -410,7 +410,7 @@ export const InventoryView: React.FC = () => {
               <span className="text-xs font-mono text-kaizen-muted uppercase tracking-wider flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5 text-amber-400" /> Quick Setup Presets
               </span>
-              <span className="text-[11px] text-kaizen-subtle">Pick one to fill your list quickly</span>
+              <span className="text-xs text-kaizen-subtle">Pick one to fill your list quickly</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PRESETS.map((preset) => (
@@ -420,7 +420,7 @@ export const InventoryView: React.FC = () => {
                 >
                   <div>
                     <h4 className="text-xs font-bold text-kaizen-text">{preset.name}</h4>
-                    <p className="text-[11px] text-kaizen-muted mt-1 line-clamp-2">{preset.description}</p>
+                    <p className="text-xs text-kaizen-muted mt-1 line-clamp-2">{preset.description}</p>
                   </div>
                   <Button
                     variant="secondary"
@@ -455,7 +455,7 @@ export const InventoryView: React.FC = () => {
               <form onSubmit={handleAddItem} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Equipment Name</label>
+                    <label className="text-xs font-mono text-kaizen-muted block mb-1">Equipment Name</label>
                     <Input
                       value={newItemName}
                       onChange={(e) => setNewItemName(e.target.value)}
@@ -464,7 +464,7 @@ export const InventoryView: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Category / Type</label>
+                    <label className="text-xs font-mono text-kaizen-muted block mb-1">Category / Type</label>
                     <select
                       value={newItemType}
                       onChange={(e) => setNewItemType(e.target.value as any)}
@@ -487,20 +487,20 @@ export const InventoryView: React.FC = () => {
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Heaviest weight per {newItemType === 'dumbbell' ? 'dumbbell' : 'bell'} (kg)</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Heaviest weight per {newItemType === 'dumbbell' ? 'dumbbell' : 'bell'} (kg)</label>
                         <Input type="number" min="0" step="any" value={newHeaviest} onChange={(e) => setNewHeaviest(e.target.value)} placeholder="e.g. 10" />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Weight steps (kg)</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Weight steps (kg)</label>
                         <Input type="number" min="0" step="any" value={newStep} onChange={(e) => setNewStep(e.target.value)} placeholder="e.g. 2" />
                       </div>
                     </div>
                     {generateWeights(parseFloat(newHeaviest), parseFloat(newStep)).length > 0 && newItemWeights.trim() === '' && (
-                      <p className="text-[11px] text-emerald-400">
+                      <p className="text-xs text-emerald-400">
                         You will be able to use: {generateWeights(parseFloat(newHeaviest), parseFloat(newStep)).join(', ')} kg
                       </p>
                     )}
-                    <button type="button" onClick={() => setShowExactWeights(!showExactWeights)} className="text-[11px] text-kaizen-muted underline">
+                    <button type="button" onClick={() => setShowExactWeights(!showExactWeights)} className="text-xs text-kaizen-muted underline">
                       {showExactWeights ? 'Hide exact weights' : 'My weights are not evenly spaced: enter them one by one'}
                     </button>
                   </div>
@@ -508,7 +508,7 @@ export const InventoryView: React.FC = () => {
 
                 {(showExactWeights || !(STEP_WEIGHT_TYPES as readonly string[]).includes(newItemType)) && (
                   <div>
-                    <label className="text-[11px] font-mono text-kaizen-muted block mb-1">
+                    <label className="text-xs font-mono text-kaizen-muted block mb-1">
                       Weights you can use, in kg (comma separated)
                     </label>
                     <Input
@@ -520,7 +520,7 @@ export const InventoryView: React.FC = () => {
                 )}
 
                 <div>
-                  <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Note (optional, just for you)</label>
+                  <label className="text-xs font-mono text-kaizen-muted block mb-1">Note (optional, just for you)</label>
                   <Input
                     value={newItemNotes}
                     onChange={(e) => setNewItemNotes(e.target.value)}
@@ -566,7 +566,7 @@ export const InventoryView: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Equipment Name</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Equipment Name</label>
                         <Input
                           value={editItemName}
                           onChange={(e) => setEditItemName(e.target.value)}
@@ -575,7 +575,7 @@ export const InventoryView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Category / Type</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Category / Type</label>
                         <select
                           value={editItemType}
                           onChange={(e) => setEditItemType(e.target.value as any)}
@@ -595,7 +595,7 @@ export const InventoryView: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-mono text-kaizen-muted block mb-1">
+                      <label className="text-xs font-mono text-kaizen-muted block mb-1">
                         Available Weights in kg (comma separated)
                       </label>
                       <Input
@@ -608,7 +608,7 @@ export const InventoryView: React.FC = () => {
                     {editItemType === 'barbell' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Barbell Weight (kg)</label>
+                          <label className="text-xs font-mono text-kaizen-muted block mb-1">Barbell Weight (kg)</label>
                           <Input
                             type="number"
                             value={editBarbellWeight}
@@ -617,7 +617,7 @@ export const InventoryView: React.FC = () => {
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Plate Pairs in kg</label>
+                          <label className="text-xs font-mono text-kaizen-muted block mb-1">Plate Pairs in kg</label>
                           <Input
                             value={editPlatePairs}
                             onChange={(e) => setEditPlatePairs(e.target.value)}
@@ -628,7 +628,7 @@ export const InventoryView: React.FC = () => {
                     )}
 
                     <div>
-                      <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Notes / Description (optional)</label>
+                      <label className="text-xs font-mono text-kaizen-muted block mb-1">Notes / Description (optional)</label>
                       <Input
                         value={editItemNotes}
                         onChange={(e) => setEditItemNotes(e.target.value)}
@@ -654,7 +654,7 @@ export const InventoryView: React.FC = () => {
                         </div>
                         <div>
                           <h4 className="text-sm font-bold text-kaizen-text">{item.name}</h4>
-                          <span className="text-[11px] font-mono uppercase text-kaizen-muted">{item.type}</span>
+                          <span className="text-xs font-mono uppercase text-kaizen-muted">{item.type}</span>
                         </div>
                       </div>
 
@@ -687,14 +687,14 @@ export const InventoryView: React.FC = () => {
                     {/* Weights badges */}
                     {item.availableWeightsKg && item.availableWeightsKg.length > 0 && (
                       <div className="mt-3">
-                        <span className="text-[11px] font-mono text-kaizen-subtle uppercase block mb-1.5">
+                        <span className="text-xs font-mono text-kaizen-subtle uppercase block mb-1.5">
                           Available Weights:
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {item.availableWeightsKg.map((w) => (
                             <span
                               key={w}
-                              className="px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded text-[11px] font-mono text-kaizen-text"
+                              className="px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded text-xs font-mono text-kaizen-text"
                             >
                               {w} kg
                             </span>
@@ -706,14 +706,14 @@ export const InventoryView: React.FC = () => {
                     {/* Barbell Plates */}
                     {item.platePairsKg && item.platePairsKg.length > 0 && (
                       <div className="mt-3">
-                        <span className="text-[11px] font-mono text-kaizen-subtle uppercase block mb-1.5">
+                        <span className="text-xs font-mono text-kaizen-subtle uppercase block mb-1.5">
                           Plate Pairs (pairs of 2):
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {item.platePairsKg.map((p) => (
                             <span
                               key={p}
-                              className="px-2 py-0.5 bg-amber-400/10 border border-amber-400/20 text-amber-300 rounded text-[11px] font-mono"
+                              className="px-2 py-0.5 bg-amber-400/10 border border-amber-400/20 text-amber-300 rounded text-xs font-mono"
                             >
                               2 × {p} kg
                             </span>
@@ -766,7 +766,7 @@ export const InventoryView: React.FC = () => {
 
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <span className="text-[11px] font-mono text-kaizen-subtle uppercase block">Current Working Load</span>
+                        <span className="text-xs font-mono text-kaizen-subtle uppercase block">Current Working Load</span>
                         <span className="text-lg font-bold font-mono text-emerald-400">{ww.currentWeightKg} kg</span>
                       </div>
 
@@ -789,7 +789,7 @@ export const InventoryView: React.FC = () => {
                   {editingExercise === ww.exerciseName && (
                     <div className="p-3 bg-kaizen-bg border border-emerald-500/30 rounded-control grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">New Load (kg)</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">New Load (kg)</label>
                         <Input
                           type="number"
                           step="0.5"
@@ -799,7 +799,7 @@ export const InventoryView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Target Reps</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Target Reps</label>
                         <Input
                           type="number"
                           value={editReps}
@@ -808,7 +808,7 @@ export const InventoryView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-kaizen-muted block mb-1">Effort (1-10)</label>
+                        <label className="text-xs font-mono text-kaizen-muted block mb-1">Effort (1-10)</label>
                         <Input
                           type="number"
                           step="0.5"
@@ -841,19 +841,19 @@ export const InventoryView: React.FC = () => {
                   {/* History progression bar/pills */}
                   {ww.history && ww.history.length > 0 && (
                     <div className="pt-2 border-t border-kaizen-border/60">
-                      <span className="text-[11px] font-mono text-kaizen-subtle uppercase tracking-wider block mb-1.5">
+                      <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block mb-1.5">
                         Recent Progression Logs
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {ww.history.slice(-5).map((h, i) => (
                           <div
                             key={i}
-                            className="px-2 py-1 bg-kaizen-bg border border-kaizen-border rounded text-[11px] font-mono flex items-center gap-1.5"
+                            className="px-2 py-1 bg-kaizen-bg border border-kaizen-border rounded text-xs font-mono flex items-center gap-1.5"
                           >
-                            <span className="text-kaizen-muted text-[11px]">{h.date}</span>
+                            <span className="text-kaizen-muted text-xs">{h.date}</span>
                             <span className="text-emerald-400 font-bold">{h.weightKg}kg</span>
-                            <span className="text-kaizen-subtle text-[11px]">× {h.reps} reps</span>
-                            {h.rpe && <span className="text-amber-400 text-[11px]">@{h.rpe}</span>}
+                            <span className="text-kaizen-subtle text-xs">× {h.reps} reps</span>
+                            {h.rpe && <span className="text-amber-400 text-xs">@{h.rpe}</span>}
                           </div>
                         ))}
                       </div>

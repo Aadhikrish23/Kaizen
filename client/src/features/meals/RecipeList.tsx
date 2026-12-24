@@ -1,3 +1,4 @@
+import { round1 } from '../../utils/nutrition';
 import { mealTypeAt } from '../../utils/clockTime';
 import React from 'react';
 import { Card } from '../../components/ui/Card';
@@ -52,8 +53,8 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
             <div key={recipe._id} className="py-3 flex items-center justify-between gap-2 group">
               <div className="min-w-0">
                 <p className="[overflow-wrap:anywhere] text-sm font-medium text-kaizen-text">{recipe.name}</p>
-                <div className="flex gap-2 mt-1 text-[11px] font-mono text-kaizen-muted">
-                  <span className="text-kaizen-calories">{recipe.totalCalories} kcal</span>
+                <div className="flex gap-2 mt-1 text-xs font-mono text-kaizen-muted">
+                  <span className="text-kaizen-calories">{round1(recipe.totalCalories)} kcal</span>
                   <span>P: {recipe.totalProtein}g</span>
                   <span>C: {recipe.totalCarbs}g</span>
                   <span>F: {recipe.totalFat}g</span>

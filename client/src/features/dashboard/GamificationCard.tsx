@@ -35,7 +35,7 @@ export const GamificationCard: React.FC = () => {
             >
               <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${progress.percentToNext}%` }} />
             </div>
-            <p className="mt-1 text-[11px] font-mono text-kaizen-subtle">
+            <p className="mt-1 text-xs font-mono text-kaizen-subtle">
               {progress.xpIntoLevel} / {progress.xpForNextLevel} XP to level {progress.level + 1}
             </p>
           </div>
@@ -45,12 +45,12 @@ export const GamificationCard: React.FC = () => {
             <span className="text-sm text-kaizen-text">
               {streak.current > 0 ? `${streak.current}-day streak` : 'No active streak'}
             </span>
-            <span className="text-[11px] font-mono text-kaizen-subtle">best {streak.longest}</span>
+            <span className="text-xs font-mono text-kaizen-subtle">best {streak.longest}</span>
           </div>
           {data.streakAtRisk && !streak.activeToday && (
-            <p className="text-[11px] font-mono text-amber-300">Log something today to keep your streak.</p>
+            <p className="text-xs font-mono text-amber-300">Log something today to keep your streak.</p>
           )}
-          {empty && <p className="text-[11px] font-mono text-kaizen-muted">Nothing earned yet. Log a meal, water, weight, sleep or a workout to start.</p>}
+          {empty && <p className="text-xs font-mono text-kaizen-muted">Nothing earned yet. Log a meal, water, weight, sleep or a workout to start.</p>}
 
           <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
             <Trophy className="w-3.5 h-3.5" /> Achievements ({earned}/{achievements.length})

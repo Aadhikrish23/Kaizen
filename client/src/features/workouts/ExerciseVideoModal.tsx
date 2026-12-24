@@ -95,11 +95,11 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
             )}
           </div>
 
-          {/* Form Breakdown / Step-by-Step Cues */}
+          {/* Step by step */}
           <div className="space-y-3">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-400" />
-              Form Breakdown & Execution Cues
+              How to do it, step by step
             </h3>
 
             {steps.length > 0 ? (
@@ -135,7 +135,7 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
                 {exercise.secondaryMuscles.map((m) => (
                   <span
                     key={m}
-                    className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 capitalize text-[11px]"
+                    className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 capitalize text-xs"
                   >
                     {m}
                   </span>

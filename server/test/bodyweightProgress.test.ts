@@ -6,6 +6,7 @@ import { calibratePushupPrescription } from '../src/features/planner/engine/body
 import { COMPREHENSIVE_EXERCISE_CATALOG } from '../src/features/planner/engine/exerciseCatalog';
 import { repairDayNames } from '../src/features/workouts/plan.store';
 import { summarizePerformed } from '../src/features/workouts/workout.volume';
+import { ruleFromNotes } from '../src/features/planner/engine/painRules';
 import { buildExerciseProgress } from '../src/features/analytics/exerciseProgress';
 
 const prefs: any = { daysPerWeek: 3, sessionDurationMinutes: 45, splitStyle: 'full_body', experienceLevel: 'beginner', targetFocus: 'general_fitness' };
@@ -127,4 +128,59 @@ test('progress per exercise: sessions in order, best set and its date', () => {
   assert.deepEqual(push.sessions.map((s) => [s.date, s.total, s.best]), [['2026-03-02', 7, 4], ['2026-03-04', 11, 6]]);
   assert.deepEqual([push.best, push.bestDate, push.unit], [6, '2026-03-04', 'reps']);
   assert.equal(progress.find((p) => p.exerciseName === 'Standard Forearm Plank')!.unit, 'seconds');
+});
+
+test('a ticked set left blank is not judged: the target neither falls nor rises because of it', () => {
+  assert.equal(nextBodyweightTarget(ex(), sets([6, 6, 0])), null);
+  assert.equal(nextBodyweightTarget(ex(), sets([0, 0, 0])), null);
+  assert.equal(nextBodyweightTarget(ex(), sets([6, 6, 6, 0]))!.direction, 'up');
+});
+
+test('after a note about pain nothing that loads that part gets harder; the rest goes on', () => {
+  const SQUAT = 'Bodyweight Air Squat';
+  const row = ex({ exerciseName: 'Dumbbell Goblet Squat', targetMuscle: 'legs', equipment: 'dumbbell', suggestedWeightKg: 10, targetReps: 10 });
+  const p = () => ({ dailyAdaptations: [], schedule: [{ dayNumber: 1, exercises: [ex(), ex({ exerciseName: SQUAT, targetReps: 12 }), row] }] }) as any;
+  const done = { date: '2026-03-02', exercises: [
+    { exerciseName: PUSH, sets: sets([6, 6, 6]) }, { exerciseName: SQUAT, sets: sets([12, 12, 12]) }, { exerciseName: 'Dumbbell Goblet Squat', sets: sets([12, 12, 12], { weightKg: 10 }) },
+  ] };
+  const run = (note: string | null) => {
+    const r = progressFromSession(p(), done, { apply: true, rule: ruleFromNotes(note) });
+    return { targets: r.schedule[0].exercises.map((e) => e.targetReps), entries: r.adaptations };
+  };
+  assert.deepEqual(run(null).targets, [7, 14, 10]);
+  const knee = run('knee pain during squats');
+  assert.deepEqual(knee.targets, [7, 12, 10]);
+  assert.deepEqual(knee.entries.map((e) => [e.exerciseName, e.auto!.direction, e.auto!.careful]), [[PUSH, 'up', undefined], [SQUAT, 'hold', 'pain'], ['Dumbbell Goblet Squat', 'hold', 'pain']]);
+  for (const e of knee.entries.slice(1)) assert.match(e.reason, /noted pain.*until the pain is gone/);
+  assert.deepEqual(run('sharp pain in my shoulder').targets, [6, 14, 10]);
+  assert.match(run('my wrist hurts').entries[0].reason, /easier version \(Incline/);
+  for (const note of ['pain on the last set', 'headache all day', 'felt dizzy', 'trained with a fever', 'chest pain']) assert.deepEqual(run(note).targets, [6, 12, 10], note);
+  for (const note of ['no knee pain today', 'legs are sore, good session', '']) assert.deepEqual(run(note).targets, [7, 14, 10], note);
+});
+
+test('pain does not stop a target from getting easier', () => {
+  const r = progressFromSession(plan(), log('2026-03-02', [2, 1, 1]), { apply: true, rule: ruleFromNotes('shoulder hurts') });
+  assert.equal(r.schedule[0].exercises[0].exerciseName, 'Incline Push-Ups (Hands Elevated)');
+  assert.match(r.adaptations[0].reason, /noted pain/);
+});
+
+test('which exercises a note is about', () => {
+  const affects = (note: string, exerciseName: string) => ruleFromNotes(note)!.affects({ exerciseName });
+  assert.equal(affects('my back hurts', 'Dumbbell Romanian Deadlift (RDL)'), true);
+  assert.equal(affects('my back hurts', 'Bodyweight Air Squat'), true);
+  assert.equal(affects('I came back after a break and my knee hurts', PUSH), false);
+  assert.equal(affects('ankle is swollen', 'Dumbbell Goblet Squat'), true);
+  assert.equal(affects('elbow is paining', 'Pull-Ups / Chin-Ups'), true);
+  assert.equal(affects('elbow is paining', 'My own exercise'), true);
+  assert.equal(ruleFromNotes(undefined), null);
+});
+
+test('someone new to training starts gently with the legs too, not only with push-ups', () => {
+  const legs = (level: string, max: number) => generateBalancedWeeklyPlan({ ...prefs, experienceLevel: level }, [], 50, [], 0, max).schedule.flatMap((d) => d.exercises);
+  const weak = legs('beginner', 3);
+  const squat = weak.find((e) => e.exerciseName === 'Bodyweight Air Squat')!;
+  assert.deepEqual([squat.targetSets, squat.targetReps], [3, 8]);
+  for (const e of weak.filter((x) => /lunge/i.test(x.exerciseName))) assert.ok(e.targetSets <= 2 && e.targetReps <= 8, `${e.exerciseName} ${e.targetSets} x ${e.targetReps}`);
+  assert.ok(weak.every((e) => e.targetSets <= 3));
+  assert.equal(legs('beginner', 12).find((e) => e.exerciseName === 'Bodyweight Air Squat')!.targetReps, 12);
 });

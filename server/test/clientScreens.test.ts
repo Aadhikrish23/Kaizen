@@ -116,3 +116,64 @@ test('the meal type follows the time of day', () => {
   const { mealTypeAt } = loadClientModule('client/src/utils/clockTime.ts');
   assert.deepEqual([8, 13, 17, 21, 0].map((h) => mealTypeAt(new Date(2026, 5, 15, h))), ['breakfast', 'lunch', 'snack', 'dinner', 'snack']);
 });
+
+test('a sudden jump on the scale is asked about; a slow change, the first weigh-in and a normal day are not', () => {
+  const ask = (kg: number, previous: object | null, date = '2026-12-24') => body.weightJumpQuestion(kg, date, previous);
+  assert.match(ask(92, { weight: 72, date: '2026-12-23' }), /20 kg more than on 2026-12-23.*Is that right/);
+  assert.match(ask(7.2, { weight: 72, date: '2026-12-01' }), /less than/);
+  assert.match(ask(172, { weight: 72 }), /weight in your profile/);
+  for (const [kg, previous] of [[73.5, { weight: 72, date: '2026-12-23' }], [80, { weight: 95, date: '2026-09-01' }], [80, { weight: 72 }], [80, null]] as const) assert.equal(ask(kg, previous), '', String(kg));
+  const logs = [{ date: '2026-12-01', weight: 72 }, { date: '2026-12-20', weight: 71 }, { date: '2026-12-24', weight: 90 }];
+  assert.equal(body.nearestWeighIn(logs, '2026-12-24').weight, 71); // never the entry that is being replaced
+  assert.equal(body.nearestWeighIn([logs[2]], '2026-12-24'), null);
+});
+
+test('unusual targets are asked about before saving, ordinary ones are saved at once', () => {
+  const targets = { currentWeightKg: 72, heightCm: 175, targetWeightKg: 68, targetDate: '', calorieDailyTarget: 2200, tdee: 2400 };
+  const ask = (over: object) => body.unusualTargets({ ...targets, ...over }, '2026-12-24');
+  assert.deepEqual(ask({}), []);
+  assert.match(ask({ targetWeightKg: 150 })[0], /very high weight/);
+  assert.match(ask({ targetWeightKg: 150, heightCm: 0 })[0], /very far from your weight/);
+  assert.match(ask({ calorieDailyTarget: 9000 })[0], /9000 kcal a day is far more than the about 2400 kcal/);
+  assert.match(ask({ calorieDailyTarget: 9000, tdee: null })[0], /most adults need/);
+  assert.deepEqual(ask({ calorieDailyTarget: 3200 }), []);
+  assert.deepEqual(ask({ calorieDailyTarget: 0, targetWeightKg: 0 }), []); // not changed now
+});
+
+test('general targets name what is missing', () => {
+  const { missingForTargets, listInWords } = loadClientModule('client/src/utils/generalTargets.ts');
+  assert.equal(listInWords(missingForTargets({ gender: 'male' })), 'date of birth, height and weight');
+  assert.deepEqual(missingForTargets({ dob: '2000-01-01', gender: 'male', heightCm: 170, currentWeightKg: 60 }), []);
+});
+
+test('no long decimals: what is left of 2000 kcal after 852.4 and 0.2', () => {
+  const { round1 } = loadClientModule('client/src/utils/nutrition.ts');
+  assert.equal(String(round1(2000 - 852.4 - 0.2)), '1147.4');
+});
+
+test('a kind word after a break, counted from the last workout with a ticked set', () => {
+  const log = (date: string, completed: boolean) => ({ date, exercises: [{ exerciseName: 'Squat', sets: [{ setNumber: 1, weightKg: 0, reps: 5, completed }] }] });
+  const days = session.daysSinceTraining([log('2026-02-28', false), log('2026-01-25', true), log('2026-01-20', true), log('2026-03-01', true)], '2026-03-01');
+  assert.equal(days, 35); // a plan that was only loaded is no workout, and neither is today's
+  assert.match(session.welcomeBack(days), /Welcome back! .*5 weeks ago.*half of the sets/);
+  assert.match(session.welcomeBack(8), /after 8 days.*do not have to be made up/);
+  for (const d of [null, 0, 3, 5]) assert.equal(session.welcomeBack(d), '');
+  assert.equal(session.daysSinceTraining([], '2026-03-01'), null);
+  assert.deepEqual(session.halveSets([{ exerciseName: 'X', sets: [1, 2, 3] }, { exerciseName: 'Y', sets: [1] }]).map((e: any) => e.sets.length), [2, 1]);
+});
+
+test('before the next session the earlier note about pain is remembered, until a later session was fine', () => {
+  const entry = (date: string, exerciseName: string, careful?: string) => ({ date, exerciseName, auto: { careful } });
+  const names = ['Bodyweight Air Squat', 'Wall Push-Ups'];
+  const remind = (entries: object[], today = '2026-03-04') => session.carefulReminder(entries, names, today);
+  assert.match(remind([entry('2026-03-02', 'Bodyweight Air Squat', 'pain'), entry('2026-03-02', 'Wall Push-Ups')]), /leave these out today: Bodyweight Air Squat\./);
+  assert.match(remind([entry('2026-03-02', 'Wall Push-Ups', 'unwell')]), /not well/);
+  assert.equal(remind([entry('2026-03-03', 'Bodyweight Air Squat'), entry('2026-03-02', 'Bodyweight Air Squat', 'pain')]), '');
+  assert.equal(remind([entry('2026-03-02', 'Bodyweight Air Squat', 'pain')], '2026-04-01'), '');
+  assert.equal(remind([entry('2026-03-02', 'Dumbbell Row', 'pain')]), ''); // not part of today
+});
+
+test('ticked sets without a number are counted, so that the person can be told', () => {
+  const sets = [{ setNumber: 1, weightKg: 0, reps: 0, completed: true }, { setNumber: 2, weightKg: 0, reps: 5, completed: true }, { setNumber: 3, weightKg: 0, reps: 0, completed: false }];
+  assert.equal(session.blankTickedSets([{ exerciseName: 'X', sets }]), 1);
+});

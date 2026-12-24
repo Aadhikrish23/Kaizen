@@ -80,6 +80,8 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     console.log('[4/7] Saving custom plan...');
     const savePlanBtn = builderModal.locator('button:has-text("Save Custom Plan")');
     await savePlanBtn.click();
+    // The other training days are still empty: the builder names them and asks
+    await builderModal.getByRole('button', { name: 'Make them rest days and save' }).click();
     await page.waitForTimeout(1000);
 
     // Verify modal closes
@@ -249,6 +251,8 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
 
     const saveBtn = builderModal.locator('button:has-text("Save Custom Plan")');
     await saveBtn.click();
+    // The other training days are still empty: the builder names them and asks
+    await builderModal.getByRole('button', { name: 'Make them rest days and save' }).click();
     await page.waitForTimeout(1000);
     await expect(builderModal).not.toBeVisible({ timeout: 5000 });
 
@@ -402,6 +406,8 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await planNameInput.fill('Push & Arms Custom Split');
     const saveBtn = builderModal.locator('button:has-text("Save Custom Plan")');
     await saveBtn.click();
+    // The other training days are still empty: the builder names them and asks
+    await builderModal.getByRole('button', { name: 'Make them rest days and save' }).click();
     await page.waitForTimeout(1000);
     await expect(builderModal).not.toBeVisible({ timeout: 5000 });
 

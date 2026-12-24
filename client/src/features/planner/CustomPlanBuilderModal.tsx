@@ -1,3 +1,5 @@
+import { PleaseCheck } from '../../components/ui/PleaseCheck';
+import { nameMatches } from '../../utils/nameMatch';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSaveCustomPlan, useDeletePlan } from '../../services/plannerService';
 import { useExercises } from '../../services/exerciseService';
@@ -170,6 +172,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
   const [activeDayIndex, setActiveDayIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askEmptyDays, setAskEmptyDays] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Search & Filter state for Exercise Directory
@@ -333,14 +336,22 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const emptyTrainingDays = schedule.filter((d) => !d.isRestDay && d.exercises.length === 0);
+
+  const handleSave = async (emptyDaysAnswered: boolean) => {
     setError(null);
+    if (emptyTrainingDays.length > 0 && !emptyDaysAnswered) {
+      setAskEmptyDays(true);
+      return;
+    }
+    // A training day without exercises would be announced as a workout with nothing in it
+    const toSave = schedule.map((d) => (!d.isRestDay && d.exercises.length === 0 ? { ...d, isRestDay: true, title: 'Rest & Recovery' } : d));
+    setAskEmptyDays(false);
     try {
       await saveCustomPlan({
         programName,
-        daysPerWeek: schedule.filter(d => !d.isRestDay).length,
-        schedule,
+        daysPerWeek: toSave.filter(d => !d.isRestDay).length,
+        schedule: toSave,
       });
       setIsSaved(true);
       setTimeout(() => {
@@ -379,7 +390,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       return (
-        ex.name.toLowerCase().includes(q) ||
+        nameMatches(ex.name, q) ||
         ex.targetMuscle.toLowerCase().includes(q) ||
         ex.equipment.toLowerCase().includes(q)
       );
@@ -415,7 +426,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                 {isEditingExisting ? 'Edit Workout Plan' : 'Create Custom Workout Plan'}
               </h3>
               {isEditingExisting && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
                   Editing Routine
                 </span>
               )}
@@ -433,13 +444,29 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
           </button>
         </div>
 
+        {askEmptyDays && emptyTrainingDays.length > 0 && (
+          <div className="mt-3 shrink-0">
+            <PleaseCheck
+              messages={[`${emptyTrainingDays.map((d) => d.dayName).join(', ')}: marked as training, but without any exercise yet.`]}
+              confirmLabel="Make them rest days and save"
+              changeLabel="Go back and add exercises"
+              busy={isSaving}
+              onConfirm={() => void handleSave(true)}
+              onChange={() => {
+                setAskEmptyDays(false);
+                setActiveDayIndex(schedule.indexOf(emptyTrainingDays[0]));
+              }}
+            />
+          </div>
+        )}
+
         {error && (
           <div className="mt-3 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs rounded-lg">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col pt-4">
+        <form onSubmit={(e) => { e.preventDefault(); void handleSave(false); }} className="flex-1 min-h-0 flex flex-col pt-4">
           <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col">
           {/* Top Bar: Plan Name & Active Days Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-kaizen-border/60 shrink-0">
@@ -464,7 +491,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                 <button
                   type="button"
                   onClick={handleResetAllDays}
-                  className="text-[11px] font-mono text-kaizen-text-muted hover:text-rose-400 transition-colors"
+                  className="text-xs font-mono text-kaizen-text-muted hover:text-rose-400 transition-colors"
                 >
                   Clear All Days
                 </button>
@@ -494,7 +521,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                   }`}
                 >
                   <div className="text-xs font-semibold">{day.dayName.slice(0, 3)}</div>
-                  <div className="text-[11px] font-mono mt-0.5 truncate">
+                  <div className="text-xs font-mono mt-0.5 truncate">
                     {day.isRestDay ? (
                       <span className="text-kaizen-text-muted">Rest</span>
                     ) : (
@@ -532,7 +559,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
                     <div>
-                      <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase mb-1">
+                      <label className="block text-xs font-mono text-kaizen-text-muted uppercase mb-1">
                         Session Title
                       </label>
                       <Input
@@ -544,14 +571,14 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-mono text-kaizen-text-muted uppercase">
+                        <label className="block text-xs font-mono text-kaizen-text-muted uppercase">
                           Focus of the day
                         </label>
                         {currentDay.focus && (
                           <button
                             type="button"
                             onClick={() => updateCurrentDay({ focus: '' })}
-                            className="text-[11px] font-mono text-kaizen-text-muted hover:text-white"
+                            className="text-xs font-mono text-kaizen-text-muted hover:text-white"
                           >
                             Clear Focus
                           </button>
@@ -576,7 +603,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                               key={chip}
                               type="button"
                               onClick={() => handleToggleFocusChip(chip)}
-                              className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-all ${
+                              className={`px-2 py-0.5 rounded text-xs font-medium border transition-all ${
                                 isSelected
                                   ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 font-semibold shadow-sm'
                                   : 'bg-kaizen-card border-kaizen-border text-kaizen-text-muted hover:text-white hover:border-kaizen-border/80'
@@ -598,7 +625,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                         <button
                           type="button"
                           onClick={handleClearCurrentDay}
-                          className="text-[11px] font-mono text-kaizen-text-muted hover:text-rose-400 capitalize transition-colors"
+                          className="text-xs font-mono text-kaizen-text-muted hover:text-rose-400 capitalize transition-colors"
                         >
                           Clear Day
                         </button>
@@ -619,7 +646,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-white">{ex.exerciseName}</span>
-                                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-kaizen-text-secondary capitalize">
+                                <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-white/5 text-kaizen-text-secondary capitalize">
                                   {ex.targetMuscle}
                                 </span>
                               </div>
@@ -636,7 +663,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                             {/* Adjustable Sets, Reps & Weight */}
                             <div className="flex items-center gap-3 pt-1 border-t border-kaizen-border/40 flex-wrap">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Sets:</span>
+                                <span className="text-xs font-mono text-kaizen-text-muted uppercase">Sets:</span>
                                 <input
                                   type="number"
                                   min="1"
@@ -648,7 +675,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Reps:</span>
+                                <span className="text-xs font-mono text-kaizen-text-muted uppercase">Reps:</span>
                                 <input
                                   type="number"
                                   min="1"
@@ -660,7 +687,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] font-mono text-kaizen-text-muted uppercase">Weight:</span>
+                                <span className="text-xs font-mono text-kaizen-text-muted uppercase">Weight:</span>
                                 <input
                                   type="number"
                                   min="0"
@@ -669,7 +696,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                                   onChange={e => handleUpdateExercise(exIdx, { suggestedWeightKg: Math.max(0, parseFloat(e.target.value) || 0) })}
                                   className="w-16 bg-kaizen-bg border border-kaizen-border rounded px-1.5 py-0.5 text-xs text-white text-center font-mono focus:border-emerald-500 outline-none"
                                 />
-                                <span className="text-[11px] font-mono text-kaizen-text-muted">kg</span>
+                                <span className="text-xs font-mono text-kaizen-text-muted">kg</span>
                               </div>
                             </div>
                           </div>
@@ -701,7 +728,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setInventoryFriendlyOnly(!inventoryFriendlyOnly)}
-                    className={`px-2 py-0.5 text-[11px] font-mono rounded border transition-all flex items-center gap-1 ${
+                    className={`px-2 py-0.5 text-xs font-mono rounded border transition-all flex items-center gap-1 ${
                       inventoryFriendlyOnly
                         ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 font-semibold shadow-sm'
                         : 'bg-kaizen-card border-kaizen-border text-kaizen-text-muted hover:text-white hover:border-kaizen-border/80'
@@ -712,7 +739,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     <span>Only my equipment</span>
                   </button>
                 </div>
-                <span className="text-[11px] font-mono text-kaizen-text-muted">
+                <span className="text-xs font-mono text-kaizen-text-muted">
                   {filteredExercises.length} available
                 </span>
               </div>
@@ -740,14 +767,14 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
 
               {/* Focus Auto-Filter Indicator Banner */}
               {!searchQuery && selectedMuscle === 'all' && autoFocusFilterEnabled && matchedFocusMuscles.length > 0 && (
-                <div className="flex items-center justify-between px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-400 shrink-0">
+                <div className="flex items-center justify-between px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 shrink-0">
                   <span className="truncate">
                     Filtered by Focus: <strong>"{currentDay.focus}"</strong> ({matchedFocusMuscles.join(', ')})
                   </span>
                   <button
                     type="button"
                     onClick={() => setAutoFocusFilterEnabled(false)}
-                    className="underline hover:text-white ml-2 text-[11px] shrink-0 font-mono"
+                    className="underline hover:text-white ml-2 text-xs shrink-0 font-mono"
                   >
                     Show All
                   </button>
@@ -766,7 +793,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                         setSelectedMuscle(m);
                         setAutoFocusFilterEnabled(false);
                       }}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono capitalize transition-colors shrink-0 ${
+                      className={`px-2 py-0.5 rounded text-xs font-mono capitalize transition-colors shrink-0 ${
                         isPillActive
                           ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold'
                           : 'bg-white/5 text-kaizen-text-muted hover:text-white border border-transparent'
@@ -803,7 +830,7 @@ export const CustomPlanBuilderModal: React.FC<CustomPlanBuilderModalProps> = ({
                     >
                       <div>
                         <div className="font-medium text-white">{ex.name}</div>
-                        <div className="text-[11px] font-mono text-kaizen-text-muted capitalize">
+                        <div className="text-xs font-mono text-kaizen-text-muted capitalize">
                           {ex.targetMuscle} • {ex.equipment}
                         </div>
                       </div>

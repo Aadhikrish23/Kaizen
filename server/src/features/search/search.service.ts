@@ -1,5 +1,6 @@
 import { prisma } from '../../config/prisma';
 import { containsLiteral } from '../../utils/likeMatch';
+import { nameMatches } from '../../utils/nameMatch';
 import {
   SEARCH_GROUP_LIMIT, buildNameMatcher, exerciseScope, foodScope,
   toExerciseResult, toFoodResult, toRecipeResult, toRoutineResult,
@@ -27,7 +28,9 @@ export const globalSearch = async (userId: string, rawQuery: unknown): Promise<S
   const [foods, recipes, exercises, routines] = await Promise.all([
     prisma.foodItem.findMany({ where: { AND: [foodScope(userId), { OR: [{ name }, { brand: name }] }] }, take }),
     prisma.recipe.findMany({ where: { userId, name }, take }),
-    prisma.exercise.findMany({ where: { AND: [exerciseScope(userId), { name }] }, take }),
+    // A short list (the catalog and the person's own), so it is matched here: "push up" also finds "Push-Ups"
+    prisma.exercise.findMany({ where: exerciseScope(userId), select: { id: true, name: true, targetMuscle: true, equipment: true }, orderBy: { name: 'asc' } })
+      .then((rows) => rows.filter((e) => nameMatches(e.name, matcher)).slice(0, take)),
     prisma.workoutRoutine.findMany({ where: { userId, name }, take }),
   ]);
 

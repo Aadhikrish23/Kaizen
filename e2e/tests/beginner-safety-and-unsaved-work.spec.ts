@@ -111,4 +111,48 @@ test.describe('Beginner safety and unsaved work', () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 15000 });
   });
+
+  test('pain noted in a workout keeps the plan as it is, and a long break gets a kind word', async ({ page }) => {
+    const call = page.waitForRequest(/\/api\/v1\//);
+    await register(page, 'careful');
+    const api = (await call).url().replace(/(\/api\/v1)\/.*/, '$1');
+    await skip(page);
+    await page.setViewportSize({ width: 375, height: 760 });
+    const save = (daysAgo: number, notes?: string) => page.evaluate(async ({ api, daysAgo, notes }) => {
+      const d = new Date(); d.setDate(d.getDate() - daysAgo);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('kaizen_access_token')}` };
+      const get = async (path: string) => (await (await fetch(`${api}${path}`, { headers })).json()).data;
+      const planned = (await get('/planner')).schedule.flatMap((x: any) => x.exercises);
+      const exercises = planned.slice(0, 1).map((e: any) => ({ exerciseName: e.exerciseName, targetMuscle: e.targetMuscle, equipment: e.equipment, repUnit: e.repUnit,
+        sets: Array.from({ length: e.targetSets }, (_, i) => ({ setNumber: i + 1, weightKg: 0, reps: e.targetReps, completed: true })) }));
+      const res = await fetch(`${api}/workouts`, { method: 'POST', headers, body: JSON.stringify({ date, splitName: 'Test', exercises, notes }) });
+      return { status: res.status, name: exercises[0].exerciseName };
+    }, { api, daysAgo, notes });
+
+    expect((await save(30)).status).toBe(201);
+    await page.goto('http://localhost:5173/dashboard/workouts');
+    await expect(page.getByText(/Welcome back! Your last workout was 4 weeks ago/)).toBeVisible({ timeout: 10000 });
+
+    const { status, name } = await save(0, 'everything hurts, strong pain');
+    expect(status).toBe(201);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'For next time' })).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('li', { hasText: `${name}:` }).filter({ hasText: /pain/ }).first()).toBeVisible();
+    await expect(page.getByText(/You did every set/)).toHaveCount(0);
+  });
+});
+
+test.describe('Failed loads', () => {
+  test.use({ serviceWorkers: 'block' }); // requests made by a service worker do not pass through page.route
+
+  test('numbers that cannot be loaded are not shown as zeros', async ({ page }) => {
+    await register(page, 'noload');
+    await skip(page);
+    await page.route(/\/api\/v1\/(meals|summary|analytics|weight|water|sleep)/, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"message":"Test"}' }));
+    for (const tab of ['', '/meals', '/analytics']) {
+      await page.goto(`http://localhost:5173/dashboard${tab}`);
+      await expect(page.getByText(/could not be loaded/).first()).toBeVisible({ timeout: 30000 });
+    }
+  });
 });

@@ -148,3 +148,9 @@ test('generated and stored plans show the video of the named exercise or none', 
   ] }];
   assert.deepEqual(withOwnVideos(stored)[0].exercises.map((e) => e.videoUrl), [undefined, url('MeIiIdhvXT4'), undefined, url('IZxyjW7MPJQ')]);
 });
+
+test('ticked sets left blank do not lower or raise a weighted target', () => {
+  const target: any = { exerciseName: 'Dumbbell Row', equipment: 'dumbbell', targetSets: 3, targetReps: 10, suggestedWeightKg: 10 };
+  const [res] = evaluateSessionAdaptations([{ exercises: [target] }] as any, [{ exerciseName: 'Dumbbell Row', sets: [1, 2, 3].map(() => ({ reps: 0, weightKg: 10, completed: true })) }], { hasDumbbells: true, availableDumbbellWeightsKg: [10, 12] } as any);
+  assert.equal(res.recommendation.type, 'maintain');
+});

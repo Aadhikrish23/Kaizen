@@ -82,6 +82,53 @@ def food_to_candidate(food: Dict[str, Any]) -> Optional[Candidate]:
     }
 
 
+# Cheap, common foods without meat, and a portion people really eat: name in the food list -> (kind, grams, label). Only the portion is
+# decided here; the nutrition values are always the stored ones, scaled to it.
+EVERYDAY: Dict[str, "tuple[str, float, str]"] = {
+    "egg": ("eggs", 100, "2 eggs, 100 g"),
+    "lentils": ("pulses", 200, "1 cup cooked, 200 g"),
+    "chickpeas": ("pulses", 160, "1 cup cooked, 160 g"),
+    "kidney beans": ("pulses", 180, "1 cup cooked, 180 g"),
+    "tofu": ("soy", 100, "100 g"),
+    "milk": ("dairy", 244, "1 cup, 244 g"),
+    "greek yogurt": ("dairy", 200, "1 bowl, 200 g"),
+    "peanuts": ("nuts", 28, "1 handful, 28 g"),
+    "peanut butter": ("nuts", 32, "2 tablespoons, 32 g"),
+    "oatmeal": ("grains", 250, "1 bowl cooked, 250 g"),
+    "white rice": ("grains", 150, "1 cup cooked, 150 g"),
+    "brown rice": ("grains", 150, "1 cup cooked, 150 g"),
+    "banana": ("fruit", 118, "1 banana, 118 g"),
+}
+EVERYDAY_PICKS = 3
+
+
+def _everyday(food: Dict[str, Any]) -> "Optional[tuple[str, float, str]]":
+    if food.get("source") == "openfoodfacts" or food.get("isCustom"):
+        return None  # a product with the same name can be something else
+    return EVERYDAY.get(str(food.get("name", "")).split(" (")[0].strip().lower())
+
+
+def everyday_candidate(food: Dict[str, Any]) -> Optional[Candidate]:
+    entry = _everyday(food)
+    if not entry:
+        return None
+    _, grams, label = entry
+    size = (100.0, "g") if resolve_basis(food) == "per_100g" else parse_serving_size(food.get("servingSize"))
+    if not size:
+        return None  # without a weight nothing can be scaled
+    return {"id": str(food.get("_id")), "type": "food", "name": food["name"], "servingLabel": label, "everyday": True, **scale_macros(food, grams / size[0])}
+
+
+def rank_everyday(foods: List[Dict[str, Any]], remaining: Remaining, limit: int) -> List[Candidate]:
+    """The best fitting everyday foods, one of each kind, so that it is not lentils, chickpeas and beans every time."""
+    kinds = {str(f.get("_id")): entry[0] for f in foods if (entry := _everyday(f))}
+    ranked = rank_meals([c for c in map(everyday_candidate, foods) if c], remaining, len(foods))
+    picks: Dict[str, Candidate] = {}
+    for c in ranked:
+        picks.setdefault(kinds[c["id"]], c)
+    return list(picks.values())[:limit]
+
+
 def recipe_to_candidate(recipe: Dict[str, Any]) -> Optional[Candidate]:
     """Imported recipes (no per-ingredient macros) store per-serving totals; manual recipes store the whole recipe, so divide."""
     ingredients = recipe.get("ingredients") or []
@@ -112,7 +159,10 @@ async def get_meal_recommendations(api: KaizenApi, timezone: Optional[str], date
         "calories": max(0, nutrition["calorieGoal"] - nutrition["totalCalories"]),
         "protein": max(0, nutrition["proteinGoal"] - nutrition["totalProtein"]),
     }
-    foods = await api.get("/foods/search", params={"limit": FOOD_POOL}) or []
+    foods = _stable(await api.get("/foods/search", params={"limit": FOOD_POOL}) or [], FOOD_POOL)
     recipes = await api.get("/recipes") or []
-    candidates = [c for c in [*map(food_to_candidate, _stable(foods, FOOD_POOL)), *map(recipe_to_candidate, _stable(recipes, RECIPE_POOL))] if c]
-    return rank_meals(candidates, remaining, limit)
+    candidates = [c for c in [*map(food_to_candidate, foods), *map(recipe_to_candidate, _stable(recipes, RECIPE_POOL))] if c]
+    everyday = rank_everyday(foods, remaining, min(EVERYDAY_PICKS, (limit + 1) // 2))
+    shown = {c["id"] for c in everyday}
+    others = [c for c in rank_meals(candidates, remaining, limit + len(shown)) if c["id"] not in shown]
+    return [*everyday, *others][:limit]

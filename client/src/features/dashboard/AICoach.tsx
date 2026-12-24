@@ -66,10 +66,10 @@ export const AICoach: React.FC = () => {
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm text-white tracking-tight">Training & Nutrition Advisor</h3>
               {answeredBy === 'ai' && (
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">AI answers</span>
+                <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">AI answers</span>
               )}
               {answeredBy === 'builtin' && (
-                <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">No AI, built-in answers</span>
+                <span className="text-xs font-mono text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">No AI, built-in answers</span>
               )}
             </div>
             <p className="text-xs text-kaizen-muted font-sans">Answers use what you logged. Not medical advice.</p>
@@ -84,7 +84,7 @@ export const AICoach: React.FC = () => {
             <Bot className="w-3.5 h-3.5" />
           </div>
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-emerald-400 font-semibold block mb-0.5">
+            <span className="text-xs font-mono uppercase tracking-widest text-emerald-400 font-semibold block mb-0.5">
               Today's tip
             </span>
             <p className="text-xs text-kaizen-text font-sans leading-relaxed">

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '../../components/ui/Card';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Adherence, ReportPeriod, useReport } from '../../services/reportService';
 import { parseLocalDate } from '../../utils/date';
 
@@ -13,20 +14,21 @@ const PERIODS: { id: ReportPeriod; label: string }[] = [
 
 const Stat: React.FC<{ label: string; value: string; sub?: string }> = ({ label, value, sub }) => (
   <div className="p-3 rounded-control border border-kaizen-border bg-kaizen-bg">
-    <p className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle">{label}</p>
+    <p className="text-xs font-mono uppercase tracking-wider text-kaizen-subtle">{label}</p>
     <p className="text-xl font-mono font-bold text-kaizen-text mt-0.5">{value}</p>
-    {sub && <p className="text-[11px] font-mono text-kaizen-muted mt-0.5">{sub}</p>}
+    {sub && <p className="text-xs font-mono text-kaizen-muted mt-0.5">{sub}</p>}
   </div>
 );
 
-const adherence = (label: string, a: Adherence | null, unit: string) =>
-  a ? <Stat label={label} value={`${a.average} ${unit}`} sub={`${a.adherencePct}% of ${a.target} ${unit} target, ${a.loggedDays} logged day${a.loggedDays === 1 ? '' : 's'}`} /> : <Stat label={label} value="No data" />;
+// `logged` says which days the average is about: the same definition as on the charts page
+const adherence = (label: string, a: Adherence | null, unit: string, logged: string) =>
+  a ? <Stat label={label} value={`${a.average} ${unit}`} sub={`${a.adherencePct}% of ${a.target} ${unit} target, average of ${a.loggedDays} day${a.loggedDays === 1 ? '' : 's'} with ${logged} logged`} /> : <Stat label={label} value="No data" />;
 
 // Reports for a period ending on the selected date. Averages cover logged days only; thin periods show a
 // not-enough-data statement instead of zero-filled numbers.
 export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) => {
   const [period, setPeriod] = useState<ReportPeriod>('weekly');
-  const { data, isLoading, isError } = useReport(period, currentDate);
+  const { data, isLoading, isFetching, error, refetch } = useReport(period, currentDate);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -52,8 +54,8 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
 
       {isLoading ? (
         <LoadingState message="Building your report..." />
-      ) : isError || !data ? (
-        <Card title="Report"><p className="text-xs font-mono text-kaizen-muted">The report is unavailable right now.</p></Card>
+      ) : !data ? (
+        <LoadFailed what="Your report" error={error} onRetry={() => void refetch()} retrying={isFetching} />
       ) : (
         <>
           <p className="text-xs font-mono text-kaizen-muted">
@@ -63,16 +65,16 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
           {!data.sufficient ? (
             <Card title="Not enough data">
               <p className="text-sm text-kaizen-text">{data.notEnoughData}</p>
-              {data.missing.length > 0 && <p className="text-[11px] font-mono text-kaizen-subtle mt-2">Nothing logged for: {data.missing.join(', ')}.</p>}
+              {data.missing.length > 0 && <p className="text-xs font-mono text-kaizen-subtle mt-2">Nothing logged for: {data.missing.join(', ')}.</p>}
             </Card>
           ) : (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                {adherence('Calories (avg)', data.calories, 'kcal')}
-                {adherence('Protein (avg)', data.protein, 'g')}
-                {adherence('Water (avg)', data.water, 'ml')}
+                {adherence('Calories (avg)', data.calories, 'kcal', 'food')}
+                {adherence('Protein (avg)', data.protein, 'g', 'protein')}
+                {adherence('Water (avg)', data.water, 'ml', 'water')}
                 {data.workouts ? (
-                  <Stat label="Workouts" value={String(data.workouts.count)} sub={`${data.workouts.daysWithWorkout} day(s), ${data.workouts.totalVolumeKg} kg volume`} />
+                  <Stat label="Workouts" value={String(data.workouts.count)} sub={`${data.workouts.daysWithWorkout} day(s), ${data.workouts.totalVolumeKg} kg lifted in total`} />
                 ) : (
                   <Stat label="Workouts" value="No data" />
                 )}
@@ -83,7 +85,7 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
                   sub={data.weight ? `${data.weight.firstKg} to ${data.weight.lastKg} kg` : 'needs two weigh-ins'}
                 />
               </div>
-              {data.missing.length > 0 && <p className="text-[11px] font-mono text-kaizen-subtle">Nothing logged for: {data.missing.join(', ')}.</p>}
+              {data.missing.length > 0 && <p className="text-xs font-mono text-kaizen-subtle">Nothing logged for: {data.missing.join(', ')}.</p>}
 
               {data.period !== 'daily' && data.calories && (
                 <Card title="Calories per day" subtitle="Days without logs are left empty">

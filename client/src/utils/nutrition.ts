@@ -28,7 +28,8 @@ export const resolveBasis = (food: Pick<FoodLike, 'basis' | 'source'>): Nutritio
 export const portionFactor = (basis: NutritionBasis, amount: number): number =>
   basis === 'per_100g' ? amount / 100 : amount;
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
+/** One decimal at most, so that 852.4000000000001 never reaches the screen. */
+export const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export const scaleFood = (food: FoodLike, amount: number): Macros => {
   const f = portionFactor(resolveBasis(food), amount);

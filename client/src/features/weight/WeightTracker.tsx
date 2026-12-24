@@ -4,6 +4,9 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
+import { PleaseCheck } from '../../components/ui/PleaseCheck';
+import { bmiOf, nearestWeighIn, UNDERWEIGHT_BMI, weightJumpQuestion } from '../../utils/bodyChecks';
 import { useWeightLogs, useWeightHistory, useAddWeightLog, useDeleteWeightLog } from '../../services/weightService';
 import { useAuth } from '../../contexts/AuthContext';
 import { WeightLog } from '../../types';
@@ -19,14 +22,15 @@ interface WeightTrackerProps {
 
 export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => {
   const { user, updateUser } = useAuth();
-  const { data: todayLogRaw, isLoading: isTodayLoading, error } = useWeightLogs(currentDate);
+  const { data: todayLogRaw, isLoading: isTodayLoading } = useWeightLogs(currentDate);
   const todayLog = todayLogRaw as unknown as WeightLog | null;
-  const { data: historyData, isLoading: isHistoryLoading } = useWeightHistory();
+  const { data: historyData, isLoading: isHistoryLoading, isFetching, error, refetch } = useWeightHistory();
   const { mutateAsync: addWeightLog } = useAddWeightLog();
 
   const { mutateAsync: deleteWeightLog, isPending: isDeleting } = useDeleteWeightLog();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [question, setQuestion] = useState('');
   const today = localDateString();
 
   const [weightInput, setWeightInput] = useState('');
@@ -49,12 +53,21 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
     }
   }, [todayLog, currentDate]);
 
-  useEffect(() => setNotice(null), [currentDate]);
+  useEffect(() => {
+    setNotice(null);
+    setQuestion('');
+  }, [currentDate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async (confirmed: boolean) => {
     const val = parseFloat(weightInput);
     if (!val || val <= 0) return;
+    const before = nearestWeighIn(sortedHistory, currentDate) ?? (user?.currentWeightKg && sortedHistory.length === 0 ? { weight: user.currentWeightKg } : null);
+    const doubt = confirmed ? '' : weightJumpQuestion(val, currentDate, before);
+    setQuestion(doubt);
+    if (doubt) {
+      setNotice(null);
+      return;
+    }
 
     try {
       const result = await addWeightLog({ weight: val, date: currentDate, notes: notesInput } as any);
@@ -67,10 +80,9 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
   const handleDelete = async (log: WeightLog) => {
     try {
-      await deleteWeightLog(log._id);
+      const answer = await deleteWeightLog(log._id);
       setDeletingId(null);
-      const newest = sortedHistory.filter((h) => h._id !== log._id).pop();
-      if (newest) updateUser({ currentWeightKg: newest.weight });
+      if (answer?.deleted) updateUser({ currentWeightKg: answer.deleted.currentWeightKg ?? undefined });
       setNotice({ ok: true, text: `Weigh-in of ${log.date} deleted.` });
     } catch (err) {
       setNotice({ ok: false, text: `Not deleted: ${(err as Error).message || 'please try again'}` });
@@ -95,7 +107,10 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
 
   const latestWeight = sortedHistory.length > 0 ? sortedHistory[sortedHistory.length - 1].weight : null;
   const previousWeight = sortedHistory.length > 1 ? sortedHistory[sortedHistory.length - 2].weight : null;
-  const wanted = user?.goal === 'gain_weight' ? 1 : user?.goal === 'lose_weight' ? -1 : 0;
+  const bmi = bmiOf(latestWeight ?? 0, user?.heightCm ?? 0);
+  const underweight = bmi !== null && bmi < UNDERWEIGHT_BMI;
+  // Losing more is never good news for someone underweight, whatever goal is stored
+  const wanted = underweight || user?.goal === 'gain_weight' ? 1 : user?.goal === 'lose_weight' ? -1 : 0;
   const delta = (latestWeight && previousWeight) ? (latestWeight - previousWeight).toFixed(1) : null;
 
   return (
@@ -130,11 +145,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
-          {(error as Error).message || 'Failed to load data'}
-        </div>
-      )}
+      {historyData && error && <MayBeOutdated onRetry={() => void refetch()} />}
 
       {activeTab === 'weight' && <GoalProgressCard />}
 
@@ -142,14 +153,14 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 flex flex-col gap-6">
             <Card title="Daily Weigh-In" subtitle={targetWeight ? `Target Goal: ${targetWeight} kg` : 'No target weight set'} className="card-sheen shadow-subtle">
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={(e) => { e.preventDefault(); void save(false); }} className="space-y-4">
                 <div>
                   <div className="flex items-baseline gap-2 mb-4 justify-center">
                     <Input
                       type="number"
                       placeholder="0.0"
                       value={weightInput}
-                      onChange={(e) => setWeightInput(e.target.value)}
+                      onChange={(e) => { setWeightInput(e.target.value); setQuestion(''); }}
                       className="text-center text-3xl font-bold font-mono py-6 border-2 focus:border-violet-500/80 focus:ring-violet-500/30 text-white"
                       step="0.01"
                       min="20"
@@ -165,9 +176,13 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
                     onChange={(e) => setNotesInput(e.target.value)}
                   />
                 </div>
-                <Button type="submit" variant="primary" size="lg" className="w-full font-semibold shadow-glow-emerald">
-                  Save Weight
-                </Button>
+                {question ? (
+                  <PleaseCheck messages={[question]} onConfirm={() => void save(true)} onChange={() => setQuestion('')} />
+                ) : (
+                  <Button type="submit" variant="primary" size="lg" className="w-full font-semibold shadow-glow-emerald">
+                    Save Weight
+                  </Button>
+                )}
                 {notice && <p role={notice.ok ? 'status' : 'alert'} className={`text-xs ${notice.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
               </form>
             </Card>
@@ -213,6 +228,8 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
               <div className="h-72 mt-4">
                 {isLoading ? (
                   <LoadingState message="Loading chart..." />
+                ) : !historyData ? (
+                  <LoadFailed what="Your weigh-ins" error={error} onRetry={() => void refetch()} retrying={isFetching} />
                 ) : chartData.length > 1 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

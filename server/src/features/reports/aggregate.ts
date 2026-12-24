@@ -1,16 +1,17 @@
 // Pure weekly aggregation shared by reports and the reminders. No I/O, so it is unit-testable with fixed data.
 // (The AI weekly insight text is built in the Python AI service from the report this produces.)
 import { addDaysTz, dateRange } from '../../utils/dates';
+import { round1 } from '../../utils/numbers';
 
 export interface WorkoutLike {
   date: string;
   totalVolumeKg?: number;
-  exercises?: Array<{ sets?: Array<{ completed?: boolean }> }>;
+  exercises?: Array<{ sets?: Array<{ completed?: boolean; reps?: number }> }>;
 }
 
-/** A workout counts only if at least one set was actually completed (planned-but-not-performed logs do not). */
+/** A workout counts only if at least one set was actually completed (planned-but-not-performed logs, and ticked sets left blank, do not). */
 export const isPerformedWorkout = (w: WorkoutLike): boolean =>
-  Array.isArray(w.exercises) && w.exercises.some((ex) => Array.isArray(ex.sets) && ex.sets.some((s) => s.completed === true));
+  Array.isArray(w.exercises) && w.exercises.some((ex) => Array.isArray(ex.sets) && ex.sets.some((s) => s.completed === true && Number(s.reps ?? 1) > 0));
 
 export interface WeeklyInputs {
   endDate: string; // YYYY-MM-DD, the user's "today"
@@ -39,7 +40,7 @@ export interface WeeklyAggregate {
   days: DayRow[];
   /** Days with any log at all (a day with nothing logged is "no data", never zero). */
   daysWithData: number;
-  loggedDays: { nutrition: number; water: number; sleep: number; weight: number; workouts: number };
+  loggedDays: { nutrition: number; protein: number; water: number; sleep: number; weight: number; workouts: number };
   avgCalories: number | null;
   avgProteinG: number | null;
   avgWaterMl: number | null;
@@ -55,8 +56,17 @@ export interface WeeklyAggregate {
 }
 
 export const MIN_DAYS_WITH_DATA = 3;
-const round1 = (n: number) => Math.round(n * 10) / 10;
 const avg = (values: number[]): number | null => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+
+/**
+ * The one definition of "average per day" for food, used by Analytics and Reports: only days on which the value was logged count.
+ * Food logged with calories alone has no protein value, so such a day says nothing about protein.
+ */
+export const averageOfLoggedDays = (values: Array<number | null>): { average: number | null; days: number } => {
+  const logged = values.filter((v): v is number => v !== null && v > 0);
+  const mean = avg(logged);
+  return { average: mean === null ? null : Math.round(mean), days: logged.length };
+};
 
 export const aggregateWeek = (input: WeeklyInputs): WeeklyAggregate => {
   const length = input.days ?? 7;
@@ -66,7 +76,7 @@ export const aggregateWeek = (input: WeeklyInputs): WeeklyAggregate => {
 
   const sumBy = <T extends { date: string }>(rows: T[], date: string, pick: (r: T) => number) => {
     const found = rows.filter((r) => r.date === date);
-    return found.length ? found.reduce((s, r) => s + pick(r), 0) : null;
+    return found.length ? round1(found.reduce((s, r) => s + pick(r), 0)) : null;
   };
 
   const performed = input.workouts.filter(isPerformedWorkout);
@@ -96,8 +106,8 @@ export const aggregateWeek = (input: WeeklyInputs): WeeklyAggregate => {
     (d) => (d.calories ?? 0) > 0 || (d.waterMl ?? 0) > 0 || (d.sleepMinutes ?? 0) > 0 || d.weightKg !== null || d.workouts > 0
   ).length;
 
-  const avgCal = avg(nutritionDays.map((d) => d.calories as number));
-  const avgPro = avg(nutritionDays.filter((d) => d.protein !== null).map((d) => d.protein as number));
+  const calories = averageOfLoggedDays(days.map((d) => d.calories));
+  const protein = averageOfLoggedDays(days.map((d) => d.protein));
   const avgWater = avg(waterDays.map((d) => d.waterMl as number));
   const avgSleepMin = avg(sleepDays.map((d) => d.sleepMinutes as number));
 
@@ -118,9 +128,9 @@ export const aggregateWeek = (input: WeeklyInputs): WeeklyAggregate => {
     endDate,
     days,
     daysWithData,
-    loggedDays: { nutrition: nutritionDays.length, water: waterDays.length, sleep: sleepDays.length, weight: weightDays.length, workouts: workoutDayRows.length },
-    avgCalories: avgCal === null ? null : Math.round(avgCal),
-    avgProteinG: avgPro === null ? null : Math.round(avgPro),
+    loggedDays: { nutrition: nutritionDays.length, protein: protein.days, water: waterDays.length, sleep: sleepDays.length, weight: weightDays.length, workouts: workoutDayRows.length },
+    avgCalories: calories.average,
+    avgProteinG: protein.average,
     avgWaterMl: avgWater === null ? null : Math.round(avgWater),
     avgSleepHours: avgSleepMin === null ? null : round1(avgSleepMin / 60),
     workoutCount: days.reduce((s, d) => s + d.workouts, 0),

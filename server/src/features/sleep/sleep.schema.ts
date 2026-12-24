@@ -10,7 +10,7 @@ export const upsertSleepSchema = z.object({
     bedtime: clockTime('Bedtime'),
     wakeTime: clockTime('Wake time'),
     durationMinutes: minutes.optional(),
-    quality: z.number().min(1).max(5).default(3),
+    quality: z.number().min(0).max(5).optional(), // 0 = not rated
     deepSleepMinutes: minutes.optional(),
     remSleepMinutes: minutes.optional(),
     lightSleepMinutes: minutes.optional(),

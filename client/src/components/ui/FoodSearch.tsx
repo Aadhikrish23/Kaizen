@@ -2,7 +2,7 @@
 import { useSearchFoods } from '../../services/foodService';
 import { FoodItem } from '../../types';
 import { Search } from 'lucide-react';
-import { resolveBasis } from '../../utils/nutrition';
+import { resolveBasis, round1 } from '../../utils/nutrition';
 
 interface FoodSearchProps {
   onSelectFood: (food: FoodItem) => void;
@@ -67,11 +67,11 @@ export const FoodSearch: React.FC<FoodSearchProps> = ({ onSelectFood, className 
                       {food.name} {food.brand && <span className="text-kaizen-muted text-xs ml-1">({food.brand})</span>}
                     </p>
                     <p className="text-xs text-kaizen-muted mt-0.5 font-mono">
-                      {resolveBasis(food) === 'per_100g' ? 'per 100 g' : food.servingSize} • {food.calories} kcal
+                      {resolveBasis(food) === 'per_100g' ? 'per 100 g' : food.servingSize} • {round1(food.calories)} kcal
                     </p>
                   </div>
-                  <div className="text-[11px] font-mono text-kaizen-subtle">
-                    P:{food.protein} C:{food.carbs} F:{food.fat}
+                  <div className="text-xs font-mono text-kaizen-subtle">
+                    P:{round1(food.protein)} C:{round1(food.carbs)} F:{round1(food.fat)}
                   </div>
                 </button>
               ))}

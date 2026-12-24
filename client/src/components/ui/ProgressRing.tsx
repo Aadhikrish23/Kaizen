@@ -55,7 +55,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           {percent}%
         </span>
         {label && (
-          <span className="text-[11px] font-mono text-kaizen-muted uppercase tracking-wider mt-0.5">
+          <span className="text-xs font-mono text-kaizen-muted uppercase tracking-wider mt-0.5">
             {value}{unit ? ` ${unit}` : ''}
           </span>
         )}

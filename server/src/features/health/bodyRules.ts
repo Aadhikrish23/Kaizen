@@ -146,5 +146,5 @@ export const findBodyProblem = (after: Body, patch: Body, before: Body = {}): Bo
 /** A short, kind notice for a profile that is underweight (null otherwise), shown where targets are shown. */
 export const bodyNotice = (body: Body): string | null =>
   isUnderweight(body)
-    ? `At ${body.heightCm} cm and ${body.currentWeightKg} kg you are in the underweight range (BMI under ${UNDERWEIGHT_BMI}). Your calorie target is set so that you do not eat too little. ${SEE_DOCTOR}`
+    ? `At ${body.heightCm} cm and ${body.currentWeightKg} kg you are in the underweight range (BMI under ${UNDERWEIGHT_BMI}). Your calorie target is set so that you do not eat too little.${body.goal === 'lose_weight' ? ' Your goal is still to lose weight, but Kaizen does not plan that while you are underweight: please change it in your profile.' : ''} ${SEE_DOCTOR}`
     : null;

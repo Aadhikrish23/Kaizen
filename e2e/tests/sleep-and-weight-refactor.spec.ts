@@ -155,7 +155,7 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await page.fill('input[placeholder="70.0"]', '70.0');
     await page.waitForTimeout(500);
 
-    await expect(page.locator('text=Computed Body Mass Index (BMI)')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=Body mass index (BMI, weight for your height)')).toBeVisible({ timeout: 5000 });
 
     const profileShot = path.join(screenshotsDir, '26_profile_settings_body_composition.png');
     await page.screenshot({ path: profileShot, fullPage: true });

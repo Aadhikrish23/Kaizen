@@ -22,11 +22,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({ achievemen
                 {a.unlocked ? <Trophy className="inline w-3.5 h-3.5 mr-1.5 text-amber-400" /> : <Lock className="inline w-3.5 h-3.5 mr-1.5" />}
                 {a.title}
               </span>
-              <span className="text-[11px] font-mono text-kaizen-subtle">
+              <span className="text-xs font-mono text-kaizen-subtle">
                 {a.unlocked ? (a.unlockedAt ? new Date(a.unlockedAt).toLocaleDateString() : 'Unlocked') : `${a.progress} / ${a.target}`}
               </span>
             </div>
-            <p className="text-[11px] text-kaizen-subtle mt-0.5">{a.description}</p>
+            <p className="text-xs text-kaizen-subtle mt-0.5">{a.description}</p>
             {!a.unlocked && (
               <div className="mt-2 h-1.5 w-full bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border">
                 <div className="h-full bg-kaizen-primary" style={{ width: `${Math.round((a.progress / a.target) * 100)}%` }} />

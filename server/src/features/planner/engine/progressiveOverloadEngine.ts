@@ -49,7 +49,7 @@ export const evaluateDoubleProgression = (
 ): AdaptationRecommendation => {
   const { exerciseName, equipment, currentPrescribedWeightKg, currentPrescribedReps, minReps, maxReps, completedSets } = evalData;
 
-  const validSets = completedSets.filter(s => s.completed);
+  const validSets = completedSets.filter(s => s.completed && s.reps > 0); // a ticked set left blank says nothing
   if (validSets.length === 0) {
     return {
       type: 'maintain',

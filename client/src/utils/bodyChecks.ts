@@ -80,3 +80,40 @@ export const goalWarning = (current: number, target: number, targetDate: string,
   const realistic = new Date(start + Math.ceil((kg / most) * 7) * 86400000).toISOString().slice(0, 10);
   return `To reach ${target} kg by ${targetDate} you would have to ${verb} ${Math.round(perWeek * 10) / 10} kg a week. Up to about ${most} kg a week is healthy for most adults, so ${realistic} or later is more realistic.`;
 };
+
+/**
+ * A question when a weight differs from the one before by more than a person can gain or lose in that time (about 5 kg from water, clothes
+ * and another scale, plus 1.5 kg a week); else ''. Usually a typing mistake. `previous.date` is missing for a weight typed in the profile.
+ */
+export const weightJumpQuestion = (kg: number, date: string, previous?: { weight: number; date?: string } | null): string => {
+  if (!kg || !previous?.weight) return '';
+  const difference = Math.round((kg - previous.weight) * 10) / 10;
+  const weeks = previous.date ? Math.abs(Date.parse(`${date}T00:00:00Z`) - Date.parse(`${previous.date}T00:00:00Z`)) / 604800000 : 0;
+  const plausible = previous.date ? 5 + 1.5 * weeks : 10;
+  if (!(Math.abs(difference) > plausible)) return '';
+  const change = `${Math.abs(difference)} kg ${difference > 0 ? 'more' : 'less'} than ${previous.date ? `on ${previous.date}` : 'the weight in your profile'} (${previous.weight} kg)`;
+  return `${kg} kg is ${change}. Is that right? If your weight really changed that fast, please talk to a doctor.`;
+};
+
+/** The weigh-in to compare a new one with: the nearest in time on another day. */
+export const nearestWeighIn = <W extends { date: string; weight: number }>(weighIns: W[], date: string): W | null => {
+  const distance = (w: W) => Math.abs(Date.parse(w.date) - Date.parse(date));
+  return weighIns.filter((w) => w.date !== date).reduce<W | null>((best, w) => (!best || distance(w) < distance(best) ? w : best), null);
+};
+
+export interface Targets { currentWeightKg: number; heightCm: number; targetWeightKg: number; targetDate: string; calorieDailyTarget: number; tdee: number | null }
+
+/** Questions to ask before saving targets that are allowed but unusual, often a typing mistake. Empty when nothing stands out. */
+export const unusualTargets = (t: Targets, today: string): string[] => {
+  const questions: string[] = [];
+  const goal = goalWarning(t.currentWeightKg, t.targetWeightKg, t.targetDate, today, t.heightCm);
+  if (goal) questions.push(goal);
+  else if (t.currentWeightKg && t.targetWeightKg && !t.heightCm && Math.abs(t.targetWeightKg - t.currentWeightKg) > t.currentWeightKg * 0.4) {
+    questions.push(`A target of ${t.targetWeightKg} kg is very far from your weight of ${t.currentWeightKg} kg.`);
+  }
+  if (t.calorieDailyTarget > (t.tdee ? t.tdee + 1000 : 4000)) {
+    const usual = t.tdee ? `the about ${t.tdee} kcal your body uses` : 'most adults need';
+    questions.push(`${t.calorieDailyTarget} kcal a day is far more than ${usual}. Eating that much every day makes most people gain weight fast.`);
+  }
+  return questions;
+};

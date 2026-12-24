@@ -170,7 +170,7 @@ test.describe('Kaizen Full Feature Verification', () => {
     await page.locator('button:has-text("4 Days")').click();
     await page.locator('button:has-text("45m")').click();
     await page.locator('button:has-text("Upper / Lower")').click();
-    await page.locator('button:has-text("Hypertrophy")').click();
+    await page.locator('select:has(option[value="hypertrophy"])').selectOption('hypertrophy');
 
     // Generate plan
     await page.getByRole('button', { name: 'Generate Personalized Plan' }).click();
@@ -185,10 +185,10 @@ test.describe('Kaizen Full Feature Verification', () => {
     const demoBtn = page.getByRole('button', { name: /^(Video|How to)$/ }).first() /* 'How to' when the exercise has no video of its own */;
     await expect(demoBtn).toBeVisible();
     await demoBtn.click();
-    await expect(page.locator('text=Form Breakdown & Execution Cues')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=How to do it, step by step')).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: path.join(screenshotsDir, '11b_exercise_video_modal.png') });
     await page.locator('div.fixed button:has-text("Close")').last().click();
-    await expect(page.locator('text=Form Breakdown & Execution Cues')).not.toBeVisible();
+    await expect(page.locator('text=How to do it, step by step')).not.toBeVisible();
 
     // Start Day 1's workout, loading it into the Active Session Tracker
     console.log("Starting today's workout from the planner...");

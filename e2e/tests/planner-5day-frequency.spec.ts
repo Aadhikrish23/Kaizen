@@ -92,8 +92,8 @@ test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
 
     // Click Day 6
     await page.locator('button:has-text("Day 6")').first().click();
-    await expect(page.locator('h2:has-text("Home Dumbbell - Posterior Chain & Back Specialization")')).toBeVisible({ timeout: 10000 });
-    console.log('✓ Confirmed Day 6 title: Home Dumbbell - Posterior Chain & Back Specialization');
+    await expect(page.locator('h2:has-text("Home Dumbbell - Back & Back of the Legs")')).toBeVisible({ timeout: 10000 });
+    console.log('✓ Confirmed Day 6 title: Home Dumbbell - Back & Back of the Legs');
 
     // Click Day 7 (Rest day)
     await page.locator('button:has-text("Day 7")').first().click();

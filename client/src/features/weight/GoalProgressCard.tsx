@@ -18,9 +18,9 @@ export const GoalProgressCard: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Start</p><p className="font-mono text-kaizen-text">{kg(data.startWeightKg)}</p></div>
-            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Current</p><p className="font-mono text-kaizen-text">{kg(data.currentWeightKg)}</p></div>
-            <div><p className="text-[11px] font-mono uppercase text-kaizen-subtle">Target</p><p className="font-mono text-kaizen-text">{kg(data.targetWeightKg)}{data.targetDate ? ` by ${data.targetDate}` : ''}</p></div>
+            <div><p className="text-xs font-mono uppercase text-kaizen-subtle">Start</p><p className="font-mono text-kaizen-text">{kg(data.startWeightKg)}</p></div>
+            <div><p className="text-xs font-mono uppercase text-kaizen-subtle">Current</p><p className="font-mono text-kaizen-text">{kg(data.currentWeightKg)}</p></div>
+            <div><p className="text-xs font-mono uppercase text-kaizen-subtle">Target</p><p className="font-mono text-kaizen-text">{kg(data.targetWeightKg)}{data.targetDate ? ` by ${data.targetDate}` : ''}</p></div>
           </div>
 
           {data.percentComplete !== null && (
@@ -28,7 +28,7 @@ export const GoalProgressCard: React.FC = () => {
               <div className="h-2.5 w-full bg-kaizen-bg rounded-full overflow-hidden border border-kaizen-border" role="progressbar" aria-valuenow={data.percentComplete} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to goal">
                 <div className="h-full bg-violet-500" style={{ width: `${data.percentComplete}%` }} />
               </div>
-              <p className="text-[11px] font-mono text-kaizen-subtle mt-1">{data.percentComplete}% complete{data.remainingKg !== null ? `, ${data.remainingKg} kg to go` : ''}</p>
+              <p className="text-xs font-mono text-kaizen-subtle mt-1">{data.percentComplete}% complete{data.remainingKg !== null ? `, ${data.remainingKg} kg to go` : ''}</p>
             </div>
           )}
 
@@ -44,10 +44,10 @@ export const GoalProgressCard: React.FC = () => {
 
       {history.length > 0 && (
         <div className="mt-4 pt-3 border-t border-kaizen-border">
-          <p className="text-[11px] font-mono uppercase tracking-wider text-kaizen-subtle mb-1">Goal history</p>
+          <p className="text-xs font-mono uppercase tracking-wider text-kaizen-subtle mb-1">Goal history</p>
           <ul className="space-y-1">
             {history.slice(0, 5).map((h) => (
-              <li key={h._id} className="text-[11px] font-mono text-kaizen-muted">
+              <li key={h._id} className="text-xs font-mono text-kaizen-muted">
                 {new Date(h.createdAt).toLocaleDateString()}: {h.goal ? h.goal.replace('_', ' ') : 'no goal'}, target {h.targetWeightKg ?? '-'} kg{h.targetDate ? ` by ${h.targetDate}` : ''}
               </li>
             ))}
