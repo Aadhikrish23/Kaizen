@@ -2827,6 +2827,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  '/measurements/{id}':
+    delete:
+      tags:
+        - Measurements
+      summary: 'Delete the measurements of a date'
+      parameters:
+        -
+          name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          description: 'Missing, invalid or expired access token, or a deactivated account'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Not found (or not yours)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Rate limit exceeded (RATE_LIMITED): global per-IP limit'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /exercises:
     get:
       tags:
@@ -3122,6 +3160,7 @@ paths:
                       exerciseName: {type: string, minLength: 1, maxLength: 200}
                       targetMuscle: {type: string, minLength: 1, maxLength: 100}
                       repUnit: {type: string, enum: [reps, seconds]}
+                      eased: {type: object, properties: {from: {type: string, minLength: 1, maxLength: 200}, sets: {type: integer, minimum: 1, maximum: 50}, reps: {type: number, minimum: 0, maximum: 1000}, note: {type: string, maxLength: 500}}, required: [from, sets, reps, note]}
                       sets: {maxItems: 50, type: array, items: {type: object, properties: {setNumber: {type: integer, minimum: 1, maximum: 50}, weightKg: {type: number, minimum: 0, maximum: 1000}, reps: {type: number, minimum: 0, maximum: 1000}, rpe: {type: number, minimum: 1, maximum: 10}, completed: {type: boolean}}, required: [setNumber, weightKg, reps]}}
                     required:
                       - exerciseName
