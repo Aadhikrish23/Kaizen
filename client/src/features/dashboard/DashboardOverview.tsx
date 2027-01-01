@@ -2,18 +2,20 @@ import { parseLocalDate } from '../../utils/date';
 import React, { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
 import { ProgressRing } from '../../components/ui/ProgressRing';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
 import { GeneralTargetsNote } from '../../components/ui/GeneralTargetsNote';
 import { useSummary } from '../../services/summaryService';
+import { useAddWaterLog } from '../../services/waterService';
+import { clockTime24 } from '../../utils/clockTime';
 import { DailySummary } from '../../types';
 import { Dumbbell, Utensils, Scale, Moon, ArrowRight, Activity, Zap } from 'lucide-react';
 import { QuickWeighInModal } from '../weight/QuickWeighInModal';
 import { AICoach } from './AICoach';
 import { WeeklyInsightCard } from './WeeklyInsightCard';
 import { GamificationCard } from './GamificationCard';
+import { TodayHabits } from '../habits/TodayHabits';
 import { useAuth } from '../../contexts/AuthContext';
 import { useQueueItems } from '../../offline/online';
 import { waitingFor, withWaitingMeals } from '../../offline/pending';
@@ -22,7 +24,7 @@ import { computeReadiness, READINESS_LABELS } from './readiness';
 
 interface DashboardOverviewProps {
   currentDate: string;
-  onNavigateTab: (tab: 'workouts' | 'meals' | 'water' | 'sleep' | 'weight' | 'analytics') => void;
+  onNavigateTab: (tab: 'habits' | 'workouts' | 'meals' | 'water' | 'sleep' | 'weight' | 'analytics') => void;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDate, onNavigateTab }) => {
@@ -32,6 +34,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
   const { user } = useAuth();
   const queue = useQueueItems();
+  const addWater = useAddWaterLog();
+  const [waterError, setWaterError] = useState('');
+  const quickWater = async (amount: number) => {
+    setWaterError('');
+    try {
+      await addWater.mutateAsync({ amount, time: clockTime24(), date: currentDate });
+    } catch (err) {
+      setWaterError(`Couldn't save that: ${(err as Error).message || 'please try again'}`);
+    }
+  };
 
   if (isLoading && !summary) {
     return <LoadingState message="Loading your day..." />;
@@ -76,45 +88,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Top Banner: Date & Performance Status */}
-      <div className="relative overflow-hidden p-5 sm:p-6 bg-kaizen-surface border border-kaizen-border rounded-structural shadow-subtle card-sheen">
-        <div className="absolute top-0 right-0 w-72 h-32 bg-emerald-500/5 blur-3xl rounded-full pointer-events-none"></div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-xs font-mono uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold">
-                <Activity className="w-3 h-3 text-emerald-400" />
-                Today
-              </span>
-              <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider">
-                {parseLocalDate(currentDate).toLocaleDateString('en-US', { weekday: 'long' })}
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-display font-extrabold tracking-tight text-white">
-              {parseLocalDate(currentDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={strength?.workoutCompleted ? 'emerald' : 'neutral'} size="md">
-              <span className="w-1.5 h-1.5 rounded-full bg-current inline-block mr-1"></span>
-              {!strength?.workoutCompleted ? 'Session Pending' : (strength.plannedExercisesCount ?? 0) > strength.exercisesCount ? 'Session partly done' : 'Session Complete'}
-            </Badge>
-            <Badge variant={sleptText ? 'indigo' : 'neutral'} size="md">
-              {sleptText ? `Rest: ${sleptText}` : 'Sleep Unlogged'}
-            </Badge>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onNavigateTab('analytics')}
-              className="font-mono text-xs flex items-center gap-1.5"
-            >
-              See charts
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <h2 className="text-2xl sm:text-3xl font-display font-extrabold tracking-tight text-white">
+        {parseLocalDate(currentDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+      </h2>
 
       {error && <MayBeOutdated onRetry={() => void refetch()} />}
 
@@ -122,17 +98,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         <div role="note" className="p-3.5 bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm rounded-control">{bodyMetrics.notice}</div>
       )}
 
-      <GeneralTargetsNote about="Your daily targets are general ones" />
+      <GeneralTargetsNote about="These targets are" />
+
+      <TodayHabits date={currentDate} onManage={() => onNavigateTab('habits')} />
 
       {/* 6 Core Pillars Dashboard Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* Pillar 1: Strength & Training */}
         <Card
-          title="Strength & Training"
-          subtitle={strength?.splitName || 'No session logged today'}
+          title="Workout"
+          subtitle={strength?.splitName ?? undefined}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('workouts')} className="text-rose-400 hover:text-rose-300">
-              Track <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              Open <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           }
         >
@@ -157,11 +135,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
         {/* Pillar 2: Nutrition & Energy */}
         <Card
-          title="Nutrition & Energy"
-          subtitle={`Daily Target: ${nutrition.calorieGoal} kcal`}
+          title="Food"
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('meals')} className="text-amber-400 hover:text-amber-300">
-              Log <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              Add <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           }
         >
@@ -193,11 +170,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
         {/* Pillar 3: Hydration Intake */}
         <Card
-          title="Hydration Level"
-          subtitle={`Hydration Target: ${hydration.waterGoal} ml`}
+          title="Water"
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('water')} className="text-cyan-400 hover:text-cyan-300">
-              Add <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              Open <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           }
         >
@@ -209,10 +185,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                 </span>
                 <span className="text-xs font-mono text-kaizen-muted">/ {hydration.waterGoal} ml</span>
               </div>
-              <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
-                <span className="w-1 h-1 rounded-full bg-cyan-400 inline-block"></span>
-                {hydration.logs.length + waitingWater.length} logs recorded today
-              </p>
+              <div className="flex gap-2 mt-2">
+                {[250, 500].map((ml) => (
+                  <Button key={ml} variant="secondary" size="sm" className="font-mono" disabled={addWater.isPending} onClick={() => quickWater(ml)}>
+                    +{ml} ml
+                  </Button>
+                ))}
+              </div>
+              {waterError && <p role="alert" className="text-xs text-rose-400 mt-1.5">{waterError}</p>}
             </div>
             <ProgressRing
               value={hydration.totalWater}
@@ -227,10 +207,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
         {/* Pillar 4: Sleep Cycle & Circadian Reset */}
         <Card
           title="Sleep"
-          subtitle={sleptText ? `${sleptText} recorded` : 'No sleep logged yet'}
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('sleep')} className="text-indigo-400 hover:text-indigo-300">
-              Track <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              Log <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           }
         >
@@ -258,8 +237,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
         {/* Pillar 5: Scale Weight */}
         <Card
-          title="Scale Weight"
-          subtitle={bodyMetrics?.targetWeight ? `Target Goal: ${bodyMetrics.targetWeight} kg` : 'No target weight set'}
+          title="Weight"
+          subtitle={bodyMetrics?.targetWeight ? `Target Goal: ${bodyMetrics.targetWeight} kg` : undefined}
           action={
             <Button variant="ghost" size="sm" onClick={() => setIsWeighInOpen(true)} className="text-violet-400 hover:text-violet-300">
               Weigh-In <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -276,7 +255,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
               </div>
               <p className="text-xs text-kaizen-muted mt-1.5 font-mono flex items-center gap-1.5">
                 <span className="w-1 h-1 rounded-full bg-violet-400 inline-block"></span>
-                {bodyMetrics?.weight ? 'Logged for today' : 'Tap Weigh-In to record'}
+                {bodyMetrics?.weight ? 'Logged today' : 'Not logged today'}
               </p>
             </div>
             <div className="w-12 h-12 shrink-0 rounded-control bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-400 shadow-sm">
@@ -287,11 +266,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
 
         {/* Pillar 6: Kaizen Health Score */}
         <Card
-          title="Kaizen Readiness"
-          subtitle="How today is going"
+          title="Readiness"
           action={
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('analytics')} className="text-emerald-400 hover:text-emerald-300">
-              Review <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              Charts <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           }
         >
@@ -307,10 +285,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
                     {readiness.label} 
                   </p>
-                  <p className="text-xs text-kaizen-subtle mt-1">How close today is to your goals for food, water, training and sleep.</p>
                   {readiness.missing.length > 0 && (
                     <p className="text-xs text-kaizen-subtle mt-1 font-mono">
-                      Based on {readiness.used.length} of 4 inputs. Missing: {readiness.missing.map(c => READINESS_LABELS[c]).join(', ')}.
+                      Missing: {readiness.missing.map(c => READINESS_LABELS[c]).join(', ')}.
                     </p>
                   )}
                 </>
@@ -318,7 +295,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ currentDat
                 <>
                   <span className="text-lg font-mono font-semibold text-kaizen-text">Not enough data</span>
                   <p className="text-xs text-kaizen-muted mt-1.5 font-mono">
-                    Log {readiness.missing.map(c => READINESS_LABELS[c]).join(', ')} to see your readiness.
+                    Log {readiness.missing.map(c => READINESS_LABELS[c]).join(', ')} to get a score.
                   </p>
                 </>
               )}

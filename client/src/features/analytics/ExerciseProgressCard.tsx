@@ -13,7 +13,7 @@ export const ExerciseProgressCard: React.FC<{ progress: ExerciseProgress[] }> = 
 
   if (!item) {
     return (
-      <Card title="Progress per exercise" subtitle="Repetitions, seconds and your best sets" className="card-sheen shadow-subtle">
+      <Card title="Progress per exercise" className="card-sheen shadow-subtle">
         <p className="text-sm text-kaizen-muted py-4">Tick the sets you did and save a workout: your repetitions and best sets appear here.</p>
       </Card>
     );
@@ -25,7 +25,7 @@ export const ExerciseProgressCard: React.FC<{ progress: ExerciseProgress[] }> = 
   const chart = item.sessions.map((s) => ({ ...s, displayDate: showDay(s.date) }));
 
   return (
-    <Card title="Progress per exercise" subtitle="Repetitions, seconds and your best sets, from ticked sets only" className="card-sheen shadow-subtle">
+    <Card title="Progress per exercise" className="card-sheen shadow-subtle">
       <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Exercise">
         {progress.slice(0, 12).map((p) => (
           <button

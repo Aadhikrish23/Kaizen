@@ -12,10 +12,10 @@ test.describe('Workout Plan PDF Export Verification', () => {
     // 1. Register fresh user
     console.log('[1/4] Registering fresh test user...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Jordan');
-    await page.fill('input[placeholder="Doe"]', 'KaizenAthlete');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Jordan');
+    await page.fill('#last-name', 'KaizenAthlete');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     // 2. Complete Onboarding

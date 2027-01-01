@@ -9,10 +9,10 @@ test.describe('Login errors', () => {
 
     // Create the account, then log out so we are on the login page
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Eve');
-    await page.fill('input[placeholder="Doe"]', 'Login');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Eve');
+    await page.fill('#last-name', 'Login');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
     await page.locator('button:has-text("Skip for now")').first().click();
@@ -27,7 +27,7 @@ test.describe('Login errors', () => {
     page.on('request', (r) => { if (r.url().includes('/auth/refresh')) refreshCalls.push(r.url()); });
     page.on('response', (r) => { if (r.url().includes('/auth/login')) loginResponses.push(r.status()); });
 
-    await page.fill('input[placeholder="Enter your email"]', email);
+    await page.fill('#email', email);
     await page.fill('input[type="password"]', 'definitely-the-wrong-password');
     await page.click('button[type="submit"]');
 

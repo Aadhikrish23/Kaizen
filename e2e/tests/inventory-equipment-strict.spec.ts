@@ -20,10 +20,10 @@ test.describe('Strict Inventory Equipment Matching & Exercise Swap Verification'
     page.on('console', (msg) => console.log('PAGE LOG:', msg.text()));
     page.on('pageerror', (err) => console.log('PAGE ERROR:', err.message));
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Alex');
-    await page.fill('input[placeholder="Doe"]', 'HomeGym');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Alex');
+    await page.fill('#last-name', 'HomeGym');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     // 2. Complete Onboarding

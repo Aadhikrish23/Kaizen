@@ -47,10 +47,9 @@ export const LoginForm: React.FC = () => {
             KZ
           </div>
           <h1 className="font-display font-extrabold text-2xl tracking-wider text-white">KAIZEN</h1>
-          <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest">Performance & Strength Operating System</span>
         </div>
 
-        <Card title="Welcome Back" subtitle="Log in to see your progress" className="card-sheen shadow-subtle">
+        <Card title="Sign in" className="card-sheen shadow-subtle">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
@@ -58,11 +57,10 @@ export const LoginForm: React.FC = () => {
               </div>
             )}
             <Input
-              label="Email Address"
+              label="Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
               required
             />
             <Input
@@ -70,7 +68,6 @@ export const LoginForm: React.FC = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
               required
             />
             <Button
@@ -79,7 +76,7 @@ export const LoginForm: React.FC = () => {
               className="w-full font-semibold shadow-glow-emerald py-2.5"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Authenticating...' : 'Sign In to Dashboard'}
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
           <div className="mt-4 text-center">
@@ -95,9 +92,9 @@ export const LoginForm: React.FC = () => {
           </div>
           <div className="mt-6 text-center pt-4 border-t border-kaizen-border">
             <p className="text-xs font-mono text-kaizen-muted">
-              Don't have an athlete account?{' '}
+              New here?{' '}
               <Link to="/register" className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4">
-                Register
+                Create an account
               </Link>
             </p>
           </div>

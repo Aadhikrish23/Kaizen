@@ -12,10 +12,10 @@ test.describe('Auth and Onboarding Routing Verification', () => {
     // 1. Register fresh user
     console.log('[1/4] Registering fresh user...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Marcus');
-    await page.fill('input[placeholder="Doe"]', 'Aurelius');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Marcus');
+    await page.fill('#last-name', 'Aurelius');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     // 2. Verify redirect to onboarding & pre-filled name
@@ -57,8 +57,8 @@ test.describe('Auth and Onboarding Routing Verification', () => {
 
     // 4. Log in again as this existing onboarded user
     console.log('[4/4] Logging in as existing user...');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Enter your password"]', password);
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     // VERIFICATION: Must navigate DIRECTLY to /dashboard and NOT show onboarding!
@@ -84,10 +84,10 @@ test.describe('Auth and Onboarding Routing Verification', () => {
     const skipEmail = `skip_tester_${Date.now()}@kaizen.com`;
 
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Lucius');
-    await page.fill('input[placeholder="Doe"]', 'Seneca');
-    await page.fill('input[placeholder="Enter your email"]', skipEmail);
-    await page.fill('input[placeholder="Create a password"]', 'Password123!');
+    await page.fill('#first-name', 'Lucius');
+    await page.fill('#last-name', 'Seneca');
+    await page.fill('#email', skipEmail);
+    await page.fill('#password', 'Password123!');
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
@@ -106,8 +106,8 @@ test.describe('Auth and Onboarding Routing Verification', () => {
     await page.locator('button[title="Logout"]').first().click();
     await expect(page).toHaveURL(/.*\/login/, { timeout: 15000 });
 
-    await page.fill('input[placeholder="Enter your email"]', skipEmail);
-    await page.fill('input[placeholder="Enter your password"]', 'Password123!');
+    await page.fill('#email', skipEmail);
+    await page.fill('#password', 'Password123!');
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 15000 });

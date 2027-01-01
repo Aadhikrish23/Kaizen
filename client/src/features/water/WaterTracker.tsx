@@ -6,10 +6,11 @@ import { ProgressRing } from '../../components/ui/ProgressRing';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { LoadFailed, MayBeOutdated } from '../../components/ui/LoadFailed';
 import { GeneralTargetsNote } from '../../components/ui/GeneralTargetsNote';
-import { useWaterLogs, useAddWaterLog, useDeleteWaterLog } from '../../services/waterService';
+import { useWaterLogs, useAddWaterLog, useDeleteWaterLog, useSaveBottle } from '../../services/waterService';
 import { useAuth } from '../../contexts/AuthContext';
 import { WaterLog } from '../../types';
 import { clockTime24 } from '../../utils/clockTime';
+import { BottleCard } from './BottleCard';
 import { useQueueItems } from '../../offline/online';
 import { waitingFor } from '../../offline/pending';
 import { Droplets, Trash2, Plus } from 'lucide-react';
@@ -36,9 +37,23 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
   const waiting = waitingFor(useQueueItems(), user?.id, 'water', currentDate);
   const totalAmount: number = ((data as any)?.totalAmount || 0) + waiting.reduce((sum, i) => sum + Number(i.body.amount ?? 0), 0);
 
-  const handleAddWater = async (amount: number) => {
+  const { mutateAsync: saveBottle } = useSaveBottle(currentDate);
+  // A drink still waiting to be sent has already left the bottle
+  const waitingLeft = waiting.map((i) => i.body.bottleLeftMl).filter((v) => v !== undefined).pop();
+  const saved = (data as any)?.bottle ?? null;
+  const bottle = saved && waitingLeft !== undefined ? { ...saved, leftMl: Number(waitingLeft) } : saved;
+
+  const handleSetBottle = async (sizeMl: number, leftMl: number) => {
     try {
-      const result = await addWaterLog({ amount, time: clockTime24(), date: currentDate });
+      await saveBottle({ sizeMl, leftMl });
+    } catch (err) {
+      setNotice({ ok: false, text: `Couldn't save the bottle: ${(err as Error).message || 'please try again'}` });
+    }
+  };
+
+  const handleAddWater = async (amount: number, bottleLeftMl?: number) => {
+    try {
+      const result = await addWaterLog({ amount, time: clockTime24(), date: currentDate, ...(bottleLeftMl === undefined ? {} : { bottleLeftMl }) });
       const queued = !!(result as { queued?: boolean } | null)?.queued;
       setNotice({ ok: true, text: queued ? `Added ${amount} ml. It is kept on this device and will be sent when you are online again.` : `Added ${amount} ml` });
       if (onUpdate) onUpdate();
@@ -71,17 +86,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-kaizen-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-control bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400">
-              <Droplets className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Water today</h2>
-              <p className="text-xs text-kaizen-muted font-mono">Daily goal: {goal} ml</p>
-            </div>
-          </div>
-        </div>
+        <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Water</h2>
         {!unknown && (
           <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-cyan-400 font-semibold shadow-subtle">
             {totalAmount >= goal ? 'Goal reached' : `${Math.round(goal - totalAmount)} ml to go`}
@@ -91,7 +96,7 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
 
       {error && !unknown && <MayBeOutdated onRetry={() => void refetch()} />}
 
-      <GeneralTargetsNote about="Your water goal is a general one" />
+      <GeneralTargetsNote about="This water goal is" />
 
       {notice && (
         <div
@@ -116,23 +121,19 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
             size={190}
             strokeWidth={12}
             colorClass="text-cyan-400"
-            label="Current"
-            unit="ml"
           />
           <div className="mt-5 text-center">
             <span className="text-3xl font-bold font-mono tracking-tight text-white">
               {totalAmount.toLocaleString()}
             </span>
             <span className="text-sm font-mono text-kaizen-muted"> / {goal.toLocaleString()} ml</span>
-            <span className="block text-xs font-mono text-cyan-400 mt-1 uppercase tracking-wider">
-              {Math.round((totalAmount / goal) * 100)}% of your daily goal
-            </span>
           </div>
         </div>}
 
         {/* Quick Log Controls & Custom Input */}
         <div className="md:col-span-7 flex flex-col gap-5">
-          <Card title="Log water" subtitle="Pick an amount or type your own (ml)">
+          {!unknown && <BottleCard bottle={bottle} onDrink={handleAddWater} onSet={handleSetBottle} />}
+          <Card title="Add water">
             <div className="grid grid-cols-3 gap-3 mb-4">
               <Button
                 variant="secondary"
@@ -142,7 +143,6 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+250 ml</span>
-                <span className="text-xs font-mono text-kaizen-subtle uppercase">Standard Cup</span>
               </Button>
 
               <Button
@@ -153,7 +153,6 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+500 ml</span>
-                <span className="text-xs font-mono text-kaizen-subtle uppercase">Sports Bottle</span>
               </Button>
 
               <Button
@@ -164,7 +163,6 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
               >
                 <Droplets className="w-5 h-5 text-cyan-400 mb-1.5 group-hover:scale-110 transition-transform" />
                 <span className="font-mono font-bold text-xs text-white">+750 ml</span>
-                <span className="text-xs font-mono text-kaizen-subtle uppercase">Hydration Flask</span>
               </Button>
             </div>
 
@@ -173,27 +171,28 @@ export const WaterTracker: React.FC<WaterTrackerProps> = ({ currentDate, onUpdat
                 type="number"
                 min="10"
                 max="5000"
-                placeholder="Enter custom milliliters..."
+                placeholder="Other amount"
+                aria-label="Other amount in ml"
                 suffix="ml"
                 value={customAmount}
                 onChange={(e) => setCustomAmount(e.target.value)}
                 className="flex-1"
               />
               <Button type="submit" variant="primary" size="md" className="shrink-0 font-semibold px-5">
-                <Plus className="w-4 h-4 mr-1" /> Log Water
+                <Plus className="w-4 h-4 mr-1" /> Add
               </Button>
             </form>
           </Card>
 
           {/* Today's History Log */}
-          <Card title="Intake Timeline" subtitle={unknown ? undefined : `${logs.length + waiting.length} logged entries recorded today`}>
+          <Card title="Entries">
             {isLoading ? (
               <LoadingState message="Loading logs..." />
             ) : unknown && waiting.length === 0 ? (
-              <p className="py-6 text-center text-xs text-kaizen-muted">Not loaded. You can still log water.</p>
+              <p className="py-6 text-center text-xs text-kaizen-muted">Not loaded. You can still add water.</p>
             ) : logs.length + waiting.length === 0 ? (
               <div className="py-8 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
-                No hydration intake logged for this date.
+                Nothing added yet.
               </div>
             ) : (
               <div className="divide-y divide-kaizen-border/60 max-h-48 overflow-y-auto pr-1">

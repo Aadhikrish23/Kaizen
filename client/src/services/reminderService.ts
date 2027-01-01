@@ -18,7 +18,7 @@ export interface ReminderPrefs {
 
 export interface DueReminder {
   id: string;
-  type: ReminderType;
+  type: ReminderType | 'habit';
   time: string;
   date: string;
   message: string;

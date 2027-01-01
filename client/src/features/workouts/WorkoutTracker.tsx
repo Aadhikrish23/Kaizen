@@ -12,7 +12,7 @@ import { useExercises, useAddExercise } from '../../services/exerciseService';
 import { useInventory } from '../../services/inventoryService';
 import { useUserPlan, useActivatePlannedDay } from '../../services/plannerService';
 import { WorkoutLog, WorkoutSplitSchedule, Exercise, WorkoutExercise } from '../../types';
-import { Dumbbell, Plus, Trash2, CheckCircle2, Circle, Calendar, Flame, Clock, BookOpen, Play, TrendingUp } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, Circle, BookOpen, Play, TrendingUp } from 'lucide-react';
 import { ExerciseCatalogModal } from './ExerciseCatalogModal';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { isExerciseCompatibleWithEquipment } from '../planner/SwapExerciseModal';
@@ -22,10 +22,9 @@ import { blankTickedSets, carefulReminder, daysSinceTraining, describeTotals, ha
 interface WorkoutTrackerProps {
   currentDate: string;
   onUpdate?: () => void;
-  onNavigateToPlanner?: () => void;
 }
 
-export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onUpdate, onNavigateToPlanner }) => {
+export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onUpdate }) => {
   const { data: workoutData, isLoading: loadingWorkout, isFetching: fetchingWorkout, error: workoutError, refetch: refetchWorkout } = useWorkoutLogs(currentDate);
   const { data: recentWorkouts } = useRecentWorkouts();
   const { data: catalogData, isLoading: loadingCatalog, isFetching: fetchingCatalog, error: catalogError, refetch: refetchCatalog } = useExercises();
@@ -81,6 +80,9 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   
   // Custom Exercise modal/form state
   const [showNewExercise, setShowNewExercise] = useState(false);
+  // null: open while the session is empty, so the first exercise is one tap away
+  const [showAdd, setShowAdd] = useState<boolean | null>(null);
+  const [effortOn, setShowEffort] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [selectedVideoExercise, setSelectedVideoExercise] = useState<Exercise | null>(null);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
@@ -363,53 +365,24 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
   const directory = showAllExercises ? exercisesCatalog : exercisesCatalog.filter(canDo);
   const isRestToday = (todayPlannedDay ? todayPlannedDay.isRestDay : schedule?.today.isRestDay) && activeExercises.length === 0;
 
+  // Already rated sets keep the column open
+  const showEffort = effortOn || activeExercises.some((ex) => ex.sets.some((set) => set.rpe !== undefined && set.rpe !== null));
+
+  const addOpen = showAdd ?? activeExercises.length === 0;
+
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Header & Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-kaizen-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-control bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-              <Dumbbell className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Today's workout</h2>
-              <p className="text-xs text-kaizen-muted font-mono">Your exercises and sets for today</p>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Today's workout</h2>
+          <p className="text-sm text-kaizen-muted break-words">
+            {activeExercises.length > 0
+              ? selectedSplitName || schedule?.today.splitName || 'Your session'
+              : isRestToday ? 'Rest day' : todayPlannedDay?.title || schedule?.today.splitName || 'Nothing planned'}
+            {schedule?.tomorrow && `. Tomorrow: ${schedule.tomorrow.isRestDay ? 'rest' : schedule.tomorrow.splitName}`}
+          </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="px-3 py-1.5 rounded-control bg-kaizen-surface border border-kaizen-border text-xs font-mono text-kaizen-muted flex items-center gap-1.5 shadow-subtle">
-            <Flame className="w-3.5 h-3.5 text-rose-400" />
-            <span>Done:</span> <strong className="text-rose-400 font-bold">{describeTotals(totals)}</strong>
-          </div>
-          {onNavigateToPlanner && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onNavigateToPlanner}
-              className="gap-1.5 text-xs text-kaizen-text border-kaizen-border hover:border-emerald-500/50"
-            >
-              <Calendar className="w-3.5 h-3.5 text-emerald-400" /> Workout Planner
-            </Button>
-          )}
-          {activeExercises.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isDeletingWorkout}
-              onClick={handleClearSession}
-              className="gap-1.5 text-xs text-rose-400/90 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/20"
-              title="Discard all exercises and clear this active workout session"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {isDeletingWorkout ? 'Clearing...' : 'Clear Session'}
-            </Button>
-          )}
-          <Button variant="primary" size="sm" onClick={() => handleSaveWorkout()} disabled={isSaving} className="font-semibold shadow-glow-emerald">
-            {isSaving ? 'Saving...' : currentWorkout ? 'Update Session' : 'Save Session'}
-          </Button>
-        </div>
+        {totals.sets > 0 && <span className="text-sm font-mono text-rose-400">Done: {describeTotals(totals)}</span>}
       </div>
 
       {pendingReplaceDay !== null && (
@@ -487,101 +460,12 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
         </div>
       )}
 
-      {/* Split Schedule Banner: Today vs Tomorrow */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Today */}
-        <div className="p-4 sm:p-5 bg-kaizen-surface border border-kaizen-border rounded-structural flex items-start justify-between card-sheen shadow-subtle">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>
-              <span className="text-xs font-mono text-kaizen-muted uppercase tracking-wider">Today's Focus</span>
-              <Badge variant={isRestToday ? 'neutral' : 'rose'} size="sm">
-                {isRestToday ? 'Rest' : activeExercises.length === 0 ? 'Planned' : 'Active'}
-              </Badge>
-            </div>
-            <h3 className="font-display font-bold text-lg text-white">
-              {activeExercises.length > 0
-                ? (selectedSplitName || schedule?.today.splitName || 'Active Workout')
-                : (todayPlannedDay?.title || schedule?.today.splitName || 'Rest & Recovery')}
-            </h3>
-            <div className="flex gap-1.5 mt-2 flex-wrap">
-              {schedule?.today.targetMuscles && schedule.today.targetMuscles.length > 0 ? (
-                schedule.today.targetMuscles.map((m: string) => (
-                  <span key={m} className="text-xs font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded text-kaizen-muted uppercase">
-                    {m}
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs font-mono text-kaizen-subtle">
-                  {isRestToday ? 'Recovery / Rest Day' : 'Custom Session'}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-xs font-mono text-kaizen-subtle uppercase">Split Name:</span>
-            <input
-              type="text"
-              value={selectedSplitName}
-              onChange={(e) => { setSelectedSplitName(e.target.value); touched(); }}
-              maxLength={200}
-              aria-label="Workout name"
-              className="text-xs font-mono bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-1.5 text-white w-40 focus:border-rose-500 outline-none"
-              placeholder="e.g. Push Day"
-              title="Edit today's split name"
-            />
-          </div>
-        </div>
-
-        {/* Tomorrow */}
-        <div className="p-4 sm:p-5 bg-kaizen-surface/60 border border-kaizen-border rounded-structural flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Clock className="w-3.5 h-3.5 text-kaizen-muted" />
-              <span className="text-xs font-mono text-kaizen-muted uppercase tracking-wider">Tomorrow's Preview</span>
-              <Badge variant="neutral" size="sm">
-                {schedule?.tomorrow.isRestDay ? 'Rest' : 'Upcoming'}
-              </Badge>
-            </div>
-            <h3 className="font-semibold text-base text-kaizen-text">
-              {schedule?.tomorrow.splitName || 'Rest & Recovery'}
-            </h3>
-            <div className="flex gap-1.5 mt-2 flex-wrap">
-              {schedule?.tomorrow.targetMuscles && schedule.tomorrow.targetMuscles.length > 0 ? (
-                schedule.tomorrow.targetMuscles.map((m: string) => (
-                  <span key={m} className="text-xs font-mono px-2 py-0.5 bg-kaizen-bg border border-kaizen-border rounded-sm text-kaizen-muted uppercase">
-                    {m}
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs font-mono text-kaizen-subtle">
-                  Recovery / Rest Day
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Main Exercise Logger & Catalog */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Session Exercises & Set Tables */}
-        <div className="lg:col-span-8 space-y-4">
+      <div className="space-y-4 max-w-3xl">
+        <div className="space-y-4">
           {activeExercises.length === 0 ? (
-            <div className="p-10 text-center border border-dashed border-kaizen-border rounded-structural bg-kaizen-surface/40 space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-full bg-kaizen-workout/10 border border-kaizen-workout/20 flex items-center justify-center text-kaizen-workout">
-                <Dumbbell className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-base text-kaizen-text">No exercises added to this session yet</h4>
-                <p className="text-xs text-kaizen-muted mt-1 max-w-md mx-auto">
-                  {todayPlannedDay && !todayPlannedDay.isRestDay && todayPlannedDay.exercises?.length > 0
-                    ? `You have a planned ${todayPlannedDay.title} scheduled for today with ${todayPlannedDay.exercises.length} exercises. Load it with 1 click or choose movements manually.`
-                    : availableDaysWithExercises.length > 0
-                    ? 'Load a routine from your custom weekly split, or select movements from the directory.'
-                    : 'Select exercises from your directory on the right, or configure a routine in your Workout Planner.'}
-                </p>
-              </div>
+            <div className="p-6 text-center border border-dashed border-kaizen-border rounded-structural bg-kaizen-surface/40 space-y-4">
+              <h4 className="font-semibold text-base text-kaizen-text">No exercises added to this session yet</h4>
               <div className="flex items-center justify-center gap-2 pt-2 flex-wrap">
                 {todayPlannedDay && !todayPlannedDay.isRestDay && todayPlannedDay.exercises?.length > 0 ? (
                   <Button
@@ -592,7 +476,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                     className="gap-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-kaizen-bg"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    {isActivatingPlan ? 'Loading Routine...' : `Load Planned Routine (${todayPlannedDay.title})`}
+                    {isActivatingPlan ? 'Loading Routine...' : `Start ${todayPlannedDay.title}`}
                   </Button>
                 ) : (
                   availableDaysWithExercises.map((d: any) => (
@@ -605,20 +489,9 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                       className="gap-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-kaizen-bg"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      {isActivatingPlan ? 'Loading...' : `Load Routine: ${d.title} (${d.exercises.length} moves)`}
+                      {isActivatingPlan ? 'Loading...' : `Start ${d.title}`}
                     </Button>
                   ))
-                )}
-                {onNavigateToPlanner && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={onNavigateToPlanner}
-                    className="gap-1.5 text-xs text-kaizen-muted hover:text-kaizen-text border-kaizen-border"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    Open Workout Planner
-                  </Button>
                 )}
               </div>
             </div>
@@ -664,7 +537,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                         <th className="py-1 px-1 sm:px-2">SET</th>
                         <th className="py-1 px-1 sm:px-2">KG</th>
                         <th className="py-1 px-1 sm:px-2">{isTimed(ex) ? 'SECONDS' : 'REPS'}</th>
-                        <th className="py-1 px-1 sm:px-2" title="How hard it was, from 1 (very easy) to 10 (nothing left)">EFFORT<span className="hidden sm:inline"> (1-10)</span></th>
+                        {showEffort && <th className="py-1 px-1 sm:px-2" title="How hard it was, from 1 (very easy) to 10 (nothing left)">EFFORT<span className="hidden sm:inline"> (1-10)</span></th>}
                         <th className="py-1 px-1 sm:px-2 text-center">DONE</th>
                         <th className="py-1 px-1"><span className="sr-only">Delete</span></th>
                       </tr>
@@ -700,6 +573,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                               className="w-14 sm:w-16 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
                           </td>
+                          {showEffort && (
                           <td className="py-1.5 px-1 sm:px-2">
                             <input
                               type="number"
@@ -712,6 +586,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                               className="w-11 sm:w-14 bg-kaizen-bg border border-kaizen-border rounded px-1.5 sm:px-2 py-2 text-kaizen-text focus:border-kaizen-primary outline-none"
                             />
                           </td>
+                          )}
                           <td className="py-1.5 px-0 sm:px-2 text-center">
                             <button
                               type="button"
@@ -750,9 +625,6 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Set
                   </button>
-                  <span className="text-kaizen-muted text-xs">
-                    {describeTotals(sessionTotals([ex]))}
-                  </span>
                 </div>
               </div>
             ))
@@ -765,10 +637,17 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             </div>
           )}
 
-          {/* Session Notes & Duration */}
-          <div className="p-4 bg-kaizen-surface border border-kaizen-border rounded-structural grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {(activeExercises.length > 0 || currentWorkout || dirty) && (
+            <Button variant="primary" onClick={() => handleSaveWorkout()} disabled={isSaving} className="w-full font-semibold">
+              {isSaving ? 'Saving...' : currentWorkout ? 'Update Session' : 'Save Session'}
+            </Button>
+          )}
+
+          <details className="bg-kaizen-surface border border-kaizen-border rounded-structural">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-white">Notes, time and name</summary>
+          <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Session Duration (Minutes)"
+              label="Minutes"
               type="number"
               value={duration}
               min="0"
@@ -777,25 +656,39 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
               suffix="min"
             />
             <Input
-              label="Session Notes / Performance Feeling"
+              label="Notes"
               placeholder="e.g. Good pump, increased weight on dumbbell press"
               value={notes}
               maxLength={2000}
               onChange={(e) => { setNotes(e.target.value); touched(); }}
             />
+            <Input label="Workout name" value={selectedSplitName} onChange={(e) => { setSelectedSplitName(e.target.value); touched(); }} maxLength={200} placeholder="Push day" />
           </div>
+          </details>
+
           {activeExercises.length > 0 && (
-            <Button variant="primary" onClick={() => handleSaveWorkout()} disabled={isSaving} className="w-full font-semibold">
-              {isSaving ? 'Saving...' : 'Save workout'}
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-kaizen-muted py-2">
+                <input type="checkbox" checked={showEffort} onChange={(e) => setShowEffort(e.target.checked)} />
+                Rate how hard each set was
+              </label>
+              <button type="button" disabled={isDeletingWorkout} onClick={handleClearSession} className="text-xs text-rose-400 underline underline-offset-4 py-2">
+                {isDeletingWorkout ? 'Clearing...' : 'Clear Session'}
+              </button>
+            </div>
           )}
+
+          <Button variant="secondary" className="w-full" aria-expanded={addOpen} onClick={() => setShowAdd(!addOpen)}>
+            {addOpen ? 'Hide the exercise list' : <><Plus className="w-4 h-4 mr-1" /> Add exercise</>}
+          </Button>
         </div>
 
         {/* Exercise Directory & Add Custom Exercise */}
-        <div className="lg:col-span-4 space-y-4">
+        {addOpen && (
+        // Using the list keeps it open for the next one
+        <div className="space-y-4" onClickCapture={() => setShowAdd(true)}>
           <Card
-            title="Exercise Directory"
-            subtitle="Add exercises to today's workout"
+            title="Add exercises"
             action={
               <div className="flex items-center gap-1.5">
                 <Button
@@ -905,6 +798,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ currentDate, onU
             </div>
           </Card>
         </div>
+        )}
       </div>
 
       <ExerciseCatalogModal

@@ -11,10 +11,10 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     // 1. Register fresh user
     console.log('[1/7] Registering fresh user...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Alex');
-    await page.fill('input[placeholder="Doe"]', 'Hunter');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Alex');
+    await page.fill('#last-name', 'Hunter');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
@@ -23,7 +23,7 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
 
     // 2. Check Dashboard Advisor for lack of AI slop
     console.log('[2/7] Verifying clean advisor header on dashboard...');
-    await expect(page.locator('text=Training & Nutrition Advisor')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('h3:has-text("Coach")')).toBeVisible({ timeout: 10000 });
     const phi3Badge = page.locator('text=Phi-3 Mini');
     expect(await phi3Badge.count()).toBe(0);
 
@@ -123,9 +123,9 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     await expect(page.locator('h2:has-text("Today\'s workout")')).toBeVisible({ timeout: 10000 });
 
     // Verify the 1-click button inside the empty state card (e.g. Load Routine: Upper Body Push)
-    const loadRoutineBtn = page.locator('button:has-text("Load Routine"), button:has-text("Load Planned Routine")').first();
+    const loadRoutineBtn = page.locator('button:has-text("Start ")').first();
     await expect(loadRoutineBtn).toBeVisible({ timeout: 5000 });
-    console.log('Clicking Load Routine button...');
+    console.log('Clicking Start button...');
     await loadRoutineBtn.click();
     await page.waitForTimeout(1200);
 
@@ -169,10 +169,10 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     // 1. Register fresh user
     console.log('[1/6] Registering fresh user for sync and edit testing...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Jordan');
-    await page.fill('input[placeholder="Doe"]', 'Peterson');
-    await page.fill('input[placeholder="Enter your email"]', `planner_sync_${Date.now()}@kaizen.com`);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Jordan');
+    await page.fill('#last-name', 'Peterson');
+    await page.fill('#email', `planner_sync_${Date.now()}@kaizen.com`);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
@@ -311,10 +311,10 @@ test.describe('Clean Anti-Slop Workout Planner & Custom Routine Builder', () => 
     // 1. Register fresh user
     const testUserEmail = `custom_chips_${Date.now()}@kaizen.com`;
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Jordan');
-    await page.fill('input[placeholder="Doe"]', 'Peterson');
-    await page.fill('input[placeholder="Enter your email"]', testUserEmail);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Jordan');
+    await page.fill('#last-name', 'Peterson');
+    await page.fill('#email', testUserEmail);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });

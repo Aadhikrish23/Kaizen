@@ -15,7 +15,7 @@ import { waitingFor, withWaitingMeals } from '../../offline/pending';
 import { mealTypeAt } from '../../utils/clockTime';
 import { Trash2, Plus, Utensils, Sparkles, Pencil } from 'lucide-react';
 import { FoodSearch } from '../../components/ui/FoodSearch';
-import { scaleFood, defaultAmount, amountUnitLabel, resolveBasis, round1 } from '../../utils/nutrition';
+import { scaleFood, defaultAmount, amountUnitLabel, round1 } from '../../utils/nutrition';
 import { RecipeList } from './RecipeList';
 import { QuickAddByText } from './QuickAddByText';
 import { MealSuggestions } from './MealSuggestions';
@@ -205,17 +205,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-kaizen-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-control bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400">
-              <Utensils className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Nutrition & Energy Balance</h2>
-              <p className="text-xs text-kaizen-muted font-mono">Calorie Budget: {calorieGoal} kcal / day • Protein Goal: {proteinGoal}g</p>
-            </div>
-          </div>
-        </div>
+        <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Food</h2>
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
@@ -224,7 +214,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
             className="text-xs flex items-center gap-1.5 text-amber-400 hover:text-amber-300 border-amber-400/30 hover:border-amber-400 shadow-sm"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Discover Recipes
+            Recipes
           </Button>
           {!unknown && (
             <div className="text-xs font-mono px-3 py-1.5 bg-kaizen-surface border border-kaizen-border rounded-control text-amber-400 font-semibold shadow-subtle">
@@ -238,7 +228,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
 
       {error && !unknown && <MayBeOutdated onRetry={() => void refetch()} />}
 
-      <GeneralTargetsNote about="Your calorie and protein goals are general ones" />
+      <GeneralTargetsNote about="These calorie and protein goals are" />
 
       {notice && (
         <div
@@ -290,8 +280,8 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         </div>
         {/* Carbs & Fat inline */}
         <div className="flex gap-4 text-xs font-mono text-kaizen-muted pt-2 border-t border-kaizen-border">
-          <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Carbohydrates: <strong className="text-white">{data.totalCarbs}g</strong></span>
-          <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Dietary Fat: <strong className="text-white">{data.totalFat}g</strong></span>
+          <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Carbs: <strong className="text-white">{data.totalCarbs}g</strong></span>
+          <span className="bg-kaizen-bg px-2 py-0.5 rounded border border-kaizen-border">Fat: <strong className="text-white">{data.totalFat}g</strong></span>
         </div>
       </div>}
 
@@ -299,10 +289,11 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
         {/* Add Meal Form */}
         <div className="lg:col-span-5 space-y-6">
           <QuickAddByText currentDate={currentDate} onUpdate={onUpdate} />
-          <Card title="Log Meal" subtitle="Enter meal details and estimated calories">
-            <form onSubmit={handleSubmit} className="space-y-4">
+          <details className="group bg-kaizen-surface border border-kaizen-border rounded-structural">
+            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-white">Add by hand</summary>
+            <form onSubmit={handleSubmit} className="space-y-4 px-5 pb-5">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-kaizen-muted">Find Food or Enter Name</label>
+                <label className="text-xs font-medium text-kaizen-muted">Food</label>
                 <FoodSearch 
                   onSelectFood={(food: FoodItem) => {
                     const startAmount = defaultAmount(food);
@@ -314,7 +305,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                   className="mb-2" 
                 />
                 <Input
-                  placeholder="Or type manual meal name..."
+                  placeholder="Or type a name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={200}
@@ -333,11 +324,6 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                     value={amount}
                     onChange={(e) => handleAmountChange(e.target.value)}
                   />
-                  <p className="text-xs font-mono text-kaizen-subtle">
-                    {resolveBasis(selectedFood) === 'per_100g'
-                      ? `Database values are per 100 ${selectedFood.servingUnit ?? 'g'}; macros below are scaled to this amount.`
-                      : `Database values are per serving (${selectedFood.servingSize}); macros below are scaled to this many servings.`}
-                  </p>
                 </div>
               )}
 
@@ -371,7 +357,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
               {/* Optional Macros */}
               <div className="pt-2 border-t border-kaizen-border/60">
                 <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider block mb-2">
-                  Macros (Optional)
+                  Protein, carbs, fat (optional)
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   <Input
@@ -416,14 +402,14 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
                 </Button>
               </div>
             </form>
-          </Card>
+          </details>
           <RecipeList currentDate={currentDate} />
           <MealSuggestions date={currentDate} refreshKey={data.meals.length} />
         </div>
 
         {/* Meal Logs List */}
         <div className="lg:col-span-7">
-          <Card title="Today's Meals" subtitle={unknown ? undefined : `${data.meals.length} ${data.meals.length === 1 ? 'meal' : 'meals'} logged`}>
+          <Card title="Today's Meals" >
             {isLoading ? (
               <LoadingState message="Loading meals..." />
             ) : unknown && data.meals.length === 0 ? (
@@ -431,7 +417,7 @@ export const MealTracker: React.FC<MealTrackerProps> = ({ currentDate, onUpdate 
             ) : data.meals.length === 0 ? (
               <div className="py-8 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
                 <Utensils className="w-6 h-6 text-kaizen-subtle mx-auto mb-2 opacity-50" />
-                No meals logged today yet.
+                No meals yet.
               </div>
             ) : (
               <div className="divide-y divide-kaizen-border/60">

@@ -96,7 +96,7 @@ export const MeasurementTracker: React.FC<MeasurementTrackerProps> = ({ currentD
   if (!data) return <LoadFailed what="Your measurements" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
-    <Card title="Body Measurements" subtitle="Track your physical changes (cm)">
+    <Card title="Measurements (cm)">
       <div className="grid grid-cols-2 gap-4 mb-4">
         <Input label="Body Fat %" name="bodyFatPercentage" type="number" suffix="%" value={formData.bodyFatPercentage} onChange={handleChange} />
         <Input label="Chest" name="chestCm" type="number" suffix="cm" value={formData.chestCm} onChange={handleChange} />

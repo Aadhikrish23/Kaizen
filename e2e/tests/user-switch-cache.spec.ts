@@ -4,11 +4,11 @@ const password = 'Password123!';
 
 const registerFromLogin = async (page: Page, first: string, email: string) => {
   // Client-side navigation only (no page reload): the in-memory query cache survives a reload-free user switch
-  await page.getByRole('link', { name: 'Register' }).click();
-  await page.fill('input[placeholder="John"]', first);
-  await page.fill('input[placeholder="Doe"]', 'Switch');
-  await page.fill('input[placeholder="Enter your email"]', email);
-  await page.fill('input[placeholder="Create a password"]', password);
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await page.fill('#first-name', first);
+  await page.fill('#last-name', 'Switch');
+  await page.fill('#email', email);
+  await page.fill('#password', password);
   await page.click('button[type="submit"]');
   await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
   await page.locator('button:has-text("Skip for now")').first().click();
@@ -22,10 +22,10 @@ test.describe('User switch in the same tab', () => {
 
     // User A registers and logs a weigh-in of 71.3 kg
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Alice');
-    await page.fill('input[placeholder="Doe"]', 'Switch');
-    await page.fill('input[placeholder="Enter your email"]', `switch_a_${stamp}@kaizen.com`);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Alice');
+    await page.fill('#last-name', 'Switch');
+    await page.fill('#email', `switch_a_${stamp}@kaizen.com`);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
     await page.locator('button:has-text("Skip for now")').first().click();
@@ -44,8 +44,8 @@ test.describe('User switch in the same tab', () => {
 
     // B registers in the same tab; A's weigh-in must not appear anywhere on B's dashboard
     await registerFromLogin(page, 'Bob', `switch_b_${stamp}@kaizen.com`);
-    await expect(page.getByRole('heading', { name: 'Hydration Level' })).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=Scale Weight').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Water', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('text=Weight').first()).toBeVisible();
     await expect(page.locator('text=71.3')).toHaveCount(0);
     await expect(page.locator('text=Alice')).toHaveCount(0);
   });
@@ -60,10 +60,10 @@ test.describe('User switch in the same tab', () => {
 
     // User A enables the water reminder at a distinctive time and saves it
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Alice');
-    await page.fill('input[placeholder="Doe"]', 'Reminder');
-    await page.fill('input[placeholder="Enter your email"]', `switch_rem_a_${stamp}@kaizen.com`);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Alice');
+    await page.fill('#last-name', 'Reminder');
+    await page.fill('#email', `switch_rem_a_${stamp}@kaizen.com`);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
     await page.locator('button:has-text("Skip for now")').first().click();

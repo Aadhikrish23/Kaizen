@@ -31,6 +31,12 @@ export const createWaterLog = asyncHandler(async (req: Request, res: Response) =
   res.status(201).json(response);
 });
 
+export const putBottle = asyncHandler(async (req: Request, res: Response) => {
+  // @ts-ignore
+  const userId = req.user.id;
+  res.json({ success: true, data: await waterService.saveBottle(userId, req.body.sizeMl, req.body.leftMl) });
+});
+
 export const deleteWaterLog = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   // @ts-ignore

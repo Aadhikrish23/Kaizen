@@ -95,7 +95,7 @@ export interface TodayStatus {
 
 export interface DueReminder {
   id: string; // `${type}:${time}`, stable for the day: clients dedupe dismissals on `${date}:${id}`
-  type: ReminderType;
+  type: ReminderType | 'habit';
   time: string;
   date: string;
   message: string;

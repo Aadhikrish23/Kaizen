@@ -57,6 +57,7 @@ app.use(express.json());
 
 // 5. Feature Route Handlers
 import waterRouter from './features/water/water.routes';
+import habitsRouter from './features/habits/habits.routes';
 import mealsRouter from './features/meals/meals.routes';
 import weightRouter from './features/weight/weight.routes';
 import exercisesRouter from './features/exercises/exercises.routes';
@@ -102,6 +103,7 @@ app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/gamification', gamificationRouter);
 app.use('/api/v1/external', externalFoodRouter);
 app.use('/api/v1/water', waterRouter);
+app.use('/api/v1/habits', habitsRouter);
 app.use('/api/v1/meals', mealsRouter);
 app.use('/api/v1/weight', weightRouter);
 app.use('/api/v1/exercises', exercisesRouter);

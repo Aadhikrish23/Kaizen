@@ -18,12 +18,12 @@ test.describe('Kaizen Full Feature Verification', () => {
     // --- 1. REGISTRATION ---
     console.log('[1/9] Navigating to /register...');
     await page.goto('http://localhost:5173/register');
-    await expect(page.locator('text=Create your account')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
 
-    await page.fill('input[placeholder="John"]', 'Kaizen');
-    await page.fill('input[placeholder="Doe"]', 'Tester');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Kaizen');
+    await page.fill('#last-name', 'Tester');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.screenshot({ path: path.join(screenshotsDir, '01_register_filled.png') });
     
     await page.click('button[type="submit"]');
@@ -75,32 +75,31 @@ test.describe('Kaizen Full Feature Verification', () => {
     // --- 3. DASHBOARD OVERVIEW ---
     console.log('[3/9] Verifying Main Dashboard & 4 Pillars...');
     await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 15000 });
-    await expect(page.locator('text=See charts')).toBeVisible();
 
     // Check 4 pillars
-    await expect(page.getByRole('heading', { name: 'Strength & Training' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Nutrition & Energy' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Hydration Level' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Scale Weight' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Workout', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Water', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, '07_dashboard_pillars.png') });
 
     // AI Coach Interaction
     console.log('Testing AI Coach in Dashboard...');
-    await expect(page.getByRole('heading', { name: 'Training & Nutrition Advisor' })).toBeVisible();
-    const coachInput = page.locator('input[placeholder="Ask a question about nutrition, exercises, or recovery..."]');
+    await expect(page.getByRole('heading', { name: 'Coach', exact: true })).toBeVisible();
+    const coachInput = page.locator('input[placeholder="Ask your coach"]');
     await coachInput.fill('What is the best post-workout nutrition?');
     await page.locator('button:has(svg.lucide-send)').click();
     await expect(page.locator('div.max-w-\\[85\\%\\]').last()).toBeVisible({ timeout: 20000 });
     console.log('AI Coach replied successfully.');
 
     // Kaizen Readiness Score Card
-    await expect(page.getByRole('heading', { name: 'Kaizen Readiness' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Readiness', exact: true })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, '08_dashboard_ai_gamification.png') });
 
     // --- 4. HYDRATION TRACKING ---
     console.log('[4/9] Testing Hydration Tracking...');
-    await page.getByRole('button', { name: 'Hydration' }).click();
-    await expect(page.locator('text=Water today')).toBeVisible();
+    await page.getByRole('button', { name: 'Water', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Water', level: 2 })).toBeVisible();
     const quickAdd = page.locator('button:has-text("+250")').first();
     if (await quickAdd.isVisible()) {
       await quickAdd.click();
@@ -110,11 +109,11 @@ test.describe('Kaizen Full Feature Verification', () => {
 
     // --- 5. NUTRITION TRACKING & RECIPE EXPLORER ---
     console.log('[5/9] Testing Nutrition Tracker & Recipe Discovery...');
-    await page.getByRole('button', { name: 'Nutrition' }).click();
-    await expect(page.locator('text=Nutrition & Energy Balance')).toBeVisible({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Food', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Food', level: 2 })).toBeVisible({ timeout: 15000 });
 
     // Open Discover Recipes Modal
-    const discoverBtn = page.getByRole('button', { name: 'Discover Recipes' });
+    const discoverBtn = page.getByRole('button', { name: 'Recipes', exact: true });
     await expect(discoverBtn).toBeVisible();
     await discoverBtn.click();
     await expect(page.getByRole('heading', { name: 'Recipe Discovery' })).toBeVisible({ timeout: 10000 });
@@ -222,7 +221,7 @@ test.describe('Kaizen Full Feature Verification', () => {
 
     // --- 7. SCALE WEIGHT & MEASUREMENTS ---
     console.log('[7/9] Testing Scale Weight & Body Measurements...');
-    await page.getByRole('button', { name: 'Scale Weight' }).click();
+    await page.getByRole('button', { name: 'Weight', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Body', exact: true })).toBeVisible();
     
     // Log Weight
@@ -233,7 +232,7 @@ test.describe('Kaizen Full Feature Verification', () => {
     // Switch to Measurements sub-tab
     await page.screenshot({ path: path.join(screenshotsDir, '11b_weight_page_loaded.png') });
     await page.locator('button:has-text("Measurements")').click();
-    await expect(page.getByRole('heading', { name: 'Body Measurements' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Measurements (cm)' })).toBeVisible({ timeout: 10000 });
     
     // Dismiss any browser alerts
     page.on('dialog', async d => await d.accept());
@@ -251,8 +250,8 @@ test.describe('Kaizen Full Feature Verification', () => {
     await expect(page.locator('text=Charts & trends')).toBeVisible();
 
     // Verify all 4 Recharts cards
-    await expect(page.getByRole('heading', { name: 'Caloric Intake' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Your weight' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Calories', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weight (kg)' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Weight lifted per day' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Protein, carbs and fat per day' })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, '13_analytics_dashboard.png') });

@@ -119,7 +119,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
   };
 
   return (
-    <Card title="Quick add by text" subtitle="Describe what you ate; review the items before anything is saved">
+    <Card title="What did you eat?">
       <form onSubmit={handleParse} className="flex gap-2">
         <input
           type="text"
@@ -131,7 +131,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
           className="flex-1 bg-kaizen-bg border border-kaizen-border rounded-control px-3 py-2 text-sm text-kaizen-text outline-none focus:border-kaizen-primary"
         />
         <Button type="submit" variant="secondary" disabled={isParsing || !text.trim()}>
-          <Sparkles className="w-4 h-4" /> {isParsing ? 'Parsing...' : 'Parse'}
+          <Sparkles className="w-4 h-4" /> {isParsing ? 'Reading...' : 'Next'}
         </Button>
       </form>
 
@@ -140,8 +140,7 @@ export const QuickAddByText: React.FC<QuickAddByTextProps> = ({ currentDate, onU
       {rows.length > 0 && (
         <div className="mt-4 space-y-3">
           <p className="text-xs font-mono text-kaizen-subtle">
-            {parser === 'ai' ? 'Parsed by AI.' : 'Parsed by the basic parser (AI unavailable).'} Nutrition comes from the food database;
-            items without a match need values from you.
+            Check these, then add them.{parser === 'ai' ? '' : ' Read without AI.'}
           </p>
           {rows.map((r) => {
             const m = rowMacros(r);

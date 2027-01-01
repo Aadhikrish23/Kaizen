@@ -64,7 +64,7 @@ export const AICoach: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-sm text-white tracking-tight">Training & Nutrition Advisor</h3>
+              <h3 className="font-bold text-sm text-white tracking-tight">Coach</h3>
               {answeredBy === 'ai' && (
                 <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">AI answers</span>
               )}
@@ -72,7 +72,7 @@ export const AICoach: React.FC = () => {
                 <span className="text-xs font-mono text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">No AI, built-in answers</span>
               )}
             </div>
-            <p className="text-xs text-kaizen-muted font-sans">Answers use what you logged. Not medical advice.</p>
+            <p className="text-xs text-kaizen-muted font-sans">Not medical advice.</p>
           </div>
         </div>
       </div>
@@ -98,9 +98,6 @@ export const AICoach: React.FC = () => {
       <div className="flex-1 overflow-y-auto p-5 space-y-4 max-h-72 min-h-[160px]">
         {chat.length === 0 ? (
           <div className="text-center py-6">
-            <p className="text-xs text-kaizen-muted mb-3 font-sans">
-              Have questions about your nutritional macros, training progression, or sleep cycles?
-            </p>
             <div className="flex flex-wrap justify-center gap-2">
               {promptSuggestions.map((suggestion, idx) => (
                 <button
@@ -151,7 +148,7 @@ export const AICoach: React.FC = () => {
       {/* Input Form */}
       <form onSubmit={handleFormSubmit} className="p-3 bg-kaizen-bg/60 border-t border-kaizen-border flex gap-2">
         <Input 
-          placeholder="Ask a question about nutrition, exercises, or recovery..." 
+          placeholder="Ask your coach" 
           value={input} 
           maxLength={2000}
           onChange={e => setInput(e.target.value)}

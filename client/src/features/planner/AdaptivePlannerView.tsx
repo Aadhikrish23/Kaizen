@@ -321,24 +321,10 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                 {plan.programName}
               </span>
             )}
-            {plan?.isCustomPlan ? (
-              <Badge variant="emerald" size="sm">
-                Custom Plan
-              </Badge>
-            ) : (
-              <Badge variant="neutral" size="sm">
-                Preset Routine
-              </Badge>
-            )}
-            <Badge variant="neutral" size="sm">
-              {plan?.preferences?.daysPerWeek || schedule.filter(d => !d.isRestDay).length || 3} Days / Week
-              <span className="sr-only"> ({plan?.preferences?.daysPerWeek || schedule.filter(d => !d.isRestDay).length || 3} training days/week)</span>
-            </Badge>
+            {plan?.isCustomPlan && <Badge variant="emerald" size="sm">Custom Plan</Badge>}
+            <span className="sr-only">({plan?.preferences?.daysPerWeek || schedule.filter(d => !d.isRestDay).length || 3} training days/week)</span>
 
           </div>
-          <p className="text-xs text-kaizen-text-secondary mt-1">
-            Weekly split matched to your equipment inventory. Customize days or assemble your own routines.
-          </p>
         </div>
 
         {/* Exactly 3 Top Action Buttons */}
@@ -419,7 +405,6 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
       {showConfigurator && (
         <Card
           title="Plan Generator & Presets"
-          subtitle="Generate a structured weekly split based on standard training science"
         >
           <h3 className="sr-only">Personalized Training Preferences</h3>
           <div className="space-y-4 pt-2">
@@ -444,19 +429,6 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Plan style</label>
-                <select
-                  value={splitStyle}
-                  onChange={(e) => setSplitStyle(e.target.value as any)}
-                  className="w-full bg-kaizen-bg border border-kaizen-border rounded-control px-2.5 py-1.5 text-xs text-kaizen-text focus:border-emerald-500 outline-none"
-                >
-                  <option value="full_body">Full body in every session</option>
-                  <option value="upper_lower">Upper / Lower Split</option>
-                  <option value="ppl">Push / Pull / Legs</option>
-                  <option value="home_dumbbell">Home Dumbbells Minimalist</option>
-                </select>
-              </div>
 
               <div>
                 <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Goal</label>
@@ -492,9 +464,8 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
               </div>
             </div>
 
-            {/* Split Style Chips for legacy click triggers */}
             <div className="pt-2 border-t border-kaizen-border/60">
-              <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Quick Preset Selectors</label>
+              <label className="text-xs font-mono text-kaizen-muted block mb-1.5 uppercase">Plan style</label>
               <div className="flex flex-wrap gap-2">
                 {[
                   { id: 'full_body', label: 'Full Body' },
@@ -575,7 +546,6 @@ export const AdaptivePlannerView: React.FC<AdaptivePlannerViewProps> = ({
             <Calendar className="w-3.5 h-3.5 text-emerald-400" />
             Weekly Cycle Structure
           </span>
-          <span className="text-xs text-kaizen-subtle">Select day to inspect</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {schedule.map((day) => {

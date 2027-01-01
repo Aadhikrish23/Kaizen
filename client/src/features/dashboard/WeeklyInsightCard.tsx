@@ -7,7 +7,7 @@ export const WeeklyInsightCard: React.FC = () => {
   const { data, isLoading, isError } = useWeeklyInsight();
 
   return (
-    <Card title="Weekly insight" subtitle="Your last 7 days at a glance" action={<CalendarRange className="w-4 h-4 text-kaizen-muted" />}>
+    <Card title="Weekly insight" action={<CalendarRange className="w-4 h-4 text-kaizen-muted" />}>
       {isLoading ? (
         <p className="text-xs font-mono text-kaizen-muted">Summarising your week...</p>
       ) : isError || !data ? (

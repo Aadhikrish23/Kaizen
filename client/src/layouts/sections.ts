@@ -1,5 +1,5 @@
 // Pure helper (no imports) so server/test can exercise it: which part of the app an address shows.
-export const TABS = ['dashboard', 'workouts', 'meals', 'water', 'sleep', 'analytics', 'weight', 'reports', 'admin'] as const;
+export const TABS = ['dashboard', 'habits', 'workouts', 'meals', 'water', 'sleep', 'analytics', 'weight', 'reports', 'admin'] as const;
 export type NavigationTab = (typeof TABS)[number];
 export const WORKOUT_TABS = ['tracker', 'planner', 'inventory'] as const;
 export type WorkoutSubTab = (typeof WORKOUT_TABS)[number];
