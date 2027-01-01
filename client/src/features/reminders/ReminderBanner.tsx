@@ -4,6 +4,8 @@ import { useDueReminders, useReminderPrefs } from '../../services/reminderServic
 import { hasEnabledReminders } from '../../utils/reminderPolling';
 import { addId, DISMISSED_PREFIX, loadIds, NOTIFIED_PREFIX } from '../../utils/reminderDismissals';
 import { showBrowserNotification } from './browserNotifications';
+import { useHabits } from '../../services/habitService';
+import { localDateString } from '../../utils/date';
 
 const store = (): Storage | null => {
   try {
@@ -17,7 +19,8 @@ const store = (): Storage | null => {
 export const ReminderBanner: React.FC = () => {
   // Prefs are fetched once; the due list is only polled when at least one reminder is enabled
   const { data: prefs } = useReminderPrefs();
-  const polling = hasEnabledReminders(prefs);
+  const { data: habits } = useHabits(localDateString());
+  const polling = hasEnabledReminders(prefs) || !!habits?.some((h) => h.remindAt);
   const { data: polled = [] } = useDueReminders(polling);
   const due = polling ? polled : []; // never show stale items after everything was switched off
   const [dismissedByDate, setDismissedByDate] = useState<Record<string, string[]>>({});

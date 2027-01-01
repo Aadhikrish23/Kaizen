@@ -8,10 +8,10 @@ test.describe('Authentication Flow', () => {
     await page.goto('http://localhost:5173/register');
     
     // The form uses placeholder and label structure
-    await page.fill('input[placeholder="John"]', 'Test');
-    await page.fill('input[placeholder="Doe"]', 'User');
-    await page.fill('input[placeholder="Enter your email"]', uniqueEmail);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Test');
+    await page.fill('#last-name', 'User');
+    await page.fill('#email', uniqueEmail);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     // Should redirect to onboarding since it's a new user

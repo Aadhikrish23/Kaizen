@@ -13,7 +13,7 @@ export const GoalProgressCard: React.FC = () => {
   if (isLoading || !data) return null;
 
   return (
-    <Card title="Goal progress" subtitle="Start, current and target weight" action={<Target className="w-4 h-4 text-violet-400" />}>
+    <Card title="Goal progress" action={<Target className="w-4 h-4 text-violet-400" />}>
       {data.status === 'no_target' ? (
         <p className="text-sm text-kaizen-muted">{data.message} You can set one in Profile Settings.</p>
       ) : (

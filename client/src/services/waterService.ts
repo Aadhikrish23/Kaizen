@@ -23,11 +23,19 @@ export const useAddWaterLog = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: (data: { amount: number; time: string; date: string }) => submitOrQueue<unknown>(user?.id ?? '', 'water', '/water', data),
+    mutationFn: (data: { amount: number; time: string; date: string; bottleLeftMl?: number }) => submitOrQueue<unknown>(user?.id ?? '', 'water', '/water', data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['waterLogs', variables.date] });
       queryClient.invalidateQueries({ queryKey: ['summary', variables.date] });
     },
+  });
+};
+
+export const useSaveBottle = (date: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bottle: { sizeMl: number; leftMl: number }) => api.put('/water/bottle', bottle),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['waterLogs', date] }),
   });
 };
 

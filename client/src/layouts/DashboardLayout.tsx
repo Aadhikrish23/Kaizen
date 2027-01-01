@@ -1,7 +1,8 @@
 import { localDateString, showDate } from '../utils/date';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Dumbbell, Utensils, Droplets, Moon, Calendar, LogOut, Settings, BarChart3, Package, ChevronLeft, ChevronRight, Scale, FileText, ShieldCheck, MoreHorizontal, X } from 'lucide-react';
+import { LayoutDashboard, ListChecks, Package, Dumbbell, Utensils, Droplets, Moon, Calendar, LogOut, Settings, BarChart3, ChevronLeft, ChevronRight, Scale, FileText, ShieldCheck, MoreHorizontal, X } from 'lucide-react';
+import { HabitsPage } from '../features/habits/HabitsPage';
 import { DashboardOverview } from '../features/dashboard/DashboardOverview';
 import { WorkoutTracker } from '../features/workouts/WorkoutTracker';
 import { AdaptivePlannerView } from '../features/planner/AdaptivePlannerView';
@@ -96,11 +97,12 @@ export const DashboardLayout = () => {
 
   const navItems = [
     { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard, accent: 'text-emerald-400' },
+    { id: 'habits' as const, label: 'Habits', icon: ListChecks, accent: 'text-emerald-400' },
     { id: 'workouts' as const, label: 'Workouts', icon: Dumbbell, accent: 'text-rose-400' },
-    { id: 'meals' as const, label: 'Nutrition', icon: Utensils, accent: 'text-amber-400' },
-    { id: 'water' as const, label: 'Hydration', icon: Droplets, accent: 'text-cyan-400' },
-    { id: 'sleep' as const, label: 'Sleep Cycle', icon: Moon, accent: 'text-indigo-400' },
-    { id: 'weight' as const, label: 'Scale Weight', icon: Scale, accent: 'text-violet-400' },
+    { id: 'meals' as const, label: 'Food', icon: Utensils, accent: 'text-amber-400' },
+    { id: 'water' as const, label: 'Water', icon: Droplets, accent: 'text-cyan-400' },
+    { id: 'sleep' as const, label: 'Sleep', icon: Moon, accent: 'text-indigo-400' },
+    { id: 'weight' as const, label: 'Weight', icon: Scale, accent: 'text-violet-400' },
     { id: 'analytics' as const, label: 'Analytics', icon: BarChart3, accent: 'text-emerald-400' },
     { id: 'reports' as const, label: 'Reports', icon: FileText, accent: 'text-sky-400' },
     // Admin tab only for admins; the server enforces the role on every /admin route regardless
@@ -122,7 +124,6 @@ export const DashboardLayout = () => {
                 <h1 className="font-display font-extrabold text-base tracking-wide text-white">KAIZEN</h1>
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               </div>
-              <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest block">Performance OS</span>
             </div>
           </div>
 
@@ -130,7 +131,7 @@ export const DashboardLayout = () => {
           <div className="bg-kaizen-bg/80 border border-kaizen-border rounded-control p-2.5 shadow-inner">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-wider flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-kaizen-muted" /> Active Log
+                <Calendar className="w-3 h-3 text-kaizen-muted" /> Day
               </span>
               {!isToday && (
                 <button
@@ -236,7 +237,6 @@ export const DashboardLayout = () => {
           </div>
           <div>
             <span className="font-display font-extrabold text-sm tracking-wide text-white block">KAIZEN</span>
-            <span className="text-xs font-mono text-emerald-400 uppercase tracking-wider hidden sm:block">Performance</span>
           </div>
         </div>
         <div className="flex items-center gap-2 min-w-0">
@@ -345,7 +345,6 @@ export const DashboardLayout = () => {
             {workoutSubTab === 'tracker' && (
               <WorkoutTracker
                 currentDate={currentDate}
-                onNavigateToPlanner={() => setWorkoutSubTab('planner')}
               />
             )}
             {workoutSubTab === 'planner' && (
@@ -358,6 +357,9 @@ export const DashboardLayout = () => {
               <InventoryView />
             )}
           </div>
+        )}
+        {activeTab === 'habits' && (
+          <HabitsPage currentDate={currentDate} />
         )}
         {activeTab === 'meals' && (
           <MealTracker currentDate={currentDate} />

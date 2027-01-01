@@ -148,7 +148,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
       {activeTab === 'weight' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 flex flex-col gap-6">
-            <Card title="Daily Weigh-In" subtitle={targetWeight ? `Target Goal: ${targetWeight} kg` : 'No target weight set'} className="card-sheen shadow-subtle">
+            <Card title="Weigh in" subtitle={targetWeight ? `Target Goal: ${targetWeight} kg` : 'No target weight set'} className="card-sheen shadow-subtle">
               <form onSubmit={(e) => { e.preventDefault(); void save(false); }} className="space-y-4">
                 <div>
                   <div className="flex items-baseline gap-2 mb-4 justify-center">
@@ -220,7 +220,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
           </div>
 
           <div className="lg:col-span-8 flex flex-col gap-6">
-            <Card title="Weight over time" subtitle="Your weigh-ins" className="flex-1 card-sheen shadow-subtle">
+            <Card title="Weight over time" className="flex-1 card-sheen shadow-subtle">
               <div className="h-72 mt-4">
                 {isLoading ? (
                   <LoadingState message="Loading chart..." />
@@ -248,7 +248,7 @@ export const WeightTracker: React.FC<WeightTrackerProps> = ({ currentDate }) => 
             </Card>
 
             {listed.length > 0 && (
-              <Card title="Your weigh-ins" subtitle="Newest first" className="card-sheen shadow-subtle">
+              <Card title="Your weigh-ins" className="card-sheen shadow-subtle">
                 <ul className="divide-y divide-kaizen-border/60">
                   {listed.slice(0, showAll ? undefined : 7).map((log) => (
                     <li key={log._id} className="py-1.5 flex items-center justify-between gap-3 text-sm">

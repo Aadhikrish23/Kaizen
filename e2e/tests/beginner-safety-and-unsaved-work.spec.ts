@@ -3,10 +3,10 @@ import { test, expect, Page } from '@playwright/test';
 const register = async (page: Page, prefix: string) => {
   const email = `${prefix}_${Date.now()}@kaizen.com`;
   await page.goto('http://localhost:5173/register');
-  await page.fill('input[placeholder="John"]', 'Ravi');
-  await page.fill('input[placeholder="Doe"]', 'Tester');
-  await page.fill('input[placeholder="Enter your email"]', email);
-  await page.fill('input[placeholder="Create a password"]', 'Password123!');
+  await page.fill('#first-name', 'Ravi');
+  await page.fill('#last-name', 'Tester');
+  await page.fill('#email', email);
+  await page.fill('#password', 'Password123!');
   await page.click('button[type="submit"]');
   await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
   return email;
@@ -74,6 +74,7 @@ test.describe('Beginner safety and unsaved work', () => {
     await skip(page);
     await page.setViewportSize({ width: 375, height: 760 });
     await page.goto('http://localhost:5173/dashboard/meals');
+    await page.getByText('Add by hand').click();
     await page.getByLabel('Meal name').fill('x'.repeat(150));
     await page.fill('input[placeholder="e.g. 450"]', '300');
     await page.locator('button[type="submit"]:has-text("Log Meal")').first().click();

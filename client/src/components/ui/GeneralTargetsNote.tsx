@@ -10,9 +10,9 @@ export function GeneralTargetsNote({ about }: { about: string }) {
   return (
     <div role="note" className="p-3.5 bg-sky-500/10 border border-sky-500/30 text-sky-100 text-sm rounded-control flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <span className="min-w-0 flex-1 basis-60">
-        {about} for an average adult, not for you. To work out your own, Kaizen still needs your {listInWords(missing)}. It takes a minute, and only you see it.
+        {about} for an average adult. Add your {listInWords(missing)} to get your own.
       </span>
-      <Link to="/settings/profile" className="inline-flex items-center min-h-[2.5rem] px-3 rounded-control border border-sky-400/50 font-semibold hover:bg-sky-500/20">Add my details</Link>
+      <Link to="/settings/profile" className="inline-flex items-center min-h-[2.5rem] px-3 rounded-control border border-sky-400/50 font-semibold hover:bg-sky-500/20">Add details</Link>
     </div>
   );
 }

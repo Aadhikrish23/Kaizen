@@ -3,7 +3,17 @@ import { isPerformedWorkout } from '../reports/aggregate';
 import { isValidTimezone } from '../../utils/dates';
 import {
   ReminderPrefs as Prefs, DEFAULT_PREFS, REMINDER_TYPES, computeDueReminders, localNow, parseClockToMinutes, TodayStatus,
+  DueReminder, LocalNow, inQuietHours, toMinutes,
 } from './reminders.logic';
+import { listHabits } from '../habits/habits.service';
+
+/** A habit that is due today is shown from its time until it is done or dismissed. */
+const dueHabits = async (userId: string, prefs: Prefs, now: LocalNow): Promise<DueReminder[]> => {
+  if (inQuietHours(prefs.quietHours, now.minutes)) return [];
+  return (await listHabits(userId, now.date))
+    .filter((h) => h.due && h.remindAt && now.minutes >= toMinutes(h.remindAt))
+    .map((h) => ({ id: `habit:${h._id}`, type: 'habit' as const, time: h.remindAt!, date: now.date, message: `Today: ${h.name}.` }));
+};
 
 const clone = (p: Prefs): Prefs => JSON.parse(JSON.stringify(p));
 
@@ -37,8 +47,9 @@ export const getDue = async (user: any, instant: Date = new Date()) => {
   const tz = isValidTimezone(user.timezone) ? user.timezone : 'UTC';
   const now = localNow(instant, tz);
   const prefs = await getPrefs(userId);
+  const habits = await dueHabits(userId, prefs, now);
   // Nothing enabled: skip the status queries entirely
-  if (!prefs.reminders.some((r) => r.enabled && r.times.length > 0)) return [];
+  if (!prefs.reminders.some((r) => r.enabled && r.times.length > 0)) return habits;
 
   const date = now.date;
   const [water, meals, weight, sleep, workouts] = await Promise.all([
@@ -56,5 +67,5 @@ export const getDue = async (user: any, instant: Date = new Date()) => {
     sleepLoggedToday: !!sleep,
     mealMinutesToday: meals.map((m: any) => parseClockToMinutes(m.time)).filter((m: number | null): m is number => m !== null),
   };
-  return computeDueReminders(prefs, now, status);
+  return [...computeDueReminders(prefs, now, status), ...habits];
 };

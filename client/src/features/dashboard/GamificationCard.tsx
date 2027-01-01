@@ -14,11 +14,10 @@ export const GamificationCard: React.FC = () => {
 
   const { progress, streak, achievements } = data;
   const earned = achievements.filter((a) => a.unlocked).length;
-  const empty = progress.xp === 0 && streak.longest === 0;
 
   return (
     <>
-      <Card title="Level & streak" subtitle="Earned by logging real activity">
+      <Card title="Level & streak">
         <div className="space-y-4">
           <div>
             <div className="flex items-baseline justify-between">
@@ -50,8 +49,6 @@ export const GamificationCard: React.FC = () => {
           {data.streakAtRisk && !streak.activeToday && (
             <p className="text-xs font-mono text-amber-300">Log something today to keep your streak.</p>
           )}
-          {empty && <p className="text-xs font-mono text-kaizen-muted">Nothing earned yet. Log a meal, water, weight, sleep or a workout to start.</p>}
-
           <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
             <Trophy className="w-3.5 h-3.5" /> Achievements ({earned}/{achievements.length})
           </Button>

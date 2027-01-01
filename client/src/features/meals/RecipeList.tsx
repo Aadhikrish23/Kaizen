@@ -43,7 +43,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({ currentDate }) => {
   if (!recipes) return <LoadFailed what="Your saved recipes" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
-    <Card title="Saved Recipes" subtitle={`${recipes.length} recipes available`} className="mt-6">
+    <Card title="Saved recipes" className="mt-6">
       {recipes.length === 0 ? (
         <div className="py-6 text-center text-xs text-kaizen-muted border border-dashed border-kaizen-border rounded-control">
           <BookOpen className="w-5 h-5 text-kaizen-subtle mx-auto mb-2 opacity-50" />

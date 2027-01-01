@@ -376,6 +376,7 @@ export interface DailyWater {
   date: string;
   totalAmount: number;
   logs: WaterLog[];
+  bottle?: { sizeMl: number; leftMl: number } | null;
 }
 
 export interface MeasurementLog {

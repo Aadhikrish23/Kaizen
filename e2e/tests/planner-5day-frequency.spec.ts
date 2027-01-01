@@ -12,10 +12,10 @@ test.describe('5-Day Planner Frequency and PDF Generation Verification', () => {
     // 1. Register and complete onboarding
     console.log('[1/4] Registering fresh user...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Aadhi');
-    await page.fill('input[placeholder="Doe"]', 'Krish');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Aadhi');
+    await page.fill('#last-name', 'Krish');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });

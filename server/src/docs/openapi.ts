@@ -22,7 +22,8 @@ import { workoutRoutineSchema } from '../features/routines/routine.schema';
 import { searchSchema } from '../features/search/search.schema';
 import { upsertSleepSchema, getSleepByDateSchema } from '../features/sleep/sleep.schema';
 import { getSummarySchema } from '../features/summary/summary.schema';
-import { getWaterLogsSchema, createWaterLogSchema } from '../features/water/water.schema';
+import { getWaterLogsSchema, createWaterLogSchema, bottleSchema } from '../features/water/water.schema';
+import { listHabitsSchema, createHabitSchema, updateHabitSchema, doneHabitSchema } from '../features/habits/habits.schema';
 import { getDailyWeightSchema, upsertWeightSchema } from '../features/weight/weight.schema';
 import { getWorkoutScheduleSchema, getWorkoutsSchema, createWorkoutSchema } from '../features/workouts/workout.schema';
 
@@ -109,6 +110,13 @@ export const ROUTES: RouteDef[] = [
   R('get', '/water', 'Water', 'Water logs for a date', { schema: getWaterLogsSchema }),
   R('post', '/water', 'Water', 'Add a water log', { schema: createWaterLogSchema, status: '201' }),
   R('delete', '/water/{id}', 'Water', 'Delete a water log'),
+  R('put', '/water/bottle', 'Water', 'Set the bottle size and what is left in it', { schema: bottleSchema }),
+
+  R('get', '/habits', 'Habits', 'Habits with this week and whether each is due on a date', { schema: listHabitsSchema }),
+  R('post', '/habits', 'Habits', 'Add a habit', { schema: createHabitSchema, status: '201' }),
+  R('put', '/habits/{id}', 'Habits', 'Change a habit', { schema: updateHabitSchema }),
+  R('delete', '/habits/{id}', 'Habits', 'Remove a habit and its history'),
+  R('put', '/habits/{id}/done', 'Habits', 'Mark or unmark a habit on a date', { schema: doneHabitSchema }),
   R('get', '/meals', 'Meals', 'Meal logs for a date', { schema: getMealLogsSchema }),
   R('post', '/meals', 'Meals', 'Add a meal log', { schema: createMealLogSchema, status: '201' }),
   R('patch', '/meals/{id}', 'Meals', 'Correct a meal log (strict body)', { schema: updateMealLogSchema }),

@@ -44,7 +44,11 @@ model User {
   onboardingComplete  Boolean?  @default(false) @map("onboarding_complete")
   createdAt           DateTime  @default(now()) @db.Timestamptz(3) @map("created_at")
   updatedAt           DateTime  @updatedAt @db.Timestamptz(3) @map("updated_at")
+  bottleSizeMl        Int?      @map("bottle_size_ml")
+  bottleLeftMl        Int?      @map("bottle_left_ml")
   refreshTokens       RefreshToken[]
+  habits              Habit[]
+  habitLogs           HabitLog[]
   userProgresss UserProgress[]
   xpEvents XpEvent[]
   goalHistorys GoalHistory[]
@@ -307,6 +311,37 @@ model ReminderPrefs {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3) @map("updated_at")
   user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("reminder_prefs")
+  @@schema("kaizen")
+}
+
+model Habit {
+  id          String     @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String     @db.VarChar(24) @map("user_id")
+  workspaceId String     @default(dbgenerated("''")) @db.VarChar(24) @map("workspace_id")
+  name        String
+  perWeek     Int        @map("per_week")
+  remindAt    String?    @map("remind_at")
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3) @map("created_at")
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3) @map("updated_at")
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs        HabitLog[]
+  @@index([userId])
+  @@map("habits")
+  @@schema("kaizen")
+}
+
+model HabitLog {
+  id          String   @id @default(dbgenerated("kaizen.new_id()")) @db.VarChar(24)
+  userId      String   @db.VarChar(24) @map("user_id")
+  workspaceId String   @default(dbgenerated("''")) @db.VarChar(24) @map("workspace_id")
+  habitId     String   @db.VarChar(24) @map("habit_id")
+  date        String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  @@unique([habitId, date])
+  @@index([userId, date])
+  @@map("habit_logs")
   @@schema("kaizen")
 }
 

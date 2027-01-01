@@ -198,7 +198,6 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {/* Daily Sleep Log Card */}
           <Card
             title="Log sleep"
-            subtitle={`Last night's sleep: when you went to bed and when you woke up on ${showDate(currentDate)}`}
             action={
               sleepLog && (
                 <button
@@ -337,7 +336,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {showMore && (
           <Card
             title="Sleep stages (estimated)"
-            subtitle="A rough picture of light, deep and dream (REM) sleep. These are estimates from your bed and wake times, not measurements."
+            subtitle="Estimates from your bed and wake times, not measurements."
           >
             <div className="space-y-4">
               {/* Cycle blocks */}
@@ -443,7 +442,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {showMore && (
           <Card
             title="When should I go to bed?"
-            subtitle="Pick the time you want to wake up and see good times to go to bed. These are estimates."
+            subtitle="Estimates."
           >
             <div className="space-y-4">
               <div>
@@ -504,7 +503,7 @@ export const SleepTracker: React.FC<SleepTrackerProps> = ({ currentDate }) => {
           {/* 7-Day Sleep Duration Trend */}
           <Card
             title="Last 7 days"
-            subtitle={`Hours slept each night, against an 8 hour goal${chartData ? `. ${nights} of 7 nights logged` : ''}`}
+            subtitle="Hours, goal 8"
           >
             {!chartData ? (
               isHistoryLoading

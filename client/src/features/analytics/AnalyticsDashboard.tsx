@@ -37,7 +37,6 @@ export const AnalyticsDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-kaizen-border">
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Charts & trends</h2>
-          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Food, training and weight over time</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-mono text-kaizen-subtle uppercase">Window:</span>
@@ -105,7 +104,7 @@ export const AnalyticsDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Caloric Intake Trend */}
-        <Card title="Caloric Intake Curve" subtitle="Calories eaten on the days you logged food" className="card-sheen shadow-subtle">
+        <Card title="Calories" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -129,7 +128,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Weight Trend */}
-        <Card title="Your weight" subtitle="Your weigh-ins in kg. A kilo up or down from day to day is normal (water, food)." className="card-sheen shadow-subtle">
+        <Card title="Weight (kg)" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -147,7 +146,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Workout Volume */}
-        <Card title="Weight lifted per day" subtitle="Weight times repetitions, added up per day (kg). Exercises without weights are shown above." className="card-sheen shadow-subtle">
+        <Card title="Weight lifted per day" subtitle="Weight times repetitions (kg)" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -166,7 +165,7 @@ export const AnalyticsDashboard: React.FC = () => {
         </Card>
 
         {/* Macros per day: bars, because an area needs two days in a row and shows nothing for a single one */}
-        <Card title="Protein, carbs and fat per day" subtitle="Grams of protein (green), carbs (blue) and fat (yellow) you logged per day" className="card-sheen shadow-subtle">
+        <Card title="Protein, carbs and fat per day" subtitle="Grams" className="card-sheen shadow-subtle">
           <div className="h-64 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

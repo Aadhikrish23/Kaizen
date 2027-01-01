@@ -11,10 +11,10 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     // 1. Register and navigate to dashboard
     console.log('[1/6] Registering fresh user...');
     await page.goto('http://localhost:5173/register');
-    await page.fill('input[placeholder="John"]', 'Aadhi');
-    await page.fill('input[placeholder="Doe"]', 'Krish');
-    await page.fill('input[placeholder="Enter your email"]', email);
-    await page.fill('input[placeholder="Create a password"]', password);
+    await page.fill('#first-name', 'Aadhi');
+    await page.fill('#last-name', 'Krish');
+    await page.fill('#email', email);
+    await page.fill('#password', password);
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
@@ -24,14 +24,14 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     // 2. Verify Sidebar Navigation
     console.log('[2/6] Verifying sidebar navigation structure...');
     const sidebar = page.locator('aside');
-    await expect(sidebar.getByRole('button', { name: 'Sleep Cycle' })).toBeVisible({ timeout: 10000 });
+    await expect(sidebar.getByRole('button', { name: 'Sleep', exact: true })).toBeVisible({ timeout: 10000 });
     
     // "Scale Weight" is a sidebar tab alongside Sleep Cycle
-    await expect(sidebar.locator('button:has-text("Scale Weight")')).toHaveCount(1);
+    await expect(sidebar.locator('button:has-text("Weight")')).toHaveCount(1);
 
     // 3. Test Sleep Cycle Tracker Module
     console.log('[3/6] Navigating to Sleep Cycle tracker...');
-    await sidebar.getByRole('button', { name: 'Sleep Cycle' }).click();
+    await sidebar.getByRole('button', { name: 'Sleep', exact: true }).click();
     await page.waitForTimeout(600);
 
     // Verify Sleep Tracker view headers & components
@@ -85,7 +85,7 @@ test.describe('Sleep Cycle Tracker & Scale Weight UI Restructuring', () => {
     await expect(page.locator('text=8h 0m').first()).toBeVisible();
 
     // Verify Scale Weight tile exists on dashboard
-    await expect(page.locator('text=Scale Weight').first()).toBeVisible();
+    await expect(page.locator('text=Weight').first()).toBeVisible();
 
     const dashShot = testInfo.outputPath('24_dashboard_sleep_and_weight_tiles.png');
     await page.screenshot({ path: dashShot, fullPage: true });

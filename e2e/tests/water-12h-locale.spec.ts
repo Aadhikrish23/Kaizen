@@ -8,10 +8,10 @@ test('water can be logged with a 12-hour browser clock, and the user sees it wor
   const email = `water12h_${Date.now()}@kaizen.com`;
 
   await page.goto('http://localhost:5173/register');
-  await page.fill('input[placeholder="John"]', 'Asha');
-  await page.fill('input[placeholder="Doe"]', 'Rao');
-  await page.fill('input[placeholder="Enter your email"]', email);
-  await page.fill('input[placeholder="Create a password"]', 'Password123!');
+  await page.fill('#first-name', 'Asha');
+  await page.fill('#last-name', 'Rao');
+  await page.fill('#email', email);
+  await page.fill('#password', 'Password123!');
   await page.click('button[type="submit"]');
   await expect(page).toHaveURL(/.*\/onboarding/, { timeout: 15000 });
   await page.locator('button:has-text("Skip for now")').first().click();
@@ -26,7 +26,7 @@ test('water can be logged with a 12-hour browser clock, and the user sees it wor
     if (r.url().endsWith('/water') && r.method() === 'POST') requests.push(r.postData() || '');
   });
 
-  await page.locator('aside').getByRole('button', { name: 'Hydration' }).click();
+  await page.locator('aside').getByRole('button', { name: 'Water', exact: true }).click();
   await page.locator('button:has-text("+500 ml")').click();
 
   await expect(page.getByRole('status')).toContainText('Added 500 ml', { timeout: 10000 });

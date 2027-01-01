@@ -35,7 +35,6 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-kaizen-border">
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-white">Reports</h2>
-          <p className="text-xs text-kaizen-muted mt-0.5 font-mono">Totals and averages over the days you actually logged</p>
         </div>
         <div className="flex bg-kaizen-surface p-1 rounded-control border border-kaizen-border" role="tablist" aria-label="Report period">
           {PERIODS.map((p) => (
@@ -89,7 +88,7 @@ export const ReportsPage: React.FC<{ currentDate: string }> = ({ currentDate }) 
               {data.missing.length > 0 && <p className="text-xs font-mono text-kaizen-subtle">Nothing logged for: {data.missing.join(', ')}.</p>}
 
               {data.period !== 'daily' && data.calories && (
-                <Card title="Calories per day" subtitle="Days without logs are left empty">
+                <Card title="Calories per day">
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.days.map((d) => ({ label: showDay(d.date), calories: d.calories }))}>

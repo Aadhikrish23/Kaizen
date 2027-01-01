@@ -48,10 +48,9 @@ export const RegisterForm: React.FC = () => {
             KZ
           </div>
           <h1 className="font-display font-extrabold text-2xl tracking-wider text-white">KAIZEN</h1>
-          <span className="text-xs font-mono text-kaizen-subtle uppercase tracking-widest">Create your account</span>
         </div>
 
-        <Card title="Start Your Journey" subtitle="Build progressive strength and precision nutrition" className="card-sheen shadow-subtle">
+        <Card title="Create account" className="card-sheen shadow-subtle">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-mono rounded-control">
@@ -63,23 +62,22 @@ export const RegisterForm: React.FC = () => {
                 label="First Name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="John"
+                autoComplete="given-name"
                 required
               />
               <Input
                 label="Last Name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="Doe"
+                autoComplete="family-name"
                 required
               />
             </div>
             <Input
-              label="Email Address"
+              label="Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
               required
             />
             <Input
@@ -87,7 +85,6 @@ export const RegisterForm: React.FC = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a password"
               autoComplete="new-password"
               minLength={8}
               required
@@ -99,14 +96,14 @@ export const RegisterForm: React.FC = () => {
               className="w-full font-semibold shadow-glow-emerald py-2.5"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Creating Profile...' : 'Complete Registration'}
+              {isSubmitting ? 'Creating...' : 'Create account'}
             </Button>
           </form>
           <div className="mt-6 text-center pt-4 border-t border-kaizen-border">
             <p className="text-xs font-mono text-kaizen-muted">
-              Already have an athlete account?{' '}
+              Have an account?{' '}
               <Link to="/login" className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4">
-                Login
+                Sign in
               </Link>
             </p>
           </div>
